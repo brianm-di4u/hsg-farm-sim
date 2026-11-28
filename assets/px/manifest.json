@@ -1240,6 +1240,31 @@
    "h": 20,
    "w": 36
   },
+  "prop-chest": {
+   "file": "px/32/prop-chest.png",
+   "h": 28,
+   "w": 29
+  },
+  "prop-drip": {
+   "file": "px/32/prop-drip.png",
+   "h": 23,
+   "w": 26
+  },
+  "prop-fence": {
+   "file": "px/32/prop-fence.png",
+   "h": 30,
+   "w": 32
+  },
+  "prop-fund": {
+   "file": "px/32/prop-fund.png",
+   "h": 50,
+   "w": 42
+  },
+  "prop-hut": {
+   "file": "px/32/prop-hut.png",
+   "h": 55,
+   "w": 60
+  },
   "prop-pool": {
    "file": "px/32/prop-pool.png",
    "h": 55,
@@ -1254,6 +1279,16 @@
    "file": "px/32/prop-springdisplay.png",
    "h": 44,
    "w": 39
+  },
+  "prop-sprinkler": {
+   "file": "px/32/prop-sprinkler.png",
+   "h": 27,
+   "w": 24
+  },
+  "prop-stand": {
+   "file": "px/32/prop-stand.png",
+   "h": 56,
+   "w": 50
   },
   "rock": {
    "file": "px/32/rock.png",

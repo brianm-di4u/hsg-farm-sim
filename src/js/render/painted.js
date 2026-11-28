@@ -126,7 +126,9 @@ export function treeSprite(kind, sea, u, x = 0, y = 0) {
   const tint = name === 'tree-oak-su' ? ['#3f7a2a', 0.38] : name === 'tree-oak-sp' ? ['#7cc048', 0.45] : null;
   return { c: scaled(name, w, h, flip, tint), ox: -Math.floor(w / 2), oy: -h };
 }
-const PROP_IMG = { hut: 'bld-hut', stand: 'icon-stand', chest: 'icon-chest', sprinkler: 'icon-sprinkler', drip: 'icon-drip', fence: 'icon-fence', fund: 'icon-crate' };
+// Placed world props use their own prop-* sprites, packed at world size (tools/pack-px.py, W3-S3-12): never a 5-tile
+// bld-* building or a 32 px UI icon-* (CD-WF3-05). Without one the vector art in art.js is drawn instead.
+export const PROP_IMG = { hut: 'prop-hut', stand: 'prop-stand', chest: 'prop-chest', sprinkler: 'prop-sprinkler', drip: 'prop-drip', fence: 'prop-fence', fund: 'prop-fund' };
 const PROP = { hut: 1.7, stand: 1.4, chest: 0.85, sprinkler: 0.7, drip: 0.75, fence: 1.0, fund: 0.85, rock: 0.95, outcrop: 1.05, crystal: 0.78, tuft: 0.85, bin: 1.0, trough: 1.5, sign: 1.0, campfire: 1.05, bush: 1.0 };
 // Integer-grid variety (W3-S4-04): rock, tuft and bush draw one cell of a packed variant strip (tools/pack-px.py
 // STRIPS), picked per tile by (x*7 + y*13) % N, never a runtime tint or rescale (CD-WF3-04). On snow days tufts use
@@ -149,26 +151,10 @@ export function propSprite(t, u, x = 0, y = 0, snow = false) {
   const w0 = PROP[t];
   const vs = w0 && VARIANT_STRIP[t] ? variantSprite(t, x, y, snow) : null;
   if (vs) return vs;
-  const dedicated = (t === 'hut' || t === 'stand' || t === 'fund') && img('prop-' + t) ? 'prop-' + t : null;
-  const name = dedicated || PROP_IMG[t] || t;
+  const name = PROP_IMG[t] || t;
   if (!w0 || !img(name)) return null;
-  if (t === 'hut' && isPx(name)) {
-    const im = img(name);
-    if (im.naturalWidth > 2 * u) {
-      // Align placed 1x1 rental hut within <=2 tiles (<=62px at T=32) until WF-3 ships dedicated prop-hut.png,
-      // leaving 5-tile bld-hut.png intact for Ch 1 town buildings (CD-WF3-05).
-      const w = Math.min(2 * u - 2, Math.round(1.9 * u));
-      const h = Math.max(1, Math.round(w * im.naturalHeight / im.naturalWidth));
-      const c = cached(`hut-px|${name}|${w}x${h}`, w, h, (g) => { g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h); });
-      return { c, ox: -Math.floor(w / 2), oy: -h };
-    }
-  }
   const [w, h] = size(name, w0 * u * (t === 'rock' || t === 'tuft' ? 0.9 + ((x * 7 + y * 3) % 5) / 20 : 1));
   const flip = !['sign', 'bin', 'hut', 'stand', 'chest', 'fund'].includes(t) && (x + y) % 2 === 1;
-  if (t === 'fund' && !dedicated && img('icon-coin') && !isPx('icon-coin')) { // legacy fallback (the pixel coin is a 32 px UI icon now, W3-P-N02, so Pixel mode shows the crate alone) until WF-3 ships grounded prop-fund.png (W2-S2-01 / W3-S3-02)
-    const c = cached(`fund|${Math.round(w)}`, w, h, (g) => { g.drawImage(scaled(name, w, h), 0, 0); g.drawImage(scaled('icon-coin', w * 0.5, w * 0.5), w * 0.25, 0); });
-    return { c, ox: -w / 2, oy: -h };
-  }
   return { c: scaled(name, w, h, flip), ox: -Math.floor(w / 2), oy: -h };
 }
 

@@ -4,6 +4,10 @@
     python -I tools/pack-px.py [--tile 32] [--only name1,name2] [--group bld-] [--allow-painted-fallback]
     python -I tools/pack-px.py --derived      # only rebuild the derived variant strips and building remaps
 
+World placeables (W3-S3-12, CD-WF3-05): prop-* entries in art-src/px-manifest.json with a "source" are packed from
+that painted source at their own world size (width_tiles / target_w), never shared with the bld-* or icon-* sprite
+of the same source; an "overlay" record composites a second packed source on top at pack time (prop-fund's coin).
+
 Derived sprites (W3-S4-04): STRIPS (rock-v, tuft-v, tuft-v-snow, bush-v) and BLD_REMAPS (bld-house6/house2/
 ranchhouse -b and -c, with -snow) are made from the packed T=32 parents, so they need no raw sources. They are rebuilt
 after any pack that touches a parent, or alone with --derived.
@@ -166,6 +170,24 @@ def drop_strays(rgba, keep=0.3):
             out[lab == n] = 0
     ys, xs = np.where(out[..., 3] > 0)
     return out[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
+def overlay_on(base, ov, man, o):
+    """Composite a second painted source, packed at ov['target_w'], centred on top of `base` with ov['dy'] art px of
+    overlap (the canvas grows upward to fit). Whole pixels only: no blending of the two palettes."""
+    src = Image.open(os.path.join(GAME, 'art-src', 'painted', os.path.basename(man[ov['source']]['file'])))
+    args = A(width=ov['target_w'], **{k: v for k, v in o.items() if k in ('colors', 'smooth', 'outline', 'key', 'line_weight')})
+    top = drop_strays(PZ.run(src, args))
+    dy = ov.get('dy', 4)
+    h = max(base.shape[0], base.shape[0] + top.shape[0] - dy)
+    w = max(base.shape[1], top.shape[1])
+    out = np.zeros((h, w, 4), np.uint8)
+    bx = (w - base.shape[1]) // 2
+    out[h - base.shape[0]:, bx:bx + base.shape[1]] = base
+    tx = (w - top.shape[1]) // 2
+    m = top[..., 3] > 0
+    out[0:top.shape[0], tx:tx + top.shape[1]][m] = top[m]
+    return out
 
 
 def pack_icon(src, args):
@@ -380,6 +402,9 @@ def main():
         return 0
 
     items = {k: v for k, v in man.items() if k not in RETIRED}
+    for name, rec in px_man.items():  # world props packed from another painted source (W3-S3-12)
+        if rec.get('source') in man:
+            items[name] = {'file': man[rec['source']]['file']}
     for name, wt in EXTRA.items():
         items.setdefault(name, {'file': None})
         DEFAULT_W[name] = wt
@@ -507,6 +532,8 @@ def main():
             tw = rec['target_w'] if (T == 32 and rec and 'target_w' in rec) else max(3, round(wt * T))
             args = A(width=tw, key_holes=kh, **{k: v for k, v in o.items() if k in ('colors', 'smooth', 'outline', 'key', 'line_weight')})
             out = PZ.run(src, args)
+            if rec and rec.get('overlay'):
+                out = overlay_on(out, rec['overlay'], man, o)
         PZ.save_png(out, os.path.join(out_dir, name + '.png'))
         mt[name] = {'file': f'px/{T}/{name}.png', 'w': int(out.shape[1]), 'h': int(out.shape[0])}
         done += 1

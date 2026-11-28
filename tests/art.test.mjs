@@ -799,4 +799,58 @@ export const tests = [
       t.expect(!snow.fallback.includes('tuft'), `snow-day tufts stay visible from the frost strip (${snow.fallback.join(', ')})`);
     },
   },
+  {
+    name: 'W3-S3-12 dedicated prop-* world sprites and seam-free modular bridge, dock and rail kits',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 6, { at: 'town', time: 660 });
+      await waitArt(t);
+      const props = await t.page.evaluate(() => {
+        const sc = window.__vovScene, man = ART_MANIFEST_PX['32'], out = {};
+        for (const k of ['hut', 'stand', 'chest', 'sprinkler', 'drip', 'fence', 'fund']) {
+          const ps = sc.propSize(k, 32), e = man['prop-' + k];
+          out[k] = { ps, e: e ? [e.w, e.h] : null };
+        }
+        return out;
+      });
+      for (const [k, { ps, e }] of Object.entries(props)) {
+        t.expect(e && ps && ps.w === e[0] && ps.h === e[1], `placed ${k} draws its own prop-${k} sprite (${ps ? ps.w + 'x' + ps.h : 'none'} vs ${e ? e.join('x') : 'missing'})`);
+      }
+      t.expect(props.hut.ps && props.hut.ps.w <= 64 && props.hut.ps.tilesW <= 2, `prop-hut fits 2 tiles (${props.hut.ps?.w}px)`);
+      for (const k of ['stand', 'fund']) t.expect(props[k].ps && props[k].ps.w >= 40 && props[k].ps.w <= 64 && props[k].ps.h >= 40 && props[k].ps.h <= 58, `prop-${k} is chest-scale (${props[k].ps?.w}x${props[k].ps?.h})`);
+      // Span kits drawn tile by tile into a scratch canvas from the real chapter grids.
+      const kit = (ch, kind, tiles) => t.page.evaluate(async ([ch, kind, tiles]) => {
+        window.__game.scene({ era: ch, at: 'town', time: 660 });
+        const g = window.__vovApp.gm.world.g, xs = tiles.map((p) => p[0]), ys = tiles.map((p) => p[1]);
+        const x0 = Math.min(...xs), y0 = Math.min(...ys), w = (Math.max(...xs) - x0 + 1) * 32, h = (Math.max(...ys) - y0 + 1) * 32;
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.translate(-x0 * 32, -y0 * 32);
+        for (const [x, y] of tiles) window.__vovScene.drawSpanKit(ctx, kind, x, y, 32, ch, g);
+        const d = ctx.getImageData(0, 0, w, h).data;
+        const px = (x, y) => { const i = ((y - y0 * 32) * w + (x - x0 * 32)) * 4; return `${d[i]},${d[i + 1]},${d[i + 2]}`; };
+        const col = (x, ya, yb) => { const o = []; for (let y = ya; y < yb; y++) o.push(px(x, y)); return o; };
+        return { seam: [col(31 * 32 - 1, y0 * 32 + 2, y0 * 32 + 26), col(31 * 32, y0 * 32 + 2, y0 * 32 + 26), col(31 * 32 - 8, y0 * 32 + 2, y0 * 32 + 26)],
+          rows: tiles.map(([x, y]) => { const s = new Set(); for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) s.add(px(x * 32 + i, y * 32 + j)); return [x, y, [...s]]; }) };
+      }, [ch, kind, tiles]);
+      const dock = await kit(6, 'dock', [[30, 34], [31, 34], [30, 35], [31, 35]]);
+      const same = (a, b) => a.filter((v, i) => v === b[i]).length / a.length;
+      t.expect(same(dock.seam[0], dock.seam[2]) >= 0.95 && same(dock.seam[1], dock.seam[2]) >= 0.95, `the 2-tile dock has no stringer where its tiles meet (${same(dock.seam[0], dock.seam[2]).toFixed(2)}, ${same(dock.seam[1], dock.seam[2]).toFixed(2)})`);
+      const has = (r, hex) => r[2].includes(hex);
+      const rail = await kit(3, 'rail', [[24, 32], [30, 32], [57, 32]]);
+      const stop = '142,59,43';
+      t.expect(has(rail.rows[0], stop) && has(rail.rows[2], stop) && !has(rail.rows[1], stop), 'rails end in buffer stops at both ends and run plain between');
+      const br = await kit(3, 'bridge', [[22, 13], [23, 13]]);
+      const stone = '94,90,82';
+      t.expect(has(br.rows[0], stone) && has(br.rows[1], stone), 'each shore end of the creek bridge has a stone abutment');
+      const brLog = await kit(1, 'bridge', [[22, 27], [23, 27]]), brCon = await kit(5, 'bridge', [[22, 27], [23, 27]]);
+      t.expect(!has(brLog.rows[0], '180,176,166') && has(brCon.rows[0], '180,176,166'), 'bridge kits change material by era (1807 log, 1955 concrete)');
+      await chapter(t, 6, { at: 'lake', time: 660 });
+      await t.waitForStable();
+      await t.shot('81-ch6-dock-kit');
+      await chapter(t, 3, { at: 'town', time: 660 });
+      await t.game('act', 'teleport', 26, 31);
+      await t.waitForStable();
+      await t.shot('81b-ch3-rail-kit');
+    },
+  },
 ];

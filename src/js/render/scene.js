@@ -1065,8 +1065,89 @@ function boatRamp(ctx, x, y, u, P) {
   ctx.fillStyle = gr; ctx.fillRect(px + u * 0.05, py, u * 0.9, u * 0.9);
   ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(px + u * 0.05, py + u * 0.55, u * 0.9, Math.max(1, u * 0.03));
 }
+// Pixel style span kits (W3-S3-12): bridges, the lake dock and rails are drawn from neighbour-aware modular pieces
+// (shore/endcap and mid) on the art-pixel grid, like pxFence. Patterns (logs, planks, ties, joints) follow absolute
+// pixel coordinates, so a run of tiles reads as one structure with no seam where two tiles meet, and the ends get
+// abutments, an end board with pilings and a cleat, or buffer stops. Era materials: 1807 log, 1871-1886 timber,
+// 1931 on concrete.
+const KIT = {
+  log: { ink: '#2a1c12', dark: '#5a3e24', mid: '#7c5634', hi: '#a37a4c', stone: ['#5e5a52', '#857f72', '#aaa496'] },
+  plank: { ink: '#2c1e14', dark: '#5e4228', mid: '#8a6640', hi: '#b48c5e', stone: ['#5e5a52', '#857f72', '#aaa496'] },
+  concrete: { ink: '#3a3a3c', dark: '#7c7a74', mid: '#b4b0a6', hi: '#d8d4ca', stone: ['#6a6862', '#8e8a80', '#b0aca0'] },
+  dock: { ink: '#2a1e16', dark: '#5a4430', mid: '#9a7a54', hi: '#c09a6c', pile: '#3a2c20', cleat: '#2e3236' },
+  rail: { ballast: ['#6a645c', '#8a8378', '#a49c8e'], tie: '#4a3424', tieHi: '#6a4c34', steel: '#c8ccd2', steelDk: '#5a5e64', stop: '#8e3b2b', stopHi: '#c0563c', ink: '#24201c' },
+};
+export const SPAN_KITS = Object.freeze({ bridge: ['shore', 'mid'], dock: ['shore', 'mid', 'endcap'], rail: ['mid', 'bumper'] });
+function pxKit(ctx, v, x, y, u, ch, at) {
+  const q = Math.max(1, Math.round(u / 32)), X = x * u, Y = y * u;
+  const r = (fx, fy, fw, fh, col) => { ctx.fillStyle = col; ctx.fillRect(X + fx * q, Y + fy * q, fw * q, fh * q); };
+  const ax = x * 32, ay = y * 32; // absolute art-pixel origin of the tile: patterns run across tile seams
+  if (v === G.BRIDGE) { // spans run west-east across the creek
+    const W = at(x - 1, y) !== G.BRIDGE, E = at(x + 1, y) !== G.BRIDGE;
+    const m = ch === 1 ? KIT.log : ch >= 4 ? KIT.concrete : KIT.plank;
+    r(0, 27, 32, 4, 'rgba(0,0,0,0.28)'); // shadow on the water
+    if (ch === 1) { // round logs laid across the stringers, each 6 px with a lit crown and a dark gap
+      r(0, 5, 32, 22, m.ink);
+      for (let i = 0; i < 32; i++) { const k = (ax + i) % 6; r(i, 6, 1, 20, k === 5 ? m.ink : k === 1 ? m.hi : k < 4 ? m.mid : m.dark); }
+    } else if (ch >= 4) { // poured slab with parapets and an expansion joint every 2 tiles
+      r(0, 7, 32, 18, m.mid); r(0, 7, 32, 1, m.hi);
+      for (let i = 0; i < 32; i++) if ((ax + i) % 64 === 0) r(i, 8, 1, 17, m.dark);
+      for (const py of [3, 23]) { r(0, py, 32, 5, m.ink); r(0, py + 1, 32, 3, m.hi); r(0, py + 3, 32, 1, m.dark); }
+    } else { // timber deck: cross planks between dark stringers, a handrail with posts on each side
+      r(0, 6, 32, 20, m.ink);
+      for (let i = 0; i < 32; i++) { const k = (ax + i) % 5; if (k !== 4) r(i, 7, 1, 18, k === 0 ? m.hi : Math.floor((ax + i) / 5) % 3 === 0 ? m.dark : m.mid); }
+      for (const py of [3, 24]) { r(0, py, 32, 3, m.ink); r(0, py + 1, 32, 1, m.hi); }
+      for (let i = 0; i < 32; i++) if ((ax + i) % 16 === 8) { r(i - 1, 1, 3, 5, m.ink); r(i, 2, 1, 3, m.hi); r(i - 1, 22, 3, 5, m.ink); r(i, 23, 1, 3, m.hi); }
+    }
+    for (const [end, sx] of [[W, 0], [E, 1]]) { // shore piece: a stone footing reaching onto the bank and heavy end posts
+      if (!end) continue;
+      const bx = sx ? 26 : -4, px = sx ? 27 : 1;
+      r(bx, 4, 10, 25, m.stone[0]); r(bx + 1, 5, 8, 22, m.stone[1]);
+      for (let j = 0; j < 4; j++) r(bx + 1 + (j % 2) * 4, 6 + j * 6, 3, 2, m.stone[2]);
+      for (const py of [0, 21]) { r(px, py, 4, 9, m.ink); r(px + 1, py + 1, 2, 7, ch >= 4 ? m.hi : m.mid); }
+    }
+  } else if (v === G.DOCK) { // the pier runs north-south from the shore; planks cross its full width
+    const Wo = at(x - 1, y) !== G.DOCK, Eo = at(x + 1, y) !== G.DOCK, S = at(x, y + 1) !== G.DOCK, N = at(x, y - 1) !== G.DOCK;
+    const m = KIT.dock;
+    if (Eo) r(32, 2, 3, 30, 'rgba(0,0,0,0.25)');
+    if (S) r(0, 32, Eo ? 35 : 32, 3, 'rgba(0,0,0,0.25)');
+    r(0, 0, 32, 32, m.ink);
+    for (let j = 0; j < 32; j++) { const k = (ay + j) % 5; if (k !== 4) r(0, j, 32, 1, k === 0 ? m.hi : Math.floor((ay + j) / 5) % 3 === 1 ? m.dark : m.mid); }
+    for (let j = 0; j < 32; j++) if ((ay + j) % 5 === 2) for (let i = 0; i < 32; i++) if ((ax + i) % 16 === 3) r(i, j, 1, 1, m.ink); // nail heads
+    // Stringers only on the pier's outer edges: two dock tiles side by side share one deck with no split.
+    if (Wo) { r(0, 0, 2, 32, m.ink); r(2, 0, 1, 32, m.dark); }
+    if (Eo) { r(30, 0, 2, 32, m.ink); r(29, 0, 1, 32, m.dark); }
+    for (const side of [Wo ? 0 : null, Eo ? 1 : null]) { // pilings on the outer edges, one per tile, and the far corners
+      if (side === null) continue;
+      const pxx = side ? 28 : 0;
+      r(pxx, 13, 4, 6, m.pile); r(pxx + (side ? 0 : 1), 14, 3, 1, m.hi);
+      if (S) { r(pxx, 26, 4, 8, m.pile); r(pxx + (side ? 0 : 1), 27, 3, 1, m.hi); }
+    }
+    if (S) { r(0, 29, 32, 3, m.ink); r(0, 29, 32, 1, m.dark); if (Eo) { r(20, 25, 6, 2, m.cleat); r(22, 24, 2, 4, m.cleat); } } // end board and mooring cleat
+    if (N) r(0, 0, 32, 1, m.dark);
+  } else if (v === G.RAIL) { // track runs west-east; a buffer stop wherever it ends
+    const W = at(x - 1, y) !== G.RAIL, E = at(x + 1, y) !== G.RAIL, m = KIT.rail;
+    for (let j = 6; j < 27; j++) for (let i = 0; i < 32; i++) r(i, j, 1, 1, m.ballast[Math.floor(noise(ax + i, ay + j, 7) * 3) % 3]);
+    r(0, 5, 32, 1, m.ballast[0]); r(0, 27, 32, 1, m.ballast[0]);
+    for (let i = 0; i < 32; i++) if ((ax + i) % 8 === 2) { r(i, 8, 4, 17, m.tie); r(i, 8, 4, 1, m.tieHi); }
+    const x0 = W ? 6 : 0, x1 = E ? 26 : 32;
+    for (const ry of [11, 19]) { r(x0, ry, x1 - x0, 1, m.steel); r(x0, ry + 1, x1 - x0, 1, m.steelDk); }
+    for (const [end, sx] of [[W, 0], [E, 1]]) {
+      if (!end) continue;
+      const bx = sx ? 26 : 1;
+      r(bx, 7, 5, 19, m.ink); r(bx + 1, 8, 3, 17, m.stop); r(bx + 1, 8, 3, 2, m.stopHi);
+      r(sx ? bx - 2 : bx + 5, 10, 2, 3, m.ink); r(sx ? bx - 2 : bx + 5, 18, 2, 3, m.ink); // buffer beams meet the rails
+    }
+  }
+}
+// Test hook: draw one span-kit tile of the given world (kind 'bridge' | 'dock' | 'rail') into any canvas.
+export function drawSpanKit(ctx, kind, x, y, u, ch, g) {
+  const at = (xx, yy) => (xx < 0 || yy < 0 || xx >= W || yy >= H ? -1 : g[yy * W + xx]);
+  pxKit(ctx, { bridge: G.BRIDGE, dock: G.DOCK, rail: G.RAIL }[kind], x, y, u, ch, at);
+}
 function tileOverlay(ctx, v, x, y, u, P, at) {
   const px = x * u, py = y * u;
+  if (PX.on && (v === G.BRIDGE || v === G.DOCK || v === G.RAIL)) { pxKit(ctx, v, x, y, u, P.ch, at); return; }
   if (v === G.BRIDGE) {
     const left = at(x - 1, y) !== G.BRIDGE, right = at(x + 1, y) !== G.BRIDGE;
     const concrete = P.ch >= 4;
