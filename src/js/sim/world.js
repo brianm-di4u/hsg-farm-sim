@@ -180,14 +180,30 @@ export function buildWorld(seed, ch, opts = {}) {
     }
   }
   // Signs and fixed objects (not saved; rebuilt with the map).
+  // 3 collision-free crossroads signposts (W2-S5-01): Farm Bridgehead (21,12) & Central Ave/Ridge Trailhead (38,12)
+  // across all 6 chapters, plus Avenue South Spur (36,26) in Ch 2-6.
   const fixed = [
     { x: 51, y: 12, t: 'sign', k: 'springs' },
     { x: 43, y: 5, t: 'sign', k: 'quarry' },
+    { x: 21, y: 12, t: 'sign', k: 'bridgehead' },
+    { x: 38, y: 12, t: 'sign', k: 'ridgeTrail' },
     { x: BIN.x, y: BIN.y, t: 'bin' },
   ];
   if (ch >= 2) {
     fixed.push({ x: TROUGH.x, y: TROUGH.y, t: 'trough' });
-    fixed.push({ x: 38, y: 12, t: 'sign', k: 'ridgeTrail' });
+    fixed.push({ x: 36, y: 26, t: 'sign', k: 'southSpur' });
+  }
+  // Invariant: every fixed signpost sits on dry, unblocked ground outside buildings.
+  for (const f of fixed) {
+    if (f.t !== 'sign') continue;
+    if (groundBlocks(g[f.y * W + f.x])) {
+      throw new Error(`world.fixed sign ${f.k} (${f.x},${f.y}) sits on blocking ground in ch ${ch}`);
+    }
+    for (const b of buildings) {
+      if (f.x >= b.x && f.x < b.x + b.w && f.y >= b.y && f.y < b.y + b.h) {
+        throw new Error(`world.fixed sign ${f.k} (${f.x},${f.y}) overlaps building ${b.id} in ch ${ch}`);
+      }
+    }
   }
   // Tight collidable footprints for centerpiece era yard props (wagon, Model A, tractor, greenhouse)
   // strictly inside x=9..11, y=9..10 (inside y=8..11, keeping y=12..13 travel lane 100% clear per CD-WF1-08).

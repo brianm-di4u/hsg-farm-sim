@@ -2,11 +2,13 @@
 // changed; clicks are delegated through data-act attributes (main.js routes them).
 import * as sim from './sim/sim.js';
 import * as D from './sim/data.js';
+import { W, H, G } from './sim/world.js';
 import { iconURL, personSprite } from './render/art.js';
 import { PX } from './render/assets.js';
-import { pxTextSVG } from './render/pxfont.js';
+import { pxTextSVG, pxText, pxTextWidth, pxSmall, pxSmallWidth } from './render/pxfont.js';
 import * as PA from './render/painted.js';
 import { UI_THEME } from './render/palette.js';
+import { questBubbleState, buildingClass } from './render/scene.js';
 
 export const qs = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -372,6 +374,103 @@ export function shopScreen(gm, tab = 'buy') {
 }
 
 // ---------- journal ----------
+const PLACE_LABEL = {
+  josiahHome: 'Trapper cabin', margauxHome: 'Trade camp', ezraHome: 'East huts',
+  creek: 'Gulpha Creek', tradeCamp: 'Trade camp', ridge: 'North Ridge', soak: 'Soak pool',
+  springs: 'Hot Springs', coldspring: 'Cold Spring', inn: 'Boardinghouse', store: 'Store',
+  mill: 'Creek Mill', stage: 'Stage office', street: 'Central Ave', drug: 'Drugstore',
+  hotel: 'Grand Hotel', hattieHome: 'Town home', bathhouse: 'Bathhouse Row',
+  depot: 'Railroad Depot', ballfield: 'Ballfield', court: 'Tourist Court',
+  club: 'Central Ave Club', radio: 'Radio Station', motel: 'Motor Hotel',
+  drivein: 'Drive-In', zoo: 'Animal Show', stand: 'Roadside stand', field: 'Farm field',
+  lake: 'Lake Hamilton', brewery: 'Brewery', market: 'Farmers\' Market', trail: 'Ridge Trail',
+  promenade: 'Bathhouse Row', quarry: 'Old Quarry',
+};
+const fmtMin = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+export function scheduleHint(p) {
+  const stops = [];
+  const seen = new Set();
+  for (const [t, pl] of p.sched || []) {
+    if (pl === p.home) continue;
+    const base = PLACE_LABEL[pl] || pl;
+    const label = t >= 1080 ? `${base} (after ${fmtMin(t)})` : base;
+    if (!seen.has(base)) { seen.add(base); stops.push(label); }
+  }
+  if (!stops.length && p.home) stops.push(PLACE_LABEL[p.home] || 'Home');
+  return `Usually at: ${stops.join(', ')}`;
+}
+function drawValleyMap(canvas, gm) {
+  const S = gm.S, w = gm.world, ctx = canvas.getContext('2d');
+  const s = 6; // 60*6 = 360, 44*6 = 264 exact integer pixels per tile
+  ctx.imageSmoothingEnabled = false;
+  const GCOL = {
+    [G.GRASS]: '#6a9648', [G.FOREST]: '#3a5d34', [G.PATH]: '#c8a878', [G.STREET]: '#8e887e',
+    [G.WATER]: '#3c8ab4', [G.DEEP]: '#245d86', [G.POOL]: '#58d8dc', [G.TUFA]: '#cfc4a8',
+    [G.BRIDGE]: '#9e7244', [G.QUARRY]: '#b8b0a0', [G.ROCK]: '#56524c', [G.SAND]: '#d6be8a',
+    [G.RAIL]: '#665a50', [G.DIRT]: '#b69062', [G.PLAZA]: '#bab2a0', [G.DOCK]: '#a8845c',
+  };
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      ctx.fillStyle = GCOL[w.g[y * W + x]] || '#6a9648';
+      ctx.fillRect(x * s, y * s, s, s);
+    }
+  }
+  // Subtle farm field outline (FIELD: x=2..20, y=15..31).
+  ctx.strokeStyle = 'rgba(42,68,26,0.65)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(2 * s + 0.5, 15 * s + 0.5, 19 * s - 1, 17 * s - 1);
+  // Buildings colored by functional class.
+  for (const b of w.buildings) {
+    const cls = buildingClass(S.ch, b);
+    ctx.fillStyle = '#1a1612';
+    ctx.fillRect(b.x * s - 1, b.y * s - 1, b.w * s + 2, b.h * s + 2);
+    ctx.fillStyle = b.id === 'farmhouse' ? '#c86a3a' : cls === 'A' ? '#f4c542' : cls === 'B' ? '#d4b48c' : '#9a9284';
+    ctx.fillRect(b.x * s, b.y * s, b.w * s, b.h * s);
+  }
+  // Zone labels drawn cleanly in crisp pixel text with dark backing chips.
+  const zones = [
+    ['COLD SPRING', 2, 1],
+    ['QUARRY', 40, 1],
+    ['FARM', 7, 22],
+    [S.ch === 1 ? 'TRADE CAMP' : 'BATHHOUSE ROW', S.ch === 1 ? 26 : 29, S.ch === 1 ? 16 : 6],
+    ['SPRINGS', 50, 18],
+  ];
+  if (S.ch === 2 || S.ch === 3) zones.push(['MILL', 24, 34]);
+  if (S.ch === 3) zones.push(['BALLFIELD', 39, 38]);
+  if (S.ch >= 4) zones.push(['LAKE HAMILTON', 24, 39]);
+  for (const [txt, tx, ty] of zones) {
+    const tw = pxSmallWidth(txt), px = Math.max(2, Math.min(canvas.width - tw - 6, Math.round(tx * s)));
+    const py = Math.max(2, Math.min(canvas.height - 11, Math.round(ty * s)));
+    ctx.fillStyle = 'rgba(20,16,12,0.78)';
+    ctx.fillRect(px - 2, py - 1, tw + 4, 9);
+    pxSmall(ctx, txt, px, py + 1, '#fff6df', 1);
+  }
+  // Live NPC pins with '!' / '✓' badges from questBubbleState().
+  for (const [id, n] of Object.entries(S.npcs)) {
+    const nx = Math.round(n.x * s), ny = Math.round(n.y * s);
+    const qb = questBubbleState(S, id);
+    ctx.fillStyle = '#1a1612';
+    ctx.fillRect(nx - 4, ny - 4, 8, 8);
+    ctx.fillStyle = qb ? qb.bg : (n.hidden ? '#9c968c' : '#7ac8ff');
+    ctx.fillRect(nx - 3, ny - 3, 6, 6);
+    if (qb && (qb.text === '!' || qb.text === '✓')) {
+      const gw = pxTextWidth(qb.text), bw = Math.max(7, gw + 4);
+      const bx = Math.max(1, Math.min(canvas.width - bw - 1, nx - (bw >> 1)));
+      const by = Math.max(1, ny - 14);
+      ctx.fillStyle = '#1a1612'; ctx.fillRect(bx - 1, by - 1, bw + 2, 11);
+      ctx.fillStyle = qb.bg; ctx.fillRect(bx, by, bw, 9);
+      pxText(ctx, qb.text, bx + Math.floor((bw - gw) / 2), by + 1, qb.fg, 1);
+    }
+  }
+  // Player pin (bright white/crimson diamond marker).
+  const px = Math.round(S.player.x * s), py = Math.round(S.player.y * s);
+  ctx.fillStyle = '#1a1612';
+  ctx.fillRect(px - 5, py - 5, 10, 10);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(px - 4, py - 4, 8, 8);
+  ctx.fillStyle = '#e03a3a';
+  ctx.fillRect(px - 2, py - 2, 4, 4);
+}
 export function journalScreen(gm, tab = 'goals') {
   const S = gm.S, C = D.CHAPTERS[S.ch];
   const openSide = D.QUESTS.filter((q) => q.ch === S.ch && !q.goal && S.quests[q.id] && !S.quests[q.id].done).length;
@@ -379,9 +478,10 @@ export function journalScreen(gm, tab = 'goals') {
     goals: 'Goals',
     quests: `Quests${openSide ? ` <span class="q-badge" aria-label="${openSide} open">${openSide}</span>` : ''}`,
     people: 'People',
+    map: 'Map',
     almanac: 'Almanac',
   };
-  const tabs = ['goals', 'quests', 'people', 'almanac'].map((t) => `<button class="tab ${tab === t ? 'on' : ''}" data-act="jtab" data-arg="${t}">${tabLabel[t]}</button>`).join('');
+  const tabs = ['goals', 'quests', 'people', 'map', 'almanac'].map((t) => `<button class="tab ${tab === t ? 'on' : ''}" data-act="jtab" data-arg="${t}">${tabLabel[t]}</button>`).join('');
   let body = '';
   const qli = (q) => { const st = S.quests[q.id]; return `<li class="li ${st.done ? 'done' : ''}"><div class="grow"><b>${st.done ? '✓' : '◇'} ${esc(q.title)}</b> ${q.giver ? `<span class="small muted">· ${esc(D.PEOPLE[q.giver].name)}</span>` : ''}<div class="small">${esc(q.desc)}</div></div><span class="small">${st.done ? 'Done' : esc(sim.progressText(gm, q))}</span></li>`; };
   if (tab === 'goals') {
@@ -401,13 +501,28 @@ export function journalScreen(gm, tab = 'goals') {
   } else if (tab === 'quests') {
     body = `<ul class="list">${D.QUESTS.filter((q) => q.ch === S.ch && !q.goal).map(qli).join('')}</ul>`;
   } else if (tab === 'people') {
-    body = `<ul class="list">${Object.entries(S.npcs).map(([id, n]) => { const p = D.PEOPLE[id], h = sim.hearts(n.pts); return `<li class="li"><canvas class="pp" data-pid="${id}" width="36" height="48" aria-hidden="true"></canvas><div class="grow"><b>${esc(p.name)}</b><div class="small muted">${esc(p.role)}</div><div class="small">Loves: ${p.gifts.love.map((g) => esc(giftName(g))).join(', ')}</div></div><span class="hearts" aria-label="${h} of 5 hearts">${'♥'.repeat(h)}${'♡'.repeat(5 - h)}</span></li>`; }).join('')}</ul><p class="small muted">Talk once a day and give one gift a day to make friends. All people are fictional.</p>`;
+    body = `<ul class="list">${Object.entries(S.npcs).map(([id, n]) => { const p = D.PEOPLE[id], h = sim.hearts(n.pts); return `<li class="li"><canvas class="pp" data-pid="${id}" width="36" height="48" aria-hidden="true"></canvas><div class="grow"><b>${esc(p.name)}</b><div class="small muted">${esc(p.role)}</div><div class="small muted">${esc(scheduleHint(p))}</div><div class="small">Loves: ${p.gifts.love.map((g) => esc(giftName(g))).join(', ')}</div></div><span class="hearts" aria-label="${h} of 5 hearts">${'♥'.repeat(h)}${'♡'.repeat(5 - h)}</span></li>`; }).join('')}</ul><p class="small muted">Talk once a day and give one gift a day to make friends. All people are fictional.</p>`;
+  } else if (tab === 'map') {
+    const npcRows = Object.entries(S.npcs).map(([id, n]) => {
+      const p = D.PEOPLE[id];
+      const qb = questBubbleState(S, id);
+      const badge = qb && (qb.text === '!' || qb.text === '✓') ? ` <span class="tag">${esc(qb.text)}</span>` : '';
+      const where = n.hidden ? 'Indoors' : (PLACE_LABEL[n.place] || n.place);
+      return `<span class="vmap-npc"><b>${esc(p.name.split(' ')[0])}</b>${badge} · ${esc(where)}</span>`;
+    }).join('');
+    body = `<div class="vmap-wrap"><canvas class="vmap" width="360" height="264" role="img" aria-label="Valley map for Chapter ${S.ch}: ${esc(C.title)}"></canvas></div>
+      <div class="vmap-legend small"><span class="vmap-key"><i style="background:#e03a3a;border-color:#fff"></i> You</span><span class="vmap-key"><i style="background:#f4c542"></i> Shop / Mill</span><span class="vmap-key"><i style="background:#f4c542"></i> ! Request</span><span class="vmap-key"><i style="background:#7ee88a"></i> ✓ Ready</span></div>
+      <div class="vmap-npcs small muted">${npcRows}</div>`;
   } else {
     const ids = S.almanac;
     body = ids.length ? ids.map((id) => factHtml(id)).join('') : '<p class="muted">Facts you read on history cards and signs collect here.</p>';
     body = `<p class="small muted">${ids.length} of ${FACT.size} facts collected.</p>` + body;
   }
   show(`<div class="panel">${head('Journal')}<div class="tabs">${tabs}</div>${body}</div>`);
+  if (tab === 'map') {
+    const mc = document.querySelector('canvas.vmap');
+    if (mc) drawValleyMap(mc, gm);
+  }
   document.querySelectorAll('canvas.pp').forEach((c) => { const id = c.dataset.pid; const ctx = c.getContext('2d'); portrait(ctx, id, 36, 48, 64) || ctx.drawImage(personSprite(id, D.PEOPLE[id].look, 'down', 0, 64), 0, 0, 36, 48); });
 }
 export function repaintPortraits() {
@@ -498,19 +613,39 @@ export function fundScreen(gm) {
     <ul class="list" style="margin-top:8px">${steps}</ul>
     ${st && st.done ? '<p><b>Goal met. Thank you!</b></p>' : ''}</div>`);
 }
+const ERA_NOTICE = {
+  1: 'Fresh creek-bottom soil west of the bridge; trade camp across Gulpha Creek; hot springs steam up the eastern slope.',
+  2: 'Valley Street merchants buy produce daily; the creek mill grinds corn south of the lower bridge, and the cold spring runs north of the cabin.',
+  3: 'Central Avenue hotels and the visiting ballclub seek fresh produce; bronze plaques mark the Row along the promenade.',
+  4: 'Lake Hamilton fills the south bottoms; Central Avenue clubs keep late hours after dusk.',
+  5: 'Travelers pass daily along the avenue; the roadside stand catches evening trade and the lake shore opens south of town.',
+  6: 'Farmers\' market tables fill downtown, restored bathhouses line the Row, and the lakeside path leads to the Lake Hamilton dock.',
+};
 export function signScreen(kind, gm) {
+  const ch = gm?.S?.ch || 1;
   if (kind === 'quarry') {
     show(`<div class="panel" style="max-width:34rem">${head('The old quarry')}
       <p class="muted small">A heritage site. Please leave it as you found it: nothing here may be dug or taken.</p>
       ${factHtml('c-archaeology')}${factHtml('f-novaculite-quarries')}${factHtml('f-razor-stone')}
       <p class="small">Novaculite for whetstones comes from the white outcrops elsewhere on the ridge.</p></div>`);
+  } else if (kind === 'bridgehead') {
+    show(`<div class="panel" style="max-width:32rem">${head('Farm Bridgehead')}
+      <p class="small"><b>West:</b> Vale homestead, shipping bin, field, and NW Cold Spring footpath (west of the cabin).</p>
+      <p class="small"><b>East:</b> Gulpha Creek bridge to ${ch === 1 ? 'the trade camp, ridge trail, and hot springs' : ch === 2 ? 'Valley Street, Bathhouse Row, and hot springs' : 'Central Avenue, Bathhouse Row, and hot springs'}.</p>
+      <p class="small"><b>South:</b> Creek bank${ch >= 4 ? ' and Lake Hamilton' : ch >= 2 ? ' and the south bridge to the creek mill' : ' and south footbridge'}.</p>
+      <p class="small muted"><b>Era notice:</b> ${esc(ERA_NOTICE[ch] || ERA_NOTICE[1])}</p></div>`);
   } else if (kind === 'ridgeTrail') {
-    const ch = gm?.S?.ch || 2;
     show(`<div class="panel" style="max-width:32rem">${head('Ridge & Quarry Trailhead')}
-      <p class="small"><b>North:</b> North Ridge, novaculite outcrops, and the old heritage quarry${ch >= 6 ? ' · mountain-bike trailhead' : ''}.</p>
-      <p class="small"><b>East:</b> Bathhouse Row and the hot springs slope.</p>
+      <p class="small"><b>${ch === 1 ? 'North-West' : 'North'}:</b> North Ridge, novaculite outcrops, and the old heritage quarry${ch >= 6 ? ' · mountain-bike trailhead' : ''}.</p>
+      <p class="small"><b>East:</b> ${ch === 1 ? 'Steaming hot springs slope and soak pool.' : 'Bathhouse Row and the hot springs slope.'}</p>
       <p class="small"><b>West:</b> Gulpha Creek bridge and the Vale farm.</p>
-      <p class="small"><b>South:</b> Central Avenue${ch >= 4 ? ' and Lake Hamilton' : ch === 3 ? ', depot, and ballfield' : ' and the creek mill'}.</p></div>`);
+      <p class="small"><b>South:</b> ${ch === 1 ? 'The river trader\'s camp and south bridge.' : `Central Avenue${ch >= 4 ? ' and Lake Hamilton' : ch === 3 ? ', depot, and ballfield' : ' and the creek mill'}.`}</p></div>`);
+  } else if (kind === 'southSpur') {
+    show(`<div class="panel" style="max-width:32rem">${head('Avenue South Spur')}
+      <p class="small"><b>North:</b> ${ch === 2 ? 'Valley Street shops and bathhouses.' : 'Central Avenue, shops, and Bathhouse Row.'}</p>
+      <p class="small"><b>West:</b> South bridge across Gulpha Creek to the Vale farm${ch <= 3 ? ' and Creek Mill spur' : ''}.</p>
+      <p class="small"><b>South:</b> ${ch === 2 ? 'The Creek Mill on the south bank.' : ch === 3 ? 'The old Creek Mill, rail line, and Spring Training ballfield.' : ch <= 5 ? 'The rail line and Lake Hamilton shore.' : 'Lake Hamilton lakeside path and public dock.'}</p>
+      <p class="small"><b>East:</b> ${ch === 3 ? 'Railroad depot and east-side homes.' : ch === 4 ? 'Radio station and east-side homes.' : 'East-side homes and south avenue.'}</p></div>`);
   } else {
     show(`<div class="panel" style="max-width:34rem">${head('The hot springs')}
       <p class="muted small">Steam rises where the water meets the air: the "Valley of Vapors."</p>

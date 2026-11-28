@@ -101,7 +101,7 @@ export const tests = [
         return { allClear: ok.every(Boolean), sign38: window.__game.act('objAt', 38, 12) };
       });
       t.expect(ch1.allClear, 'Ch 1 keeps x=33, y=5..12 unblocked G.PATH');
-      t.equal(ch1.sign38, null, 'Ch 1 has no Ch 2-6 signpost at (38,12)');
+      t.equal(ch1.sign38?.k, 'ridgeTrail', 'Ch 1 anchors the Central Ave & Ridge Trailhead signpost at (38,12) clear of hut2 (W2-S5-01)');
 
       // Chapters 2-6 route north along x=37, y=5..12, branch along y=5..6 to trail/ridge/quarry,
       // and anchor the Ridge Trailhead signpost on open corner (38,12).
@@ -573,6 +573,102 @@ export const tests = [
       await t.game('scene', 'journal');
       const badgeNone = await t.page.$('[data-act="jtab"][data-arg="quests"] .q-badge');
       t.equal(badgeNone, null, 'Journal Quests badge hides when all side quests are complete');
+      await t.game('act', 'closeAll');
+    },
+  },
+  {
+    name: 'W2-S5-01 crossroads signposts, Journal Map tab, and People hangout hints',
+    async run(t) {
+      // 1. All 3 collision-free crossroads signposts across all 6 chapters: (21,12) & (38,12) in Ch 1-6; (36,26) in Ch 2-6.
+      for (const ch of [1, 2, 3, 4, 5, 6]) {
+        await chapter(t, ch, { at: 'town', time: 600 });
+        const signs = await t.page.evaluate((era) => {
+          const gm = window.__vovApp.gm, bmap = gm.bmap;
+          const s21 = window.__game.act('objAt', 21, 12);
+          const s38 = window.__game.act('objAt', 38, 12);
+          const s36 = window.__game.act('objAt', 36, 26);
+          return {
+            s21, s38, s36,
+            clear21: bmap[12 * 60 + 21] === -1 && !window.__game.act('blocked', 21, 13),
+            clear38: bmap[12 * 60 + 38] === -1 && !window.__game.act('blocked', 38, 13),
+            clear36: bmap[26 * 60 + 36] === -1 && !window.__game.act('blocked', 36, 27),
+            noSign9: window.__game.act('objAt', 9, 12) === null,
+            noHudMinimap: !document.querySelector('#hud canvas'),
+          };
+        }, ch);
+        t.equal(signs.s21?.k, 'bridgehead', `Ch ${ch}: Farm Bridgehead signpost at (21,12)`);
+        t.equal(signs.s38?.k, 'ridgeTrail', `Ch ${ch}: Ridge Trailhead signpost at (38,12)`);
+        if (ch >= 2) t.equal(signs.s36?.k, 'southSpur', `Ch ${ch}: Avenue South Spur signpost at (36,26)`);
+        t.expect(signs.clear21 && signs.clear38 && signs.clear36 && signs.noSign9, `Ch ${ch}: crossroads signposts clear buildings and road lanes`);
+        t.expect(signs.noHudMinimap, `Ch ${ch}: zero permanent HUD minimap canvas (CD-WF2-01)`);
+      }
+
+      // Interact with Farm Bridgehead (21,12) in Ch 1 and Avenue South Spur (36,26) in Ch 2.
+      await chapter(t, 1, { at: 'farmGate', time: 600 });
+      await t.game('act', 'teleport', 21, 13, 'up');
+      const beforeAlm = (await t.state()).almanac;
+      await t.game('act', 'interact');
+      t.equal((await t.state()).modal, 'sign', 'Farm Bridgehead (21,12) opens sign modal');
+      const bhTxt = await t.page.textContent('#screen');
+      t.expect(/Farm Bridgehead/.test(bhTxt) && /Era notice:/.test(bhTxt) && /Cold Spring/.test(bhTxt), 'Farm Bridgehead displays directional guide and Era notice');
+      t.equal((await t.state()).almanac, beforeAlm, 'crossroads signpost does not log unrelated spring facts');
+      await t.game('act', 'closeAll');
+
+      await chapter(t, 2, { at: 'town', time: 600 });
+      await t.game('act', 'teleport', 36, 27, 'up');
+      await t.game('act', 'interact');
+      const spTxt = await t.page.textContent('#screen');
+      t.expect(/Avenue South Spur/.test(spTxt) && /Creek Mill/.test(spTxt), 'Ch 2 Avenue South Spur points south to Creek Mill');
+      await t.game('act', 'closeAll');
+
+      // 2. Journal -> Map tab renders crisp pixel schematic with player pin and live '!' / '✓' NPC pins.
+      await chapter(t, 1, { at: 'farmDoor', time: 700 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'corn', n: 10 }, { id: 'squash', n: 4 }, { id: 'bream', n: 5 }] });
+      await t.game('step', 400);
+      await t.game('scene', 'journal');
+      const tabArgs = await t.page.$$eval('[data-act="jtab"]', (els) => els.map((e) => e.dataset.arg));
+      t.expect(tabArgs.includes('map'), `Journal includes 5th Map tab (${tabArgs.join(',')})`);
+      await t.page.click('[data-act="jtab"][data-arg="map"]');
+      await t.waitFrames(2);
+      const mapCheck = await t.page.evaluate(() => {
+        const c = document.querySelector('canvas.vmap');
+        if (!c) return null;
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        const colors = new Set();
+        let redPin = 0, greenReady = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] < 200) continue;
+          colors.add(`${d[i] >> 4},${d[i + 1] >> 4},${d[i + 2] >> 4}`);
+          if (d[i] > 200 && d[i + 1] < 80 && d[i + 2] < 80) redPin++;
+          if (d[i + 1] > 210 && d[i] < 150 && d[i + 2] < 160) greenReady++;
+        }
+        return { w: c.width, h: c.height, distinctColors: colors.size, redPin, greenReady, text: document.querySelector('#screen').textContent };
+      });
+      t.expect(mapCheck && mapCheck.w === 360 && mapCheck.h === 264, 'Journal Map renders 360x264 integer-scaled schematic');
+      t.expect(mapCheck.distinctColors >= 8, `Journal Map draws terrain, buildings, and pins (${mapCheck.distinctColors} tones)`);
+      t.expect(mapCheck.redPin > 0, `Journal Map draws player pin (${mapCheck.redPin} px)`);
+      t.expect(mapCheck.greenReady > 0 && /✓/.test(mapCheck.text), 'Journal Map shows live ready ✓ pin when Margaux delivery is ready');
+      await t.checkLayout();
+      await t.shot('33d-journal-map');
+
+      // 3. Journal -> People shows 1-line 'Usually at:' hangout hints derived from p.sched while keeping Loves visible.
+      await t.page.click('[data-act="jtab"][data-arg="people"]');
+      await t.waitFrames(2);
+      const pplTxt = await t.page.textContent('#screen');
+      const hintCount = (pplTxt.match(/Usually at:/g) || []).length;
+      t.equal(hintCount, 3, `Journal People shows 1-line hangout hint for all 3 Ch 1 neighbors (${hintCount})`);
+      t.expect(/Gulpha Creek/.test(pplTxt) && /North Ridge/.test(pplTxt), 'Josiah hangout hint reflects p.sched');
+      t.expect(/Loves:/.test(pplTxt), 'Loved gifts stay visible per CD-WF6-06');
+      await t.checkLayout();
+      await t.game('act', 'closeAll');
+
+      // Verify Sal's late-evening hangout hint in Ch 4.
+      await chapter(t, 4, { at: 'town', time: 600 });
+      await t.game('scene', 'journal');
+      await t.page.click('[data-act="jtab"][data-arg="people"]');
+      await t.waitFrames(2);
+      const ch4Ppl = await t.page.textContent('#screen');
+      t.expect(/Central Ave Club \(after 19:00\)/.test(ch4Ppl), 'Sal hangout hint shows late-evening club schedule');
       await t.game('act', 'closeAll');
     },
   },
