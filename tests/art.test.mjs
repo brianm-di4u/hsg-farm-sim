@@ -141,4 +141,84 @@ export const tests = [
       t.expect(ch6.counts.buildings >= 1 && ch6.counts.bubbles >= 1 && ch6.counts.tags >= 1, `Ch 6 brewery shows sign + bubble + tag (${JSON.stringify(ch6.counts)})`);
     },
   },
+  {
+    name: 'W2-S1-01 3-class building taxonomy, open/closed storefronts, and Ch 5 crimson/hydrant restraint',
+    viewports: ['desktop'],
+    async run(t) {
+      // 1. Ch 5 daytime: Class A FARM SUPPLY open brass-cream; Bathhouse Row heritage bronze/slate (zero #d9503f crimson);
+      // Drive-In/Motor Hotel preserve Kodachrome marquee; residences unlabeled; street-hydrant desaturated <= 45% S.
+      await chapter(t, 5, { at: 'town', time: 660 });
+      await waitArt(t);
+      await t.waitFrames(3);
+      await t.shot('50b-ch5-taxonomy-day');
+      const ch5Day = await t.page.evaluate(() => {
+        const gm = window.__vovApp.gm, R = window.__vovScene.R, bc = window.__vovScene.buildingClass;
+        const blds = R.lastLabels?.buildings || [];
+        const classes = Object.fromEntries(gm.world.buildings.map((b) => [b.id, bc(gm.S.ch, b)]));
+        const store = blds.find((b) => b.id === 'store');
+        const rowBaths = blds.filter((b) => ['bath1', 'bath2', 'bath3', 'bath4'].includes(b.id));
+        const kodachrome = blds.filter((b) => ['drivein', 'motel'].includes(b.id));
+        // Measure max HSL saturation on the rendered Ch 5 street-hydrant body at (46.0, 15.0) (below y=13.95 yellow stripe).
+        const u = R.u;
+        const hx = Math.round((46.0 - R.cam.x) * u), hy = Math.round((15.0 - R.cam.y) * u);
+        const d = R.ctx.getImageData(hx - 10, hy - 30, 20, 28).data;
+        let maxHydrantRedSat = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i] / 255, g = d[i + 1] / 255, bl = d[i + 2] / 255;
+          if (r <= g + 0.04 || r <= bl + 0.04) continue; // red-ish hydrant pixels
+          const mx = Math.max(r, g, bl), mn = Math.min(r, g, bl), l = (mx + mn) / 2;
+          const s = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
+          if (s > maxHydrantRedSat) maxHydrantRedSat = s;
+        }
+        return { classes, store, rowBaths, kodachrome, maxHydrantRedSat: +maxHydrantRedSat.toFixed(3) };
+      });
+      t.equal(ch5Day.classes.store, 'A', 'Ch 5 store is Class A');
+      t.equal(ch5Day.classes.bath1, 'B', 'Ch 5 Bathhouse Row is Class B');
+      t.equal(ch5Day.classes.rustyHome, 'C', 'Ch 5 residence is Class C');
+      t.equal(ch5Day.store?.variant, 'active-open', 'open Ch 5 store uses active-open brass-cream fascia');
+      t.expect(ch5Day.rowBaths.length >= 2 && ch5Day.rowBaths.every((b) => b.variant === 'heritage' && b.bg !== '#d9503f'), `Ch 5 Bathhouse Row uses calm heritage plaques, never #d9503f (${JSON.stringify(ch5Day.rowBaths.map((b) => [b.id, b.variant, b.bg]))})`);
+      t.expect(ch5Day.kodachrome.length >= 1 && ch5Day.kodachrome.every((b) => b.variant === 'kodachrome-marquee'), 'Ch 5 Drive-In/Motor Hotel preserve Kodachrome marquee');
+      t.expect(ch5Day.maxHydrantRedSat <= 0.45, `Ch 5 street-hydrant red pixels desaturated <= 45% S (measured ${ch5Day.maxHydrantRedSat})`);
+
+      // 2. Ch 4 night (21:30): closed FEED & SEED dims to muted slate CLOSED with night sign OFF,
+      // while 1931 CLUB Deco neon (#ff4a6a), COURT, and RADIO stay lit.
+      await chapter(t, 4, { at: 'town', time: 1290 });
+      await waitArt(t);
+      await t.waitFrames(3);
+      await t.shot('53b-ch4-night-taxonomy');
+      const ch4Night = await t.page.evaluate(() => {
+        const R = window.__vovScene.R;
+        const blds = R.lastLabels?.buildings || [];
+        const ns = R.lastNightSigns || [];
+        return {
+          storeLabel: blds.find((b) => b.id === 'store'),
+          storeNight: ns.find((b) => b.id === 'store'),
+          clubNight: ns.find((b) => b.id === 'club'),
+          courtNight: ns.find((b) => b.id === 'court'),
+          radioNight: ns.find((b) => b.id === 'radio'),
+          bathNight: ns.find((b) => b.id === 'bath1'),
+        };
+      });
+      t.equal(ch4Night.storeLabel?.variant, 'active-closed', 'after-hours Ch 4 store switches to active-closed slate sign');
+      t.equal(ch4Night.storeNight?.lit, false, 'after-hours Ch 4 store night floodlight is dimmed off');
+      t.equal(ch4Night.clubNight?.neon, '#ff4a6a', 'Ch 4 CLUB retains #ff4a6a Deco neon at 21:30');
+      t.equal(ch4Night.courtNight?.neon, '#4fd8ff', 'Ch 4 TOURIST COURT retains #4fd8ff neon');
+      t.equal(ch4Night.radioNight?.neon, '#ffb040', 'Ch 4 RADIO retains #ffb040 neon');
+      t.expect(ch4Night.bathNight && ch4Night.bathNight.ga < 0.25, `passive Bathhouse Row night glow stays subdued (${ch4Night.bathNight?.ga})`);
+
+      // 3. Ch 2 mill is Class A (active mill), Ch 3 mill is Class B (retired heritage).
+      await chapter(t, 2, { at: 'mill', time: 660 });
+      const ch2Mill = await t.page.evaluate(() => {
+        const gm = window.__vovApp.gm;
+        return window.__vovScene.buildingClass(2, gm.world.buildings.find((b) => b.id === 'mill'));
+      });
+      await chapter(t, 3, { at: 'town', time: 660 });
+      const ch3Mill = await t.page.evaluate(() => {
+        const gm = window.__vovApp.gm;
+        return window.__vovScene.buildingClass(3, gm.world.buildings.find((b) => b.id === 'mill'));
+      });
+      t.equal(ch2Mill, 'A', 'Ch 2 active mill is Class A');
+      t.equal(ch3Mill, 'B', 'Ch 3 retired mill is Class B heritage');
+    },
+  },
 ];

@@ -236,6 +236,22 @@ export const STREET_PROPS = {
 export function decoSprite(name, wTiles, u) {
   if (!img(name)) return null;
   const [w, h] = size(name, wTiles * u);
+  if (name === 'street-hydrant') {
+    const base = scaled(name, w, h);
+    const c = cached(`hydrant-muted|${base.width}x${base.height}`, base.width, base.height, (g) => {
+      g.drawImage(base, 0, 0);
+      // Restrain Ch 5 street-hydrant saturation below 45% S (L3 backdrop cap, file://-safe).
+      g.globalCompositeOperation = 'saturation';
+      g.globalAlpha = 0.74;
+      g.fillStyle = '#808080';
+      g.fillRect(0, 0, base.width, base.height);
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = 'destination-in';
+      g.drawImage(base, 0, 0);
+      g.globalCompositeOperation = 'source-over';
+    });
+    return { c, ox: -Math.floor(w / 2), oy: -h };
+  }
   return { c: scaled(name, w, h), ox: -Math.floor(w / 2), oy: -h };
 }
 
