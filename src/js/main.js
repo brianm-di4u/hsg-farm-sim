@@ -15,7 +15,7 @@ import { terrainReady } from './render/terrain.js';
 const T0 = performance.now();
 const DEFAULT_KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], use: ['Space', 'KeyJ'], talk: ['KeyE', 'KeyK'], eat: ['KeyF'], prev: ['KeyQ'], next: ['KeyR'], inv: ['KeyI', 'KeyB'], journal: ['KeyL'], pause: ['Escape'] };
 const app = {
-  gm: null, settings: null, storageOK: true, saveReadOnly: false, saveReadOnlyReason: null, newerSaveVersion: null, lastWrittenSave: null,
+  gm: null, settings: null, storageOK: true, saveMode: 'story', saveReadOnly: false, saveReadOnlyReason: null, newerSaveVersion: null, lastWrittenSave: null,
   paused: false, hidden: false, seed: null, toastLog: [], held: new Set(), queue: [], modalQueue: [],
   ui: { scene: 'title', modal: null, data: null, invTab: 'items', invPick: null, shopTab: 'buy', jTab: 'goals', rebinding: null },
   fx: { wipe: null, animAt: null }, pad: { x: 0, y: 0 }, loadMs: 0, lastRenderTitle: false, dirty: true,
@@ -39,8 +39,12 @@ function latchNewerSave(v) {
   if (v != null) app.newerSaveVersion = v;
   return first;
 }
+function activeSaveKey() {
+  return app.saveMode === 'replay' ? save.REPLAY_KEY : save.SAVE_KEY;
+}
 function store(k, v) {
   if (k === save.SAVE_KEY && app.saveReadOnly) return false;
+  if (k === save.REPLAY_KEY && app.saveReadOnlyReason === 'newer-version') return false;
   try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch { return false; }
 }
 function load(k) { try { return localStorage.getItem(k); } catch { return null; } }
@@ -56,26 +60,29 @@ function loadSettings() {
 }
 function saveSettings() { store(save.SETTINGS_KEY, JSON.stringify(app.settings)); }
 function saveGame() {
-  if (!app.gm || !app.storageOK || app.saveReadOnly) return false;
-  const existing = load(save.SAVE_KEY);
+  if (!app.gm || !app.storageOK) return false;
+  const key = activeSaveKey();
+  if (key === save.SAVE_KEY && app.saveReadOnly) return false;
+  if (app.saveReadOnlyReason === 'newer-version') return false;
+  const existing = load(key);
   if (existing) {
     const info = save.inspectVersion(existing);
     if (info && info.newerVersion) {
-      if (latchNewerSave(info.v)) ui.toast(NEWER_SAVE_NOTICE, 'warn');
+      if (key === save.SAVE_KEY && latchNewerSave(info.v)) ui.toast(NEWER_SAVE_NOTICE, 'warn');
       return false;
     }
   }
   const payload = save.serialize(app.gm.S);
-  const ok = store(save.SAVE_KEY, payload);
-  if (ok) app.lastWrittenSave = payload;
+  const ok = store(key, payload);
+  if (ok && key === save.SAVE_KEY) app.lastWrittenSave = payload;
   return ok;
 }
-function readSave() {
-  const t = load(save.SAVE_KEY);
+function readSave(key = save.SAVE_KEY) {
+  const t = load(key);
   if (!t) return null;
   try { return save.parse(t); } catch (e) {
     if (e && (e.code === 'NEWER_VERSION' || e.newerVersion)) {
-      latchNewerSave(e.v);
+      if (key === save.SAVE_KEY) latchNewerSave(e.v);
       return { error: String(e.message || e), newerVersion: true, futureVersion: true, v: e.v };
     }
     return { error: String(e.message || e) };
@@ -127,7 +134,8 @@ function startGame(gm, intro) {
 }
 function newGame(opts = {}) {
   const seed = opts.seed ?? app.seed ?? ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
-  const prev = readSave();
+  app.saveMode = opts.replay ? 'replay' : 'story';
+  const prev = readSave(save.SAVE_KEY);
   const gm = sim.newGame({ seed, era: opts.era || 1, money: opts.money });
   if (prev && prev.chaptersReached) for (const c of prev.chaptersReached) if (!gm.S.chaptersReached.includes(c)) gm.S.chaptersReached.push(c);
   const skip = opts.skipIntro ?? !!window.__TEST__;
@@ -137,19 +145,21 @@ function newGame(opts = {}) {
   if (app.saveReadOnly && app.saveReadOnlyReason === 'newer-version') ui.toast(NEWER_SAVE_NOTICE, 'warn');
   return gm;
 }
-function continueGame() {
-  const s = readSave();
+function continueGame(replay = false) {
+  const key = replay ? save.REPLAY_KEY : save.SAVE_KEY;
+  const s = readSave(key);
   if (!s || s.error) {
     ui.toast(s && s.newerVersion ? NEWER_SAVE_NOTICE : (s && s.error ? 'That save could not be loaded: ' + s.error : 'No save found.'), 'warn');
     return false;
   }
-  if (app.saveReadOnlyReason === 'other-tab') {
+  if (!replay && app.saveReadOnlyReason === 'other-tab') {
     app.saveReadOnly = false;
     app.saveReadOnlyReason = null;
   }
-  app.lastWrittenSave = load(save.SAVE_KEY);
+  app.saveMode = replay ? 'replay' : 'story';
+  if (!replay) app.lastWrittenSave = load(save.SAVE_KEY);
   startGame(sim.attach(s), false);
-  ui.toast(`Welcome back. ${sim.dateLabel(s)}.`);
+  ui.toast(replay ? `Resumed Chapter ${s.ch} replay. ${sim.dateLabel(s)}.` : `Welcome back. ${sim.dateLabel(s)}.`);
   return true;
 }
 function toTitle() {
@@ -159,7 +169,8 @@ function toTitle() {
   ui.applyTheme(3);
   { const nf = document.getElementById('nightfx'); nf.getContext('2d').clearRect(0, 0, nf.width, nf.height); scene.R.nightOn = false; }
   layoutVisibility();
-  const s = readSave();
+  const s = readSave(save.SAVE_KEY);
+  const rep = readSave(save.REPLAY_KEY);
   const info = (s && s.newerVersion) || app.saveReadOnlyReason === 'newer-version'
     ? NEWER_SAVE_NOTICE
     : app.saveReadOnlyReason === 'other-tab'
@@ -169,7 +180,9 @@ function toTitle() {
         : s && s.error
           ? 'The saved game could not be read.'
           : (!app.storageOK ? 'Saving is unavailable in this browser.' : '');
-  ui.titleScreen(!!(s && !s.error && app.saveReadOnlyReason !== 'newer-version'), info);
+  const hasStory = !!(s && !s.error && app.saveReadOnlyReason !== 'newer-version');
+  const replayInfo = (rep && !rep.error && app.saveReadOnlyReason !== 'newer-version') ? { ch: rep.ch, date: sim.dateLabel(rep) } : null;
+  ui.titleScreen(hasStory, info, replayInfo);
   app.ui.modal = 'title';
   app.lastRenderTitle = false;
 }
@@ -189,7 +202,12 @@ function openModal(name, data) {
     case 'settings': ui.settingsScreen(app.ui.rebinding); break;
     case 'help': ui.helpScreen(); break;
     case 'about': ui.aboutScreen(); break;
-    case 'pause': ui.pauseScreen(app.storageOK && !app.saveReadOnly, saveBlockedNotice()); break;
+    case 'pause': {
+      const canSave = app.storageOK && (app.saveMode === 'replay' ? app.saveReadOnlyReason !== 'newer-version' : !app.saveReadOnly);
+      ui.pauseScreen(canSave, saveBlockedNotice(), app.saveMode === 'replay');
+      break;
+    }
+    case 'confirmnew': ui.confirmNewGameScreen(data); break;
     case 'chapters': ui.chaptersScreen(chaptersReached()); break;
     case 'bed': ui.bedScreen(gm); break;
     case 'fund': ui.fundScreen(gm); break;
@@ -491,11 +509,22 @@ function onClick(e) {
     case 'open': openModal(arg); break;
     case 'close': closeModal(); break;
     case 'cardnext': cardNext(); break;
-    case 'continue': continueGame(); break;
-    case 'newgame': newGame({}); break;
-    case 'chapter': newGame({ era: +arg }); break;
+    case 'continue': continueGame(false); break;
+    case 'continuereplay': continueGame(true); break;
+    case 'newgame': {
+      const existing = readSave(save.SAVE_KEY);
+      if (existing && !existing.error && !app.saveReadOnly) openModal('confirmnew', existing);
+      else newGame({});
+      break;
+    }
+    case 'confirmnew': newGame({}); break;
+    case 'chapter': newGame({ era: +arg, replay: true }); break;
     case 'title': toTitle(); break;
-    case 'save': ui.toast(saveGame() ? 'Game saved.' : (saveBlockedNotice() || 'Saving is unavailable here.'), app.saveReadOnly || !app.storageOK ? 'warn' : 'good'); break;
+    case 'save': {
+      const saved = saveGame();
+      ui.toast(saved ? (app.saveMode === 'replay' ? 'Replay saved.' : 'Game saved.') : (saveBlockedNotice() || 'Saving is unavailable here.'), saved ? 'good' : 'warn');
+      break;
+    }
     case 'hot': gm.S.sel = +arg; break;
     case 'slot': {
       const i = +arg;
@@ -600,7 +629,7 @@ function renderTitle() {
 // ---------- test hooks ----------
 function compact() {
   const gm = app.gm;
-  const base = { scene: app.ui.scene, modal: app.ui.modal, paused: app.paused, hidden: app.hidden, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, audioSuspended: audioState.suspended, audioContextState: audioContextState(), audioLimiter: audioState.hasLimiter, artCache: artCacheSize() };
+  const base = { scene: app.ui.scene, modal: app.ui.modal, paused: app.paused, hidden: app.hidden, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveMode: app.saveMode, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, audioSuspended: audioState.suspended, audioContextState: audioContextState(), audioLimiter: audioState.hasLimiter, artCache: artCacheSize() };
   if (!gm) return base;
   const S = gm.S;
   const t = sim.target(gm);
@@ -654,6 +683,7 @@ const hooks = {
   resume() { app.paused = false; return true; },
   scene(name) {
     if (name && typeof name === 'object') {
+      app.saveMode = name.replay ? 'replay' : 'story';
       const gm = sim.newGame({ seed: app.seed ?? 1, era: name.era || 1, money: name.money });
       startGame(gm, false);
       if (name.at) { const p = gm.world.places[name.at]; if (p) { gm.S.player.x = p.x + 0.5; gm.S.player.y = p.y + 0.9; } }
@@ -769,7 +799,7 @@ function boot() {
         return;
       }
     }
-    if (app.ui.scene === 'game' && next !== app.lastWrittenSave) {
+    if (app.ui.scene === 'game' && app.saveMode === 'story' && next !== app.lastWrittenSave) {
       app.saveReadOnly = true;
       if (app.saveReadOnlyReason !== 'newer-version') app.saveReadOnlyReason = 'other-tab';
       ui.toast(CROSS_TAB_NOTICE, 'warn');

@@ -3,6 +3,7 @@
 import { VERSION } from './sim.js';
 
 export const SAVE_KEY = 'vov-farm-save';
+export const REPLAY_KEY = 'vov-farm-replay';
 export const SETTINGS_KEY = 'vov-farm-settings';
 
 // migrations[v] turns a version-v state into version v+1.

@@ -144,13 +144,14 @@ export function hide() { const s = qs('#screen'); s.hidden = true; s.innerHTML =
 const closeBtn = '<button class="btn" data-act="close">Close <span class="kbd">Esc</span></button>';
 const head = (title, extra = '') => `<div class="row spread"><h2>${esc(title)}</h2><div class="row">${extra}${closeBtn}</div></div>`;
 
-export function titleScreen(hasSave, saveInfo) {
+export function titleScreen(hasSave, saveInfo, replayInfo = null) {
   show(`<div class="title-wrap">
     <div class="brand"><h1>Valley of Vapors</h1><div class="sub">Through the Ages</div></div>
     <div class="title-menu">
       ${hasSave ? `<button class="btn primary" data-act="continue" data-focus>Continue</button>` : `<button class="btn" disabled>Continue</button>`}
       <button class="btn ${hasSave ? '' : 'primary'}" data-act="newgame" ${hasSave ? '' : 'data-focus'}>New game</button>
       <button class="btn" data-act="open" data-arg="chapters">Chapter select</button>
+      ${replayInfo ? `<button class="btn" data-act="continuereplay">Resume replay (Ch. ${replayInfo.ch})</button>` : ''}
       <button class="btn" data-act="open" data-arg="settings">Settings</button>
       <button class="btn" data-act="open" data-arg="help">Help</button>
       <button class="btn" data-act="open" data-arg="about">About</button>
@@ -160,9 +161,21 @@ export function titleScreen(hasSave, saveInfo) {
   </div>`, 'title');
 }
 
+export function confirmNewGameScreen(s) {
+  const C = D.CHAPTERS[s.ch] || D.CHAPTERS[1];
+  show(`<div class="panel" style="max-width:28rem" role="dialog" aria-label="Replace saved game?">
+    <h2>Replace saved game?</h2>
+    <p>You have a saved story in <b>Chapter ${s.ch}: ${esc(C.title)}</b> (${esc(sim.dateLabel(s))} · ${money(s.money)}).</p>
+    <p>Starting a new story game will replace that save. Your reached chapters stay unlocked in Chapter select.</p>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn primary" data-act="close" data-focus>Cancel</button>
+      <button class="btn" data-act="confirmnew">Replace saved game</button>
+    </div></div>`);
+}
+
 export function chaptersScreen(reached) {
   show(`<div class="panel">${head('Chapter select')}
-    <p class="muted small">Start a new save at the beginning of any chapter you have reached. This replaces the current save.</p>
+    <p class="muted small">Replay any chapter you have reached in a separate replay slot. Your story save stays untouched.</p>
     <ul class="list">${D.CHAPTERS.slice(1).map((c) => {
       const ok = reached.includes(c.n);
       return `<li class="li"><div class="grow"><b>${c.n}. ${esc(c.title)}</b> <span class="muted small">(${c.year})</span><div class="small muted">${ok ? esc(c.intro[0].slice(0, 110)) + '…' : 'Not reached yet.'}</div></div>
@@ -203,16 +216,16 @@ export function aboutScreen() {
   </div>`);
 }
 
-export function pauseScreen(canSave, saveNotice = '') {
+export function pauseScreen(canSave, saveNotice = '', isReplay = false) {
   show(`<div class="panel" style="max-width:24rem">${head('Paused')}
     <div style="display:grid;gap:8px">
       <button class="btn primary" data-act="close" data-focus>Resume</button>
-      <button class="btn" data-act="save" ${canSave ? '' : 'disabled'}>Save now</button>
+      <button class="btn" data-act="save" ${canSave ? '' : 'disabled'}>${isReplay ? 'Save replay' : 'Save now'}</button>
       <button class="btn" data-act="open" data-arg="journal">Journal</button>
       <button class="btn" data-act="open" data-arg="settings">Settings</button>
       <button class="btn" data-act="open" data-arg="help">Help</button>
-      <button class="btn" data-act="title">${canSave ? 'Save and quit to title' : 'Quit to title'}</button>
-    </div>${canSave ? '' : `<p class="small muted">${esc(saveNotice || 'Saving is unavailable in this browser (storage blocked). Progress lasts until you close the page.')}</p>`}</div>`);
+      <button class="btn" data-act="title">${canSave ? (isReplay ? 'Save replay & return to title' : 'Save and quit to title') : 'Quit to title'}</button>
+    </div>${!canSave ? `<p class="small muted">${esc(saveNotice || 'Saving is unavailable in this browser (storage blocked). Progress lasts until you close the page.')}</p>` : isReplay ? '<p class="small muted">Chapter replay: your story save stays untouched.</p>' : ''}</div>`);
 }
 
 // ---------- inventory and crafting ----------
