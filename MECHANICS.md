@@ -129,8 +129,10 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
 - **Crafting** (from the inventory panel, or at a bench for bigger items): recipe tables per chapter,
   e.g. whetstone (2 novaculite + 1 stone), fence, chest, sprinkler, rental hut, cornmeal (at the mill),
   staves/shingles (bench), jug of spring water (fill at a spring), preserves, smoked trout, tub.
-- **Shops:** each chapter has a general store counter (open 08:00–17:00, closed on the season's last
-  day) with seeds in season, feed, animals, tool upgrades. Buy/sell panels show quantities and totals.
+- **Shops:** each chapter has a general store counter (open 08:00–19:00 in Chapter 1 and 08:00–17:00 in
+  Chapters 2–6, open all 7 days of each season — season-end shop closures are permanently closed per
+  `CD-WF1-06`) with seeds in season, feed, animals, tool upgrades. Buy/sell panels show quantities and
+  totals.
 - **Shipping bin:** items put in the bin are sold at their `sell` price overnight; the morning summary
   lists them. NPC orders (quests) pay a premium.
 - **Prices** are game prices, labelled as such in Help. An item's listed price is for its first
@@ -143,10 +145,13 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
 - **Schedules:** each NPC has keyed points `{ t: minutesSince0600, at: placeId }`, with optional rain
   and season overrides. When the clock passes a point, the NPC paths there (BFS on walkable tiles, cached
   per start/goal pair, 3 tiles/s). People who share a place stand side by side (a fixed offset per cast
-  member). After 22:00 NPCs go home and are hidden indoors.
+  member). Most NPCs return indoors after 22:00, while late-evening schedules (such as Chapter 4 Sal
+  Romano's 19:00–01:00 club shift) remain active and visible until their scheduled home time.
 - **Friendship:** 0–100 points, shown as 5 hearts (20 each). Talking once a day +3; a gift once a day:
-  loved +12, liked +6, neutral +2, disliked −4; finishing that NPC's quest +15. Hearts unlock dialogue
-  lines and one "favor" each (e.g. a recipe or a discount).
+  loved +12, liked +6, neutral +2, disliked −4; finishing that NPC's quest +15. Hearts unlock voiced
+  dialogue lines and one lightweight, non-compounding 3-heart favor per neighbor (a bounded 10% shop/soak
+  discount or a one-time chapter gift parcel — no unbudgeted passive stat-buff stacking per `CD-WF1-03`
+  and `PRD §9`). All 18 neighbors carry distinct voiced quest-thanks and gift-reaction lines.
 - **Dialogue:** data-driven nodes `{ id, text, minHearts, when?: {season, weather, quest}, next?,
   choices?: [{ text, then, effect }] }`. The picker chooses the highest-priority node whose conditions
   pass, rotating daily among equals so lines don't repeat every day. Any line that states a historical
@@ -163,11 +168,15 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   sourced facts with sources), the valley vista wipe into the next palette, then the next chapter's
   opening card. The player can keep playing the old chapter as long as they like first.
 - **What changes at an era turn:** palette and tile style; town buildings, roads and lamps; the cast;
-  crops and seeds (old crops cleared, unsold crops kept in the inventory); the shop; tools (era upgrade);
-  farmhouse style (cabin → plank house → brick farmhouse → bungalow → ranch house → restored farmhouse);
-  livestock type (old animals retire to a neighbor, explained in a line); the lake level (Chapter 4+);
-  music key. Money carries over at 100% (it's the family farm), as do the Almanac, collection log,
-  whetstone and placed objects.
+  crops and seeds (old crops cleared, unsold crops kept in the inventory, obsolete seeds refunded); the
+  shop; tools (era upgrade); farmhouse style (cabin → plank house → brick farmhouse → bungalow → ranch
+  house → restored farmhouse); livestock type (old animals retire to a neighbor with a 75% estate
+  settlement payout narrated at the turn); the lake level (Chapter 4+); era-keyed procedural WebAudio
+  ambient mood and transition chime (no music tracks per `CD-WF6-02`). Money carries over at 100% (it's
+  the family farm), as do the Almanac, commemorative `S.chronicle` chapter ledger (zero passive stat-buff
+  stacking per `CD-WF1-03`), collection log, whetstone and placed farm objects (huts and stands retire).
+  Finishing Chapter 6 displays the **Vale Family Chronicle** finale and enters `!S.finished`-guarded Free
+  Play.
 - **Framing:** each chapter is a new generation of the fictional Vale family on the same creek-bottom farm.
 
 ## 10. RNG, determinism, saves
@@ -175,10 +184,13 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
 - **RNG:** mulberry32 seeded from the save seed; the day stream is `hash(seed, era, dayIndex)` so weather,
   forage and fish tables for a day don't depend on how many actions happened before. Action rolls
   (extra yield, bite timing) use the running stream in the state, so a replay from the same state is exact.
-- **Save:** `localStorage['vov-farm-save']` = `{ v: 1, savedAt, state }`. `save.js` migrates older
-  versions step by step (`migrations[v] = (s) => s'`) and validates shape (unknown or broken saves are
-  ignored, with a message). Autosave each morning; manual save from the pause menu. Settings live in
-  `vov-farm-settings`. All storage calls are wrapped in try/catch; the game runs without storage.
+- **Save:** `localStorage['vov-farm-save']` = `{ v: 1, savedAt, state }` (Story save),
+  `localStorage['vov-farm-replay']` (isolated Chapter Select replay slot so Story progress and
+  `chaptersReached` stay untouched per `CD-WF0-07` & `CD-WF1-07`), and `vov-farm-settings`. `save.js`
+  migrates older versions step by step (`migrations[v] = (s) => s'`), validates shape, and locks saves
+  written by a newer version (`v > VERSION`, `CD-WF0-01`) read-only with an explicit player notice so
+  newer saves are never overwritten. Autosave each morning; manual save from the pause menu. All storage
+  calls are wrapped in try/catch; the game runs without storage.
 
 ## 11. Test hooks
 

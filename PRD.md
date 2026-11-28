@@ -7,23 +7,54 @@ creek-bottom farm beside Gulpha Creek. The valley is redrawn in each era's palet
 health-seeker huts to Bathhouse Row to a restored national-park downtown; crops, tools, buyers and
 neighbors change with it. Every chapter ends with a short, sourced history card.
 
-**Pillars**
-1. **A solid daily loop first:** till, plant, water, harvest, ship, sleep — readable and satisfying on a
-   phone as well as a laptop.
-2. **Same valley, different century:** the map, palette, buildings, crops and tools visibly change, and
-   the player feels the town growing around their farm.
-3. **History told straight:** sourced facts on cards with sources; legends labelled; invented people and
-   game prices labelled as game content; sensitive history stated factually and never gamified.
-4. **Finishable:** about 15–25 in-game days per chapter, 5 clear goals per chapter.
+> **Unified Soul Statement (`G11-P01`):** *One Gulpha Creek homestead, six generations of the Vale family,
+> 219 years of real Hot Springs history—where every tool swing, crop window, neighbor's voice, landmark
+> plaque, and procedural soundscape makes the turning of a century tactile, fair, and deeply earned.*
+
+### Target Experience (`G10-P02`)
+- **Primary:** **Alternate Fantasy — Generational Stewardship of a Living Historical Valley** (inhabiting
+  six successive generations of the Vale family working one Gulpha Creek bottomland from 1807 to 2026
+  while Hot Springs transforms around their fence line).
+- **Secondary:** **Exploring the Vast Unknown — Living Local History Discovery** (uncovering 84 audited
+  Hot Springs historical facts, explicitly labelled `[LEGEND]` tales, sourced Bathhouse Row plaques, and
+  era-specific crops, tools, fish, and neighbors across one evolving `60×44` valley).
+
+### Explicit Anti-Goals
+1. **No scope sprawl:** no combat/monster mines, romance/marriage, multiplayer, animal slaughter, playable
+   seasonal festival minigames (`CD-WF6-02`), full background music tracks (`CD-WF6-02`), or multi-map
+   expansion (§13).
+2. **No inventory bloat or punitive fail states:** no quality-star item fragmentation or unbudgeted
+   cross-era stat-buff stacking (`CD-WF1-03`), no hard chapter deadlines or property-tax bankruptcy
+   (`CD-WF1-02`), and no de-historicized arcade farm skins (`CD-WF1-01`).
+3. **No live-world meta clutter or leaked repo paths:** zero `(game price)`/`(game)` tags in live toasts
+   or fund panels and zero `(via research/history-timeline.md)` strings on signs (`CD-WF1-08`); keep
+   required fictional-content disclosures on Title, Help, Shop, Intro, and About (`CD-WF6-05`, `CD-WF0-04`).
+4. **No silent loss or unfair traps:** zero unchecked full-pack item deletion (`CD-WF1-05`), zero
+   zero-energy infinite spring-water arbitrage (`CD-WF1-04`), zero negative-ROI/zero-grace shop seeds or
+   season-end shop closures inside locked 7-day seasons (`CD-WF6-01`, `CD-WF1-06`), and zero blind 35%
+   fishing duds.
+
+### Four Binary-Testable Core Pillars
+| ID | Pillar | Decision-Filtering Yes/No Test |
+|---|---|---|
+| **P1** | **Trustworthy Daily Rhythm First** | Does this rule protect player effort (zero silent item loss, zero spawn traps, zero negative-ROI seeds, zero blind 35% duds, zero Day-1 infinite exploits) and stay comfortable on `390 px` touch (`>= 44 px` targets) and keyboard/mouse? |
+| **P2** | **Same Valley, Six Tangible Centuries** | If you hide the year clock, can a player immediately see, hear, and mechanically feel which Hot Springs era they inhabit—with zero anachronisms or walk-through ghost props? |
+| **P3** | **History Told Straight, Experienced Alive** | Does every real-world claim trace cleanly to audited `data/facts.json` (`CD-WF0-04/05/06` & `CD-WF6-05` obeyed; zero leaked repo paths) while live toasts, plaques, and 18 voiced NPCs feel authentic in-world? |
+| **P4** | **Finishable Generational Arc With Interlocking Mastery** | Does this mechanic interlock with at least one adjacent loop inside a 15–25 day chapter, stay strictly inside all seven §9 balance bands, and build visibly toward the Chapter 6 Vale Family Chronicle? |
 
 **Players:** casual players who like cozy sims; local-history fans; families (all-ages content).
 
 ## 2. Modes
-- **Story** (default): chapters 1→6 in order. The player turns the era when that chapter's 5 goals are
-  done (and may stay longer).
-- **Free play** after Chapter 6: the game continues in 2026 with all systems.
-- **Chapter select** (unlocked per save after reaching a chapter): replay any reached chapter's map in
-  free play without affecting the story save. *(Kept small: it loads that chapter with starter money.)*
+- **Story** (default): chapters 1→6 in order. The player turns the era voluntarily at bedtime when that
+  chapter's 5 goals are done (and may stay longer). Title `"New game"` prompts `"Replace saved game?"`
+  whenever an active Story save exists (`CD-WF1-07`, Owner Decision 96).
+- **Free play** after Chapter 6: once `S.finished === true`, the game continues in 2026 with all systems;
+  HUD (`Story complete · Free play`), Journal, bed prompt, and `turnEra()` guard on `!S.finished` so
+  sleeping never replays the finale.
+- **Chapter select** (unlocked per save after reaching a chapter): launches cleanly without a blocking
+  overwrite dialog into an isolated replay storage key (`vov-farm-replay`) so the Story save
+  (`vov-farm-save`) and previously reached chapters (`CD-WF0-07`, `CD-WF1-07`) remain untouched. *(Kept
+  small: it loads that chapter with starter money.)*
 
 ## 3. Rules
 Complete rules are in `MECHANICS.md` (time, calendar, weather, tiles, tools, energy, crops, foraging,
