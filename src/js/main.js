@@ -389,7 +389,21 @@ function handleResult(r, t) {
   if (r.fund) return openModal('fund');
   if (r.sign) return openModal('sign', r.sign);
   if (r.eat) { sim.eat(gm, r.eat); return; }
-  if (r.fx && t) scene.addFx(r.fx === 'water' ? 'water' : r.fx === 'dirt' ? 'dirt' : r.fx === 'spark' ? 'spark' : 'chip', t.x, t.y, scene.R.pixel ? 180 : 0);
+  if (r.fx) {
+    const kind = r.fx === 'water' ? 'water' : r.fx === 'dirt' ? 'dirt' : r.fx === 'spark' ? 'spark' : 'chip';
+    const baseDelay = scene.R.pixel ? 180 : 0;
+    if (r.tiles && r.tiles.length) {
+      const step = scene.R.reduced ? 0 : 40;
+      scene.R.lastFxBatch = r.tiles.map(([tx, ty], idx) => {
+        const delay = baseDelay + idx * step;
+        scene.addFx(kind, tx, ty, delay);
+        return { kind, x: tx, y: ty, delay };
+      });
+    } else if (t) {
+      scene.addFx(kind, t.x, t.y, baseDelay);
+      scene.R.lastFxBatch = [{ kind, x: t.x, y: t.y, delay: baseDelay }];
+    }
+  }
 }
 function openTalk(id) {
   const d = sim.talk(app.gm, id);

@@ -553,7 +553,7 @@ function hoe(gm, x, y) {
   if (!spend(gm, S.ch >= 5 && ok.length > 1 ? 'tiller' : 'hoe')) return { none: true };
   for (const [tx, ty] of ok) S.soil[key(tx, ty)] = S.weather === 'rain' || S.weather === 'snow' ? 2 : 1;
   sound(gm, 'till');
-  return { done: true, fx: 'dirt' };
+  return { done: true, fx: 'dirt', tiles: ok };
 }
 export function lineTiles(S, x, y) {
   const [dx, dy] = DIR[S.player.face];
@@ -569,7 +569,7 @@ export function canTill(gm, x, y) {
 
 function plant(gm, x, y, cropId) {
   const S = gm.S, k = key(x, y);
-  if (!S.soil[k]) { toast(gm, 'Seeds go in tilled soil. Use the hoe first.'); return { none: true }; }
+  if (!S.soil[k]) { toast(gm, S.ch >= 5 ? 'Seeds go in tilled soil. Use the garden tiller first.' : 'Seeds go in tilled soil. Use the hoe first.'); return { none: true }; }
   if (S.crops[k]) return { none: true };
   const c = D.CROPS[cropId];
   if (!c.seasons.includes(season(S))) { toast(gm, `${c.name} won't grow in ${D.SEASON_NAME[season(S)]}. It grows in ${c.seasons.map((s) => D.SEASON_NAME[s]).join(' and ')}.`, 'warn'); return { none: true }; }

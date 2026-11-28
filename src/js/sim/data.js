@@ -170,7 +170,29 @@ for (const [id, c] of Object.entries(CROPS)) {
   ITEMS[id] = { name: c.name, kind: 'crop', sell: c.sell, energy: Math.max(4, Math.round(c.sell / 4)), ic: c.ic };
   ITEMS['seed:' + id] = { name: c.name + ' seeds', kind: 'seed', crop: id, sell: Math.floor(c.seed / 2), ic: ['seed', c.ic[1], c.ic[2]] };
 }
-export const itemName = (id) => (ITEMS[id] ? ITEMS[id].name : id);
+// Pre-Art per-tool motion archetype contract handed off to WF-4 W6-S5-05 / Wave 3 W4-S1-01 (CD-WF4-01/02).
+export const TOOL_ARCHETYPES = Object.freeze({
+  hoe: Object.freeze({ profile: 'overhead_strike', maxMs: 240, arc: 'downward_strike', behindHead: true, handoff: 'WF-4 W6-S5-05' }),
+  tiller: Object.freeze({ profile: 'horizontal_sweep_push', maxMs: 280, arc: 'low_two_hand_push', behindHead: false, multiTileFx: true, handoff: 'WF-4 W6-S5-05' }),
+  jug: Object.freeze({ profile: 'forward_pour_hold', maxMs: 260, arc: 'forward_tilt_pour', behindHead: false, handoff: 'WF-4 W6-S5-05' }),
+  axe: Object.freeze({ profile: 'overhead_strike', maxMs: 270, arc: 'downward_strike', behindHead: true, handoff: 'WF-4 W6-S5-05' }),
+  pick: Object.freeze({ profile: 'overhead_strike', maxMs: 280, arc: 'downward_strike', behindHead: true, handoff: 'WF-4 W6-S5-05' }),
+  scythe: Object.freeze({ profile: 'horizontal_sweep_push', maxMs: 240, arc: 'horizontal_sweep', behindHead: false, handoff: 'WF-4 W6-S5-05' }),
+  rod: Object.freeze({ profile: 'forward_pour_hold', maxMs: 220, arc: 'forward_cast_rod_tip', behindHead: false, lineAnchor: 'rodTip', handoff: 'WF-4 W6-S5-05' }),
+});
+const chapterOf = (chOrS) => (typeof chOrS === 'number' ? chOrS : (chOrS && chOrS.ch) || 1);
+// Era-aware tool naming & icon lookup (W1-S5-03; coordinates with W1-S4-02 Brass-Spout Jug via S.flags.brassJug).
+export function toolDisplay(id, chOrS) {
+  const ch = chapterOf(chOrS);
+  if (id === 'hoe' && ch >= 5) return { id, iconId: 'tiller', name: 'Garden tiller', archetype: 'tiller' };
+  if (id === 'jug' && chOrS && typeof chOrS === 'object' && chOrS.flags && chOrS.flags.brassJug) {
+    return { id, iconId: 'jug', name: 'Brass-spout watering jug', archetype: 'jug' };
+  }
+  const it = ITEMS[id];
+  return { id, iconId: id, name: it ? it.name : id, archetype: it && it.kind === 'tool' ? id : null };
+}
+export const itemName = (id, chOrS) => toolDisplay(id, chOrS).name;
+export const itemIconId = (id, chOrS) => toolDisplay(id, chOrS).iconId;
 const BASE = { milk: 2, goatmilk: 4, egg: 5, cornmeal: 2, shingles: 2, staves: 2, charcoal: 2, preserves: 3, cheese: 4, picnic: 5,
   hardware: 3, sprinkler: 5, drip: 6, coldwater: 2 };
 for (const [id, it] of Object.entries(ITEMS)) it.base = it.kind === 'crop' ? CROPS[id].ch[0] : it.kind === 'seed' ? CROPS[it.crop].ch[0] : (BASE[id] || 1);

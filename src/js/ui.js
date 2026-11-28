@@ -99,12 +99,12 @@ export function hud(gm) {
 }
 export function hotbar(gm) {
   const S = gm.S;
-  const sig = S.inv.slice(0, sim.HOTBAR).map((it) => (it ? it.id + it.n : '-')).join(',') + '|' + S.sel + '|' + S.jug;
+  const sig = S.inv.slice(0, sim.HOTBAR).map((it) => (it ? it.id + it.n : '-')).join(',') + '|' + S.sel + '|' + S.jug + '|' + S.ch + '|' + (S.flags && S.flags.brassJug ? 1 : 0);
   if (last.hot === sig) return;
   last.hot = sig;
   const cap = D.JUG_CAP[D.CHAPTERS[S.ch].tier] || 20;
-  qs('#hotbar').innerHTML = S.inv.slice(0, sim.HOTBAR).map((it, i) => `<button class="slot${i === S.sel ? ' sel' : ''}" data-act="hot" data-arg="${i}" aria-label="Slot ${i + 1}: ${it ? esc(D.itemName(it.id)) + (it.n > 1 ? ' ×' + it.n : '') : 'empty'}${i === S.sel ? ' (selected)' : ''}">
-      ${num(i + 1, 'k')}${it ? `${icon(it.id)}${it.n > 1 ? `${num(it.n, 'n')}` : ''}` : ''}
+  qs('#hotbar').innerHTML = S.inv.slice(0, sim.HOTBAR).map((it, i) => `<button class="slot${i === S.sel ? ' sel' : ''}" data-act="hot" data-arg="${i}" aria-label="Slot ${i + 1}: ${it ? esc(D.itemName(it.id, S)) + (it.n > 1 ? ' ×' + it.n : '') : 'empty'}${i === S.sel ? ' (selected)' : ''}">
+      ${num(i + 1, 'k')}${it ? `${icon(D.itemIconId(it.id, S))}${it.n > 1 ? `${num(it.n, 'n')}` : ''}` : ''}
       ${it && it.id === 'jug' ? `<span class="jug"><i style="width:${Math.round(S.jug / cap * 100)}%"></i></span>` : ''}</button>`).join('');
 }
 export function resetHud() { for (const k of Object.keys(last)) delete last[k]; }
@@ -304,8 +304,8 @@ export function pauseScreen(canSave, saveNotice = '', isReplay = false) {
 // ---------- inventory and crafting ----------
 export function inventoryScreen(gm, tab = 'items', pick = null) {
   const S = gm.S;
-  const slots = S.inv.map((it, i) => `<button class="slot${i === S.sel ? ' sel' : ''}${i === pick ? ' pick' : ''}" data-act="slot" data-arg="${i}" aria-label="Slot ${i + 1}: ${it ? esc(D.itemName(it.id)) + ' ×' + it.n : 'empty'}">
-    ${i < sim.HOTBAR ? `${num(i + 1, 'k')}` : ''}${it ? `${icon(it.id)}${it.n > 1 ? `${num(it.n, 'n')}` : ''}` : ''}</button>`).join('');
+  const slots = S.inv.map((it, i) => `<button class="slot${i === S.sel ? ' sel' : ''}${i === pick ? ' pick' : ''}" data-act="slot" data-arg="${i}" aria-label="Slot ${i + 1}: ${it ? esc(D.itemName(it.id, S)) + ' ×' + it.n : 'empty'}">
+    ${i < sim.HOTBAR ? `${num(i + 1, 'k')}` : ''}${it ? `${icon(D.itemIconId(it.id, S))}${it.n > 1 ? `${num(it.n, 'n')}` : ''}` : ''}</button>`).join('');
   const it = pick != null ? S.inv[pick] : sim.selected(S);
   const det = it ? itemDetail(gm, it) : '<span class="muted">Select an item. Click two slots to swap them; slots 1–8 are the hotbar.</span>';
   const tabs = `<div class="tabs"><button class="tab ${tab === 'items' ? 'on' : ''}" data-act="invtab" data-arg="items">Pack</button><button class="tab ${tab === 'craft' ? 'on' : ''}" data-act="invtab" data-arg="craft">Crafting</button></div>`;
@@ -324,8 +324,9 @@ function itemDetail(gm, it) {
   const S = gm.S, def = D.ITEMS[it.id];
   const p = D.sellPrice(it.id, S.ch);
   const crop = def.kind === 'seed' ? D.CROPS[def.crop] : null;
-  return `<div class="row">${icon(it.id, 'big')}<div class="grow"><b>${esc(def.name)}</b> ×${it.n}
-    <div class="small muted">${esc(kindLabel(def.kind))}${p ? ` · sells for ${money(p)}` : ''}${def.energy ? ` · +${def.energy} energy` : ''}${crop ? ` · ${crop.days} days, ${crop.seasons.map((s) => D.SEASON_NAME[s]).join('/')}${crop.regrow ? `, regrows every ${crop.regrow}` : ''}` : ''}${it.id === 'jug' ? ` · ${S.jug} water` : ''}</div></div>
+  const tillerNote = it.id === 'hoe' && S.ch >= 5 ? ' · tills up to 3 tiles in a row' : '';
+  return `<div class="row">${icon(D.itemIconId(it.id, S), 'big')}<div class="grow"><b>${esc(D.itemName(it.id, S))}</b> ×${it.n}
+    <div class="small muted">${esc(kindLabel(def.kind))}${tillerNote}${p ? ` · sells for ${money(p)}` : ''}${def.energy ? ` · +${def.energy} energy` : ''}${crop ? ` · ${crop.days} days, ${crop.seasons.map((s) => D.SEASON_NAME[s]).join('/')}${crop.regrow ? `, regrows every ${crop.regrow}` : ''}` : ''}${it.id === 'jug' ? ` · ${S.jug} water` : ''}</div></div>
     ${def.energy ? `<button class="btn sm" data-act="eat" data-arg="${it.id}">Eat</button>` : ''}</div>`;
 }
 const kindLabel = (k) => ({ tool: 'Tool', seed: 'Seeds', crop: 'Crop', forage: 'Foraged', fish: 'Fish', product: 'Farm product', material: 'Material', craft: 'Crafted good', food: 'Food', placeable: 'Place on your land' }[k] || k);
@@ -350,7 +351,7 @@ export function binScreen(gm, keepQuest = false) {
 // ---------- chest ----------
 export function chestScreen(gm) {
   const S = gm.S;
-  const cell = (it, act, i) => `<button class="slot" data-act="${act}" data-arg="${i}" aria-label="${it ? esc(D.itemName(it.id)) + ' ×' + it.n : 'empty'}">${it ? `${icon(it.id)}${it.n > 1 ? `${num(it.n, 'n')}` : ''}` : ''}</button>`;
+  const cell = (it, act, i) => `<button class="slot" data-act="${act}" data-arg="${i}" aria-label="${it ? esc(D.itemName(it.id, S)) + ' ×' + it.n : 'empty'}">${it ? `${icon(D.itemIconId(it.id, S))}${it.n > 1 ? `${num(it.n, 'n')}` : ''}` : ''}</button>`;
   show(`<div class="panel">${head('Chest')}<p class="small muted">Click an item to move it between your pack and the chest.</p>
     <h3>Chest</h3><div class="grid">${S.chest.map((it, i) => cell(it, 'cslot', i)).join('')}</div>
     <h3>Pack</h3><div class="grid">${S.inv.map((it, i) => cell(it, 'pslot', i)).join('')}</div></div>`);
@@ -566,7 +567,7 @@ function portrait(ctx, id, w, h, u) {
 // An item icon: the painted file when there is one, else the drawn icon as a data URL.
 // A slot's key number or stack count: in the pixel style a crisp bitmap chip (DOM text gets colour fringes).
 const num = (t, cls) => (PX.on ? `<img class="${cls} pxnum" alt="" src="${pxTextSVG(String(t))}">` : `<span class="${cls}">${t}</span>`);
-function icon(id, cls = '') { return PA.iconHtml(id, cls) || `<img alt="" class="${cls}" src="${iconURL(id)}"${cls === 'big' ? ' width="40" height="40"' : ''}>`; }
+function icon(id, cls = '') { return PA.iconHtml(id, cls) || `<img alt="" class="${cls}" data-icon="${esc(id)}" src="${iconURL(id)}"${cls === 'big' ? ' width="40" height="40"' : ''}>`; }
 const giftName = (g) => (g.startsWith('kind:') ? 'any ' + g.slice(5) : D.itemName(g).toLowerCase());
 let _almanacAtlas = null;
 function almanacAtlas() {

@@ -2,9 +2,9 @@
 // weather and night lighting.
 import { W, H, G, FIELD } from '../sim/world.js';
 import * as sim from '../sim/sim.js';
-import { PEOPLE, CHAPTERS, QUESTS, ITEMS } from '../sim/data.js';
+import { PEOPLE, CHAPTERS, QUESTS, ITEMS, itemIconId, TOOL_ARCHETYPES } from '../sim/data.js';
 import { palette, LIGHT, NIGHT, SIGN_FONT, rgba, mix, shade, CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE, STYLE_FENCE } from './palette.js';
-export { CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE, STYLE_FENCE };
+export { CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE, STYLE_FENCE, TOOL_ARCHETYPES };
 import { cached, drawGround, drawBuilding, signText, personSprite, animalSprite, treeSprite, objSprite, cropSprite, soilSprite, iconCanvas, clearArt } from './art.js';
 import { ART, PX, isPx, img as artImg } from './assets.js';
 import { bakeTerrain, terrainReady, drawPool, pattern } from './terrain.js';
@@ -682,13 +682,15 @@ function drawBuildingCues(ctx, b, sp, u, S, cls, open) {
 }
 function toolSwing(ctx, S, pl, since, u) {
   const it = sim.selected(S); if (!it || !ITEMS[it.id] || ITEMS[it.id].kind !== 'tool') return;
-  if (PX.on) return pxToolSwing(ctx, it, pl, since, u);
+  const iconId = itemIconId(it.id, S);
+  R.lastSwingIcon = iconId;
+  if (PX.on) return pxToolSwing(ctx, it, pl, since, u, iconId);
   const t = Math.min(1, since / 260), e = t < 0.35 ? t / 0.35 : 1, side = pl.face === 'left' ? -1 : 1;
   const a = (-2.3 + e * 2.5) * side, s = u * 0.62;
   const hx = pl.x * u + (pl.face === 'left' ? -0.28 : pl.face === 'right' ? 0.28 : 0.18) * u, hy = (pl.y - 0.72 + (pl.face === 'up' ? -0.1 : 0)) * u;
   ctx.save(); ctx.translate(hx, hy); ctx.rotate(a); if (side < 0) ctx.scale(-1, 1);
   ctx.globalAlpha = Math.min(1, (1 - t) * 4);
-  ctx.drawImage(PA.iconSprite(it.id, Math.round(s)) || iconCanvas(it.id, Math.round(s)), -s * 0.2, -s * 0.85, s, s);
+  ctx.drawImage(PA.iconSprite(iconId, Math.round(s)) || iconCanvas(iconId, Math.round(s)), -s * 0.2, -s * 0.85, s, s);
   ctx.restore();
 }
 // Pixel style: the tool in five held poses that match the body's use frames (wind-up behind the head, top, strike,
@@ -703,10 +705,10 @@ function pxCrouch(ctx, c, x, y, dy) {
   ctx.drawImage(c, 0, cut, c.width, c.height - cut, x, y + cut, c.width, c.height - cut);
   ctx.drawImage(c, 0, 0, c.width, cut, x, y + dy, c.width, cut);
 }
-function pxToolSwing(ctx, it, pl, since, u) {
+function pxToolSwing(ctx, it, pl, since, u, iconId = it.id) {
   const f = Math.max(0, Math.min(6, Math.floor(since / 60))), [dx, dy, ang] = SWING[f];
   const side = pl.face === 'left' ? -1 : 1, s = u;
-  const ic = PA.iconSprite(it.id, s) || iconCanvas(it.id, s);
+  const ic = PA.iconSprite(iconId, s) || iconCanvas(iconId, s);
   const down = pl.face === 'down', up = pl.face === 'up';
   const hx = Math.round(pl.x * u + (down || up ? (up ? -0.34 : 0.34) : dx * side) * u), hy = Math.round((pl.y + (down ? dy * 0.6 + 0.15 : up ? dy * 0.6 - 0.2 : dy * 0.85)) * u) + SWING_BODY[f];
   ctx.save(); ctx.translate(hx, hy); ctx.rotate(down || up ? ang * 0.5 : ang * side); if (side < 0) ctx.scale(-1, 1);

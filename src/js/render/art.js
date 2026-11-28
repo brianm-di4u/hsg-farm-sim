@@ -441,7 +441,7 @@ export function soilSprite(state, u) {
 // ---------- item icons (DOM and canvas) ----------
 export function iconCanvas(id, px) {
   const it = ITEMS[id];
-  const ic = it ? it.ic : ['bag', '#888', '#555'];
+  const ic = id === 'tiller' ? ['tiller'] : it ? it.ic : ['bag', '#888', '#555'];
   return cached(`i|${id}|${px}`, px, px, (ctx) => drawIcon(ctx, ic, px, id));
 }
 const urlCache = new Map();
@@ -457,6 +457,17 @@ export function drawIcon(ctx, ic, s, id) {
   const handle = (x1, y1, x2, y2) => { ctx.strokeStyle = OUT; ctx.lineWidth = u * 0.13; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.strokeStyle = '#a8783a'; ctx.lineWidth = u * 0.08; ctx.stroke(); ctx.lineWidth = Math.max(1, u * 0.05); ctx.strokeStyle = OUT; };
   switch (shape) {
     case 'hoe': handle(u * 0.25, u * 0.85, u * 0.7, u * 0.2); poly(ctx, [[u * 0.6, u * 0.15], [u * 0.88, u * 0.25], [u * 0.85, u * 0.38], [u * 0.65, u * 0.3]], '#9aa0a8', OUT, u * 0.04); break;
+    case 'tiller': {
+      // 1955 red-and-steel rotary garden tiller: twin chrome handlebars, red motor body, rotating steel tines, rear wheel.
+      ctx.strokeStyle = OUT; ctx.lineWidth = u * 0.11;
+      ctx.beginPath(); ctx.moveTo(u * 0.56, u * 0.45); ctx.lineTo(u * 0.78, u * 0.18); ctx.lineTo(u * 0.9, u * 0.18); ctx.moveTo(u * 0.5, u * 0.4); ctx.lineTo(u * 0.62, u * 0.13); ctx.lineTo(u * 0.73, u * 0.13); ctx.stroke();
+      ctx.strokeStyle = '#c8d0d8'; ctx.lineWidth = u * 0.055; ctx.stroke();
+      rr(ctx, u * 0.24, u * 0.34, u * 0.36, u * 0.24, u * 0.06); ctx.fillStyle = '#c83424'; ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = u * 0.045; ctx.stroke();
+      R(ctx, u * 0.18, u * 0.54, u * 0.44, u * 0.08, '#a42218'); ctx.strokeRect(u * 0.18, u * 0.54, u * 0.44, u * 0.08);
+      for (const tx of [0.24, 0.38, 0.5]) { ell(ctx, u * tx, u * 0.74, u * 0.11, u * 0.11, '#9aa4ae'); ctx.stroke(); }
+      ell(ctx, u * 0.68, u * 0.75, u * 0.09, u * 0.09, '#3a3a40'); ctx.stroke();
+      break;
+    }
     case 'axe': handle(u * 0.25, u * 0.88, u * 0.62, u * 0.2); poly(ctx, [[u * 0.5, u * 0.12], [u * 0.85, u * 0.22], [u * 0.82, u * 0.5], [u * 0.6, u * 0.35]], '#9aa0a8', OUT, u * 0.04); break;
     case 'pick': handle(u * 0.3, u * 0.88, u * 0.6, u * 0.25); ctx.strokeStyle = OUT; ctx.lineWidth = u * 0.12; ctx.beginPath(); ctx.moveTo(u * 0.25, u * 0.28); ctx.quadraticCurveTo(u * 0.6, u * 0.05, u * 0.9, u * 0.35); ctx.stroke(); ctx.strokeStyle = '#9aa0a8'; ctx.lineWidth = u * 0.07; ctx.stroke(); break;
     case 'scythe': handle(u * 0.25, u * 0.9, u * 0.55, u * 0.15); ctx.strokeStyle = OUT; ctx.lineWidth = u * 0.1; ctx.beginPath(); ctx.moveTo(u * 0.55, u * 0.15); ctx.quadraticCurveTo(u * 0.95, u * 0.2, u * 0.9, u * 0.55); ctx.stroke(); ctx.strokeStyle = '#c8ccd2'; ctx.lineWidth = u * 0.05; ctx.stroke(); break;

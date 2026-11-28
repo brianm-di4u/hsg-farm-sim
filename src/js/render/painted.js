@@ -316,6 +316,16 @@ export function decoSprite(name, wTiles, u) {
 
 // ---------- item icons ----------
 // Painted icon for an item id, or null. Seeds are the plain packet with the crop's produce on its corner.
+// Dedicated 32x32 pixel-art Garden Tiller fallback (AI-generated + pixelize.py, 501 B); auto-switches to assets/px/32/icon-tiller.png once WF-3 packs it.
+const TILLER_ICON_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAATlBMVEUAAAAHAwQLBgggIiYWFhkoHyE4MDN8f4VdXWIiERMGAQEEAAAZBQUQDhFIRUqhp60rLzQxAABHAAB/FyKxMCdhFR4UAAFBDxnXbkPt7OxDj+dfAAAAAXRSTlMAQObYZgAAAVVJREFUeNp9k9uWgyAMRQHJDSG0RYfp///oRNsXRSesJQ/7mBxCcG4MH7x39zFFQIB7RSQGEEnOpRTCqIuMMczJeBRBHDNNxIx5nmJkAkuVxgyxqBBxRbPq00WJ6EoKSBguLXqgybZHhXBzRtqqfr7HSKVYgwylpysX/CWqBfBhBltRGvmyxVqr4tJIy5k/m+HWmqrYngfufvouWK0zts0X5l/rJhDceP+54MuizPqpcyOgSr9tj3VsUXpJI9p/3wRDk5Msravql4+CvQuNFfu68daep/a7oijLJ1rvZ5cTRdaMb4Vlyb13G6NwEqBmfr+tBGYxhXL0J4UZBLZR0zxH7sAC6TgjasvuSTgjMRY9jaKHSsrVZrUqYUyiIgdBQLXFqliJ7aYTyDFDsVFRTWJWiImmOcPRgyulaJGKJiCxM84XL9MSP6wUwc2wf0sZ/oebwl/hP6/CFSxZ/IxYAAAAAElFTkSuQmCC';
+let tillerFallbackImg = null;
+function tillerIconImg() {
+  if (!tillerFallbackImg && typeof Image !== 'undefined') {
+    tillerFallbackImg = new Image();
+    tillerFallbackImg.src = TILLER_ICON_URI;
+  }
+  return tillerFallbackImg && tillerFallbackImg.complete && tillerFallbackImg.naturalWidth ? tillerFallbackImg : null;
+}
 const seedCrop = (id) => (id.startsWith('seed:') ? id.slice(5) : null);
 export function iconSprite(id, px) {
   const crop = seedCrop(id);
@@ -324,6 +334,7 @@ export function iconSprite(id, px) {
     return cached(`icp|${id}|${px}`, px, px, (g) => { g.drawImage(scaled('icon-seedpacket', px, px), 0, 0); g.drawImage(scaled('icon-' + crop, px * 0.6, px * 0.6), px * 0.42, px * 0.42); });
   }
   if (img('icon-' + id)) return scaled('icon-' + id, px, px);
+  if (id === 'tiller' && ART.on) return tillerIconImg();
   return img('animal-' + id) ? scaled('animal-' + id, px, px * aspect('animal-' + id)) : null;
 }
 // DOM markup for an icon from the packed files (no canvas readback, so file:// works); null when not painted.
@@ -331,7 +342,8 @@ export function iconHtml(id, cls = '') {
   if (!ART.on) return null;
   const M = manifest(), crop = seedCrop(id);
   if (crop) return M['icon-seedpacket'] && M['icon-' + crop] ? `<span class="ic-seed ${cls}"><img alt="" src="assets/${M['icon-seedpacket'].file}"><img alt="" class="ic-crop" src="assets/${M['icon-' + crop].file}"></span>` : null;
-  if (M['icon-' + id]) return `<img alt="" class="${cls}" src="assets/${M['icon-' + id].file}">`;
+  if (M['icon-' + id]) return `<img alt="" class="${cls}" data-icon="${id}" src="assets/${M['icon-' + id].file}">`;
+  if (id === 'tiller') return `<img alt="" class="${cls}" data-icon="tiller" src="${TILLER_ICON_URI}">`;
   return M['animal-' + id] ? `<img alt="" class="${cls} ic-animal" src="assets/${M['animal-' + id].file}">` : null; // livestock in the shop
 }
 

@@ -410,4 +410,99 @@ export const tests = [
       }
     },
   },
+  {
+    name: 'W1-S5-03 Ch 5-6 Garden Tiller identity, dedicated icon, multi-tile dirt FX, and Pre-Art tool archetypes',
+    async run(t) {
+      // 1. Chapters 1-4 keep 'Hoe' name and icon-hoe in slot 1 & Pack detail.
+      await chapter(t, 4, { at: 'field', time: 600 });
+      await t.game('act', 'select', 0);
+      await t.waitFrames(1);
+      const ch4Slot = await t.page.evaluate(() => {
+        const b = document.querySelector('#hotbar .slot[data-arg="0"]');
+        const img = b && b.querySelector('img:not(.pxnum)');
+        return { label: b?.getAttribute('aria-label') || '', icon: img?.dataset?.icon || '', src: img?.getAttribute('src') || '' };
+      });
+      t.expect(/Slot 1: Hoe\b/.test(ch4Slot.label), `Ch 4 slot 1 aria-label reads Hoe (${ch4Slot.label})`);
+      t.equal(ch4Slot.icon, 'hoe', 'Ch 4 slot 1 uses hoe icon');
+
+      // 2. Chapters 5-6 upgrade slot 1 to 'Garden tiller' with dedicated tiller icon in hotbar, Pack, and world swing.
+      await chapter(t, 5, { at: 'field', time: 600 });
+      await t.game('setState', { energy: 100, soil: {}, crops: [] });
+      await t.game('act', 'select', 0);
+      await t.waitFrames(1);
+      const ch5Slot = await t.page.evaluate(() => {
+        const b = document.querySelector('#hotbar .slot[data-arg="0"]');
+        const img = b && b.querySelector('img:not(.pxnum)');
+        return {
+          label: b?.getAttribute('aria-label') || '',
+          icon: img?.dataset?.icon || '',
+          src: img?.getAttribute('src') || '',
+          complete: !!img?.complete,
+          natW: img?.naturalWidth || 0,
+        };
+      });
+      t.expect(/Slot 1: Garden tiller\b/.test(ch5Slot.label), `Ch 5 slot 1 aria-label reads Garden tiller (${ch5Slot.label})`);
+      t.equal(ch5Slot.icon, 'tiller', 'Ch 5 slot 1 uses dedicated tiller icon (not hoe)');
+      t.expect(ch5Slot.src !== ch4Slot.src && ch5Slot.complete && ch5Slot.natW > 0, `Ch 5 tiller icon loads distinct image (${ch5Slot.natW}px)`);
+
+      // Open Pack and verify slot 1 + detail panel show 'Garden tiller' and dedicated tiller icon.
+      await t.game('scene', 'inventory');
+      await t.waitFrames(1);
+      const packInfo = await t.page.evaluate(() => {
+        const b = document.querySelector('.grid .slot[data-arg="0"]');
+        const img = b && b.querySelector('img:not(.pxnum)');
+        const det = document.querySelector('.detail');
+        const detImg = det && det.querySelector('img.big');
+        return {
+          slotLabel: b?.getAttribute('aria-label') || '',
+          slotIcon: img?.dataset?.icon || '',
+          detTitle: det?.querySelector('b')?.textContent || '',
+          detText: det?.textContent || '',
+          detIcon: detImg?.dataset?.icon || '',
+        };
+      });
+      t.expect(/Slot 1: Garden tiller\b/.test(packInfo.slotLabel), `Pack slot 1 label reads Garden tiller (${packInfo.slotLabel})`);
+      t.equal(packInfo.slotIcon, 'tiller', 'Pack slot 1 renders tiller icon');
+      t.equal(packInfo.detTitle, 'Garden tiller', 'Pack itemDetail heading reads Garden tiller');
+      t.expect(/3 tiles in a row/i.test(packInfo.detText), 'Pack itemDetail explains 3-tile tiller reach');
+      t.equal(packInfo.detIcon, 'tiller', 'Pack itemDetail renders big tiller icon');
+      await t.shot('50d-ch5-tiller-pack');
+      await t.checkLayout();
+      await t.game('act', 'closeAll');
+
+      // 3. Multi-tile dirt FX queues across all 3 tilled tiles (with staggered delays) + swing uses 'tiller' icon.
+      await t.game('act', 'teleport', 8, 19, 'down');
+      await t.game('act', 'clock', 1000);
+      await t.game('act', 'use');
+      await t.game('act', 'clock', 1080);
+      await t.game('act', 'render');
+      const fxCheck = await t.page.evaluate(() => {
+        const R = window.__vovScene.R;
+        return {
+          batch: R.lastFxBatch || [],
+          queue: (R.fxQueue || []).filter((q) => q.kind === 'dirt').map((q) => ({ x: q.x, y: q.y, at: q.at })),
+          swingIcon: R.lastSwingIcon || null,
+          archetypes: window.__vovScene.TOOL_ARCHETYPES || null,
+        };
+      });
+      t.equal(fxCheck.batch.length, 3, `Ch 5 3-tile sweep queues dirt FX on all 3 tilled tiles (${fxCheck.batch.length})`);
+      t.equal(fxCheck.batch.map((e) => `${e.x},${e.y}`).join('|'), '8,20|8,21|8,22', 'multi-tile dirt FX targets exact tilled line');
+      t.expect(fxCheck.batch.every((e) => e.kind === 'dirt'), 'all queued tiller FX entries are dirt bursts');
+      t.equal(fxCheck.swingIcon, 'tiller', 'Ch 5 tool swing resolves iconId to tiller');
+      // Advance clock past all staggered impact frames so all 3 soil tiles reveal and spawn clod particles.
+      await t.game('act', 'clock', 1320);
+      await t.game('act', 'render');
+      await t.shot('50e-ch5-tiller-fx');
+      await t.game('act', 'clock', null);
+
+      // 4. Verify Ch 6 also shows 'Garden tiller' + Pre-Art TOOL_ARCHETYPES contract (<=300ms, no behind-head jug/rod, rodTip anchor).
+      await chapter(t, 6, { at: 'field', time: 600 });
+      await t.game('act', 'select', 0);
+      await t.waitFrames(1);
+      const ch6Label = await t.page.evaluate(() => document.querySelector('#hotbar .slot[data-arg="0"]')?.getAttribute('aria-label') || '');
+      t.expect(/Slot 1: Garden tiller\b/.test(ch6Label), `Ch 6 slot 1 aria-label reads Garden tiller (${ch6Label})`);
+      const arch = fxCheck.archetypes;
+      t.expect(!!arch && arch.hoe?.maxMs <= 300 && arch.tiller?.profile === 'horizontal_sweep_push' && arch.jug?.behindHead === false && arch.rod?.lineAnchor === 'rodTip' && arch.scythe?.profile === 'horizontal_sweep_push', 'Pre-Art TOOL_ARCHETYPES contract exports <=300ms per-tool motion profiles for WF-4');
+    },
+  },
 ];

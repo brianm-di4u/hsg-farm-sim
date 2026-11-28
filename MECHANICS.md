@@ -82,8 +82,12 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
 - **Tools** (energy cost, base): hoe 2 (till), watering jug 1 (holds 12, 20 from Chapter 3, refill at
   water), axe 3 (tree → wood ×3 over 3 hits, stump → wood ×1), pick 3 (rock → stone, outcrop → novaculite,
   crystal node → quartz), scythe 1 (grass tufts → hay, clears dead crops), rod 4 per cast. A crafted **whetstone** makes
-  axe, hoe and pick cost 1 less (minimum 1) for the rest of the save. Era tools: Chapter 5 adds the
-  garden tiller (tills up to 3 tiles in a row: 2 energy for 1 tile, 3 for 2–3 tiles; 1 / 2 with a whetstone), Chapter 6 the drip line (a better sprinkler).
+  axe, hoe and pick cost 1 less (minimum 1) for the rest of the save. Era tools: Chapter 5 upgrades
+  slot 1 into the **Garden tiller** (dedicated icon/label, tills up to 3 tiles in a row with staggered
+  multi-tile dirt FX: 2 energy for 1 tile, 3 for 2–3 tiles; 1 / 2 with a whetstone), Chapter 6 adds the
+  drip line (a better sprinkler). Pre-Art per-tool motion archetypes (`TOOL_ARCHETYPES` in `data.js`:
+  `<= 300 ms` downward strike for hoe/axe/pick, forward pour/cast for jug/rod without behind-head flips,
+  horizontal sweep/push for scythe/tiller) hand off to WF-4 (`W6-S5-05`).
 - **Seeds and items** are placed on the target tile (seed on tilled soil; sprinkler/chest/fence on free
   ground).
 - **Energy:** 100 max. Shown as a bar with a number. At 15 or less the player walks slower; at 0 tools
