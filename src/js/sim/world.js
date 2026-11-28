@@ -228,7 +228,6 @@ export function buildWorld(seed, ch, opts = {}) {
   else {
     for (const b of buildings) if (b.place || b.label) lamps.push({ x: b.front.x + 0.5, y: b.front.y - 0.3, k: lampKind, door: true, bId: b.id, bPlace: b.place });
     if (ch >= 3) for (const x of [27, 33, 41, 47]) for (const y of [14.9, 21.9]) lamps.push({ x: x + 0.5, y, k: lampKind, post: true });
-    lamps.push({ x: 4.5, y: 12.6, k: lampKind, door: true });
   }
   return { ch, W, H, g, lake, buildings, places, special, fixed, lamps };
 }

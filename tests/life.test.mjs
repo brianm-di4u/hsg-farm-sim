@@ -33,13 +33,16 @@ export const tests = [
     name: 'dialogue, friendship and gifts',
     async run(t) {
       await chapter(t, 1, { at: 'tradeCamp' });
+      await t.game('pause');
       await t.game('setState', { time: 700, inv: [{ id: 'hoe' }, { id: 'hickory', n: 2 }, { id: 'acorn', n: 2 }, { id: 'corn', n: 1 }] });
       await t.game('step', 400);
+      await t.game('pause');
       let s = await t.state();
       const j = npc(s, 'josiah');
       t.equal(j.place, 'tradeCamp', 'Josiah is at the trade camp at noon');
       await t.game('act', 'teleport', j.tx, j.ty - 1, 'down');
       await t.page.keyboard.press('KeyE');
+      await t.game('step', 1);
       s = await t.state();
       t.equal(s.modal, 'dialog', 'E talks to the person in front');
       t.equal(npc(s, 'josiah').pts, 3, 'first talk of the day +3');

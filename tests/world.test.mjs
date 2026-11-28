@@ -672,4 +672,35 @@ export const tests = [
       await t.game('act', 'closeAll');
     },
   },
+  {
+    name: 'W3-S5-04 world.places dry/unblocked invariant and zero duplicate lamps within 1.0 tile',
+    viewports: ['desktop'],
+    async run(t) {
+      for (const ch of [1, 2, 3, 4, 5, 6]) {
+        await chapter(t, ch, { at: 'town', time: 600 });
+        const check = await t.page.evaluate(() => {
+          const gm = window.__vovApp.gm, w = gm.world, g = w.g;
+          const blockingGround = new Set([5, 6, 8, 9]); // WATER, DEEP, ROCK, POOL
+          const wetPlaces = [];
+          for (const [name, p] of Object.entries(w.places)) {
+            const gv = g[p.y * 60 + p.x];
+            if (blockingGround.has(gv)) wetPlaces.push(`${name}@(${p.x},${p.y}):g=${gv}`);
+            if (gm.bmap[p.y * 60 + p.x] >= 0) wetPlaces.push(`${name}@(${p.x},${p.y}):building`);
+          }
+          const dupLamps = [];
+          for (let i = 0; i < w.lamps.length; i++) {
+            for (let j = i + 1; j < w.lamps.length; j++) {
+              const a = w.lamps[i], b = w.lamps[j];
+              const d = Math.hypot(a.x - b.x, a.y - b.y);
+              if (d < 1.0) dupLamps.push(`(${a.x},${a.y}) vs (${b.x},${b.y}) d=${d.toFixed(2)}`);
+            }
+          }
+          return { placeCount: Object.keys(w.places).length, lampCount: w.lamps.length, wetPlaces, dupLamps };
+        });
+        t.expect(check.placeCount >= 18, `Ch ${ch}: inspected ${check.placeCount} world.places entries`);
+        t.equal(check.wetPlaces.length, 0, `Ch ${ch}: every world.places entry satisfies !groundBlocks() and clears buildings (${check.wetPlaces.join(', ')})`);
+        t.equal(check.dupLamps.length, 0, `Ch ${ch}: zero duplicate lamps within 1.0 tile (${check.dupLamps.join(', ')})`);
+      }
+    },
+  },
 ];
