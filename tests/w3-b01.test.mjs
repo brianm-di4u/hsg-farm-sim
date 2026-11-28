@@ -123,4 +123,73 @@ export const tests = [
       t.equal(s.modal, 'card', 'the next chapter opens on its intro card');
     },
   },
+  {
+    name: 'W4-P-N02 a tap reels a biting fish, and a diagonal tap walks beside the tile and acts along the facing',
+    viewports: ['desktop'],
+    async run(t) {
+      // Tap the canvas at a tile (screen centre of that tile), the way canvasPointer reads it.
+      const tapTile = (x, y) => t.page.evaluate(([tx, ty]) => {
+        const R = window.__vovScene.R, view = document.getElementById('view'), r = view.getBoundingClientRect();
+        view.dispatchEvent(new PointerEvent('pointerdown', { clientX: r.left + (tx + 0.5 - R.cam.x) * R.ts, clientY: r.top + (ty + 0.5 - R.cam.y) * R.ts, bubbles: true }));
+        const app = window.__vovApp;
+        return { queue: app.queue.map((a) => ({ k: a.k, at: a.at ? a.at.x + ',' + a.at.y : null })), autoPath: app.gm.S.autoPath ? app.gm.S.autoPath.map((n) => n.x + ',' + n.y) : null };
+      }, [x, y]);
+      await chapter(t, 1);
+      // 1. A bite is on: a tap far from the player hooks the fish instead of walking off and dropping the line.
+      await t.game('act', 'teleport', 21, 18, 'right');
+      await t.page.evaluate(() => { window.__vovApp.gm.S.fishing = { phase: 'bite', t: 100, biteAt: 90, win: 36, water: 'creek', x: 22, y: 18, empty: false }; });
+      let tap = await tapTile(17, 14);
+      t.equal(tap.queue.map((a) => a.k + (a.at ? '@' + a.at : '')).join(','), 'use', 'a tap while fishing queues a plain use (reel)');
+      t.equal(tap.autoPath, null, 'a tap while fishing never starts a walk');
+      await t.game('step', 1);
+      let s = await t.state();
+      t.equal(s.fishing, null, 'the line is in');
+      t.expect(s.inv.some((i) => ['bream', 'catfish', 'drum', 'gar'].includes(i.id)), 'the tap caught the fish');
+      t.expect(!s.toasts.some((x) => /reel in your line/.test(x)), 'the line was not dropped by a walk');
+
+      // 2. Field: a 4-way neighbour is used in place; a diagonal one is walked beside, faced, then used.
+      const [f] = await freeField(t, 6, 17, 1);
+      await t.game('act', 'teleport', f.x, f.y - 1, 'down');
+      await t.game('act', 'select', 0);
+      const px = f.x, py = f.y - 1;
+      tap = await tapTile(px, py + 1);
+      t.equal(tap.queue.map((a) => a.k + '@' + a.at).join(','), `use@${px},${py + 1}`, 'a 4-way neighbour tap uses that tile directly');
+      await t.page.evaluate(() => { window.__vovApp.queue.length = 0; });
+      // Pick a diagonal tile that can be tilled.
+      const diag = await t.page.evaluate(([x0, y0]) => {
+        for (const [dx, dy] of [[1, 1], [-1, 1]]) if (window.__game.act('blocked', x0 + dx, y0 + dy) === false && window.__vovApp.gm.S.soil[(x0 + dx) + ',' + (y0 + dy)] == null) return { x: x0 + dx, y: y0 + dy };
+        return null;
+      }, [px, py]);
+      t.expect(!!diag, 'found a tillable diagonal tile');
+      tap = await tapTile(diag.x, diag.y);
+      t.equal(tap.queue.length, 0, 'a diagonal tap does not swing at once');
+      t.expect(tap.autoPath && tap.autoPath.length === 1, `a diagonal tap walks one step beside the tile (${JSON.stringify(tap.autoPath)})`);
+      s = await t.stepUntil((st) => st.soil[diag.x + ',' + diag.y] === 1, { max: 120, chunk: 2, label: 'diagonal tile tilled' });
+      t.equal(s.soil[diag.x + ',' + diag.y], 1, 'the diagonal tile was tilled after the walk');
+      t.equal(s.target.x + ',' + s.target.y, `${diag.x},${diag.y}`, 'the player faces the tile it tilled (cardinal)');
+      t.equal(Math.abs(s.player.tx - diag.x) + Math.abs(s.player.ty - diag.y), 1, 'the player stands 4-way beside it');
+      // Moving cancels a pending tap action.
+      const [g] = await freeField(t, 10, 20, 1);
+      await t.game('act', 'teleport', g.x - 1, g.y - 1, 'down');
+      tap = await tapTile(g.x, g.y);
+      await t.page.keyboard.down('ArrowUp'); await t.game('step', 6); await t.page.keyboard.up('ArrowUp'); await t.game('step', 20);
+      s = await t.state();
+      t.expect(s.soil[g.x + ',' + g.y] == null, 'walking away cancels the diagonal tap\'s action');
+
+      // 3. Ch 5 garden tiller: a diagonal tap tills a 3-tile line that runs from the tapped tile along the facing.
+      await chapter(t, 5, { at: 'field', time: 600 });
+      await t.game('act', 'select', 0);
+      const c5 = await t.page.evaluate(() => {
+        const S = window.__vovApp.gm.S, free = (x, y) => window.__game.act('blocked', x, y) === false && S.soil[x + ',' + y] == null && !S.crops[x + ',' + y];
+        for (let y = 17; y < 26; y++) for (let x = 6; x < 16; x++) if (free(x, y) && free(x + 1, y + 1) && free(x + 2, y + 1) && free(x + 3, y + 1) && free(x, y + 1)) return { px: x, py: y };
+        return null;
+      });
+      t.expect(!!c5, 'found open Ch 5 field rows');
+      await t.game('act', 'teleport', c5.px, c5.py, 'down');
+      await tapTile(c5.px + 1, c5.py + 1);
+      s = await t.stepUntil((st) => st.soil[(c5.px + 1) + ',' + (c5.py + 1)] === 1, { max: 120, chunk: 2, label: 'Ch 5 tiller line' });
+      const tilled = Object.keys(s.soil).filter((k) => { const [x, y] = k.split(',').map(Number); return y === c5.py + 1 && x >= c5.px + 1; }).sort();
+      t.expect(s.player.face === 'right' && ['1', '2', '3'].every((i) => s.soil[(c5.px + +i) + ',' + (c5.py + 1)] === 1), `the tiller line runs right from the tapped tile along the facing (${s.player.face}: ${tilled.join(' ')})`);
+    },
+  },
 ];

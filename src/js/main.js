@@ -125,7 +125,7 @@ function startGame(gm, intro) {
   if (app.gm && app.gm !== gm && app.gm.anim && gm.anim) gm.anim.tick = Math.max(gm.anim.tick, app.gm.anim.tick); // one monotonic animation clock
   app.gm = gm;
   gm.S.assist = app.settings.assist;
-  app.ui.scene = 'game';
+  app.ui.scene = 'game'; app.autoAct = null;
   closeModal(true);
   ui.applyTheme(gm.S.ch); ui.resetHud();
   scene.invalidateChunks(); scene.snapCamera(gm);
@@ -474,7 +474,10 @@ function tickOnce() {
   const k = app.settings.keys, held = (a) => k[a].some((c) => app.held.has(c));
   if (held('left')) mx -= 1; if (held('right')) mx += 1; if (held('up')) my -= 1; if (held('down')) my += 1;
   if (!mx && !my) { mx = app.pad.x; my = app.pad.y; }
+  const walking = !!gm.S.autoPath;
   sim.tick(gm, { mx, my });
+  // A diagonal tap's action fires on arrival; moving by hand (or a walk that ends early) cancels it.
+  if (app.autoAct && (mx || my || !gm.S.autoPath)) { const a = app.autoAct; app.autoAct = null; if (walking && !gm.S.autoPath && !mx && !my) app.queue.push({ k: 'use', at: { x: a.x, y: a.y } }); }
   drainEvents();
 }
 
@@ -543,23 +546,28 @@ function onKeyUp(e) { app.held.delete(e.code); }
 function canvasPointer(e) {
   unlock();
   if (app.ui.scene !== 'game' || app.ui.modal || app.fx.wipe || !app.gm) return;
+  const gm = app.gm, p = gm.S.player;
+  app.autoAct = null;
+  // W4-P-N02: with a line out, a tap anywhere reels (hooking a biting fish); it never walks off and drops the line.
+  if (gm.S.fishing) { app.queue.push({ k: 'use' }); return; }
   const rect = e.target.getBoundingClientRect();
   const t = scene.screenToTile(e.clientX - rect.left, e.clientY - rect.top);
-  const gm = app.gm, p = gm.S.player;
   const px = Math.floor(p.x), py = Math.floor(p.y - 0.1);
-  const d = Math.max(Math.abs(t.x - px), Math.abs(t.y - py));
-  if (d <= 1 && !(t.x === px && t.y === py)) { app.queue.push({ k: 'use', at: t }); return; }
-  if (d === 0) return;
+  const ax = Math.abs(t.x - px), ay = Math.abs(t.y - py), diag = ax === 1 && ay === 1;
+  // A 4-way neighbour is used where it is. A diagonal one is walked beside, faced and then used, so the swing and the
+  // Ch 5-6 tiller line run along the player's facing.
+  if (ax + ay === 1) { app.queue.push({ k: 'use', at: t }); return; }
+  if (!ax && !ay) return;
   // Walk there (or next to it when it's blocked).
   let goal = t, face = null;
-  if (sim.blocked(gm, t.x, t.y) || sim.npcAt(gm, t.x, t.y)) {
+  if (diag || sim.blocked(gm, t.x, t.y) || sim.npcAt(gm, t.x, t.y)) {
     const opts = [[0, 1, 'up'], [-1, 0, 'right'], [1, 0, 'left'], [0, -1, 'down']].map(([dx, dy, f]) => ({ x: t.x + dx, y: t.y + dy, f })).filter((o) => !sim.blocked(gm, o.x, o.y));
     if (!opts.length) return;
     opts.sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py));
     goal = opts[0]; face = goal.f;
   }
   const path = pathTo(gm, px, py, goal.x, goal.y);
-  if (path) { gm.S.autoPath = path; gm.S.autoFace = face; }
+  if (path) { gm.S.autoPath = path; gm.S.autoFace = face; if (diag) app.autoAct = { x: t.x, y: t.y }; }
 }
 function pathTo(gm, sx, sy, gx, gy) {
   // Reuse the sim's BFS through a throwaway nav cache.
