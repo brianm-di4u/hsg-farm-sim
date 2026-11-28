@@ -112,12 +112,12 @@
   },
   "bld-farm-brick": {
    "file": "px/32/bld-farm-brick.png",
-   "h": 112,
+   "h": 117,
    "w": 194
   },
   "bld-farm-brick-snow": {
    "file": "px/32/bld-farm-brick-snow.png",
-   "h": 112,
+   "h": 117,
    "w": 194
   },
   "bld-farm-bungalow": {
@@ -272,12 +272,12 @@
   },
   "bld-hut": {
    "file": "px/32/bld-hut.png",
-   "h": 111,
+   "h": 101,
    "w": 162
   },
   "bld-hut-snow": {
    "file": "px/32/bld-hut-snow.png",
-   "h": 111,
+   "h": 101,
    "w": 162
   },
   "bld-market": {
@@ -1272,8 +1272,8 @@
   },
   "prop-hut": {
    "file": "px/32/prop-hut.png",
-   "h": 55,
-   "w": 60
+   "h": 49,
+   "w": 58
   },
   "prop-pool": {
    "file": "px/32/prop-pool.png",

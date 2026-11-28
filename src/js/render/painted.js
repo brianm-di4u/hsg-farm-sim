@@ -31,7 +31,8 @@ export const BUILDING_META = {
   // Farmhouses
   'bld-farm-cabin': { signY: 0.47, windows: [[0.26, 0.72], [0.74, 0.72]], underEave: null, neonKey: null },
   'bld-farm-plank': { signY: 0.47, windows: [[0.24, 0.67], [0.76, 0.67]], underEave: null, neonKey: null },
-  'bld-farm-brick': { signY: 0.47, windows: [[0.14, 0.70], [0.31, 0.70], [0.69, 0.70], [0.86, 0.70]], underEave: null, neonKey: null },
+  // 1886 two-storey red-brick I-house (W3-S3-01): four bays on each floor either side of the centre porch.
+  'bld-farm-brick': { signY: 0.47, windows: [[0.12, 0.48], [0.28, 0.48], [0.72, 0.48], [0.87, 0.48], [0.12, 0.78], [0.28, 0.78], [0.72, 0.78], [0.87, 0.78]], underEave: null, neonKey: null },
   'bld-farm-bungalow': { signY: 0.47, windows: [[0.42, 0.39], [0.25, 0.72], [0.62, 0.72]], underEave: null, neonKey: null },
   'bld-farm-ranch': { signY: 0.47, windows: [[0.29, 0.33], [0.24, 0.67], [0.70, 0.67], [0.86, 0.67]], underEave: null, neonKey: null },
   'bld-farm-restored': { signY: 0.47, windows: [[0.23, 0.37], [0.46, 0.37], [0.70, 0.37], [0.15, 0.72], [0.30, 0.72], [0.63, 0.72], [0.77, 0.72]], underEave: null, neonKey: null },
@@ -39,7 +40,7 @@ export const BUILDING_META = {
   'bld-tent': { signY: 0.48, windows: [], underEave: null, neonKey: null },
   'bld-tent2': { signY: 0.48, windows: [], underEave: null, neonKey: null },
   'bld-cabin': { signY: 0.47, windows: [[0.26, 0.70], [0.74, 0.70]], underEave: null, neonKey: null },
-  'bld-hut': { signY: 0.47, windows: [], underEave: null, neonKey: null }, // windowless bark-and-stone hut: no floating glows
+  'bld-hut': { signY: 0.47, windows: [], underEave: null, neonKey: null }, // 1807 notched-log cabin, plank-shuttered (no glass): no floating glows
   // Chapter 2
   'bld-plankstore': { signY: 0.46, windows: [[0.22, 0.69], [0.78, 0.69]], underEave: null, neonKey: null },
   'bld-plankbath': { signY: 0.46, windows: [[0.24, 0.54], [0.76, 0.54], [0.24, 0.76], [0.76, 0.76]], underEave: null, neonKey: null },
@@ -186,6 +187,9 @@ export function treeSprite(kind, sea, u, x = 0, y = 0, snow = false) {
 }
 // Placed world props use their own prop-* sprites, packed at world size (tools/pack-px.py, W3-S3-12): never a 5-tile
 // bld-* building or a 32 px UI icon-* (CD-WF3-05). Without one the vector art in art.js is drawn instead.
+// prop-hut is its own small 1807 notched-log rental hut (58x49, under 2 tiles: W3-S3-01), not the 5-tile town bld-hut
+// cabin of Ch 1's ezraHome and hut2. In the pixel style every prop-* is drawn at its packed size, so PROP's widths
+// below only size the painted-style fallback.
 export const PROP_IMG = { hut: 'prop-hut', stand: 'prop-stand', chest: 'prop-chest', sprinkler: 'prop-sprinkler', drip: 'prop-drip', fence: 'prop-fence', fund: 'prop-fund' };
 const PROP = { hut: 1.7, stand: 1.4, chest: 0.85, sprinkler: 0.7, drip: 0.75, fence: 1.0, fund: 0.85, rock: 0.95, outcrop: 1.05, crystal: 0.78, tuft: 0.85, bin: 1.0, trough: 1.5, sign: 1.0, campfire: 1.05, bush: 1.0 };
 // Integer-grid variety (W3-S4-04): rock, tuft and bush draw one cell of a packed variant strip (tools/pack-px.py

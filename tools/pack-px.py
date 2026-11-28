@@ -108,9 +108,9 @@ class A:  # the option bag pixelize.run() expects
 SNOW = np.array([[244, 247, 251], [216, 226, 238], [170, 186, 206]], np.uint8)
 
 
-def snow_variant(rgba):
+def snow_variant(rgba, zone_frac=0.46):
     """A building with snow on its roof: in the roof zone (the top 46% of the sprite, where the three-quarter view puts
-    the roof) every pixel that isn't outline-dark or a lit window takes one of three snow shades by its lightness,
+    the roof; a px-manifest 'snow_zone' overrides it for a sprite whose roof is shallower, W3-S3-01) every pixel that isn't outline-dark or a lit window takes one of three snow shades by its lightness,
     and the first opaque pixel of each column (the ridge or eave line) is the brightest."""
     out = rgba.copy()
     h = rgba.shape[0]
@@ -119,7 +119,7 @@ def snow_variant(rgba):
     L, chroma = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
     warm = (lab[..., 1] > 0.02) & (lab[..., 2] > 0.06) & (chroma > 0.09) & (L > 0.55)  # lit windows stay
     zone = np.zeros_like(a)
-    zone[: int(h * 0.46)] = True
+    zone[: int(h * zone_frac)] = True
     m = a & zone & (L > 0.22) & ~warm
     shade = np.where(L > 0.62, 0, np.where(L > 0.42, 1, 2))
     out[m, :3] = SNOW[shade[m]]
@@ -526,7 +526,7 @@ def main():
         for name, mode in HOLE_FILLS.items():
             im = fill_holes(load_packed(out_dir, name), mode)
             PZ.save_png(im, os.path.join(out_dir, name + '.png'))
-            sv = snow_variant(im)
+            sv = snow_variant(im, (px_man.get(name) or {}).get('snow_zone', 0.46))
             PZ.save_png(sv, os.path.join(out_dir, name + '-snow.png'))
         n = make_derived(T, out_dir, mt)
         json.dump(pm, open(pm_path, 'w', encoding='utf-8'), indent=1, sort_keys=True)
@@ -679,7 +679,7 @@ def main():
         mt[name] = {'file': f'px/{T}/{name}.png', 'w': int(out.shape[1]), 'h': int(out.shape[0])}
         done += 1
         if name.startswith('bld-'):  # the snow-day variant: snow lying on the roof (no pixel readback at runtime)
-            sv = snow_variant(out)
+            sv = snow_variant(out, (rec or {}).get('snow_zone', 0.46))
             PZ.save_png(sv, os.path.join(out_dir, name + '-snow.png'))
             mt[name + '-snow'] = {'file': f'px/{T}/{name}-snow.png', 'w': int(sv.shape[1]), 'h': int(sv.shape[0])}
     if any(name in DERIVED_PARENTS for name, _ in selected):
