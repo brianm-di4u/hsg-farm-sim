@@ -3,6 +3,9 @@
 
     python -I tools/pack-px.py [--tile 32] [--only name1,name2] [--group bld-] [--allow-painted-fallback]
 
+Single tier (CD-WF3-04, W3-S4-02): T=32 is the only shipped tier. The 16/ and 24/ diagnostic tiers are retired, so
+--tile accepts only 32, and the runtime manifest and inline.json keep only the "32" key.
+
 Provenance and non-destructive guard (W3-P-N01, CD-WF3-06, CD-WF3-07):
   - art-src/px-manifest.json records each T=32 asset's source origin ('px-gen', 'painted', 'wave3-atlas', 'blender'),
     target width, outline mode, and key_holes policy (bld-* defaults to key_holes=False; bld-radio is True).
@@ -32,7 +35,7 @@ spec.loader.exec_module(PZ)
 
 # Widths in tiles for images the survey doesn't reach (mirrors painted.js / terrain.js).
 DEFAULT_W = {'animal-cow': 1.55, 'animal-goat': 1.05, 'animal-hen': 0.62, 'tree-oak-*': 2.3, 'tree-pine': 1.75,
-             'tree-magnolia': 1.9, 'deco-raisedbeds': 1.9, 'street-car26b': 2.0, 'bld-farm-*': 6, 'bld-*': 5, 'campfire': 1.0, 'lamp-lantern': 0.62, 'icon-*': 1.0}
+             'tree-magnolia': 1.9, 'deco-raisedbeds': 1.9, 'bld-farm-*': 6, 'bld-*': 5, 'campfire': 1.0, 'lamp-lantern': 0.62, 'icon-*': 1.0}
 # Texture repeat sizes in tiles (terrain.js REPEAT).
 REPEAT = {'tex-grass': 5, 'tex-forest': 5, 'tex-path': 3, 'tex-road': 4, 'tex-gravel': 3, 'tex-brick': 3, 'tex-asphalt': 4,
           'tex-pavers': 2.5, 'tex-flagstone': 3, 'tex-sand': 4, 'tex-clay': 4, 'tex-tufa': 4, 'tex-creek': 3, 'tex-lake': 6,
@@ -48,8 +51,12 @@ FAMILY = [('tex-', dict(colors=10, smooth=3, outline='none')),
           ('icon-', dict(colors=14, smooth=3, outline='selout', line_weight=1.0)),
           ('', dict(colors=18, smooth=3, outline='selout', line_weight=1.5))]
 SKIP = ('chars-',)
+# Retired sprites nothing in src/ draws (W3-S4-02): never packed again, even though their sources remain in the
+# archived painted set or art.json.
+RETIRED = {'icon-seedsack', 'prop-bench', 'prop-pump', 'street-car26b'}
+TIERS = (32,)  # the only shipped pixel tier (CD-WF3-04)
 # Pixel-only images (no painted counterpart): generated sources in art-src/px-gen/, width in tiles.
-EXTRA = {'prop-springbox': 0.85, 'prop-springdisplay': 1.15, 'prop-pump': 0.6, 'prop-bench': 1.1, 'prop-pool': 2.3,
+EXTRA = {'prop-springbox': 0.85, 'prop-springdisplay': 1.15, 'prop-pool': 2.3,
          # loop 7 farm and shore dressing (batch-10)
          'deco-stump': 0.8, 'deco-rocks': 0.9, 'deco-logs': 1.3, 'deco-bush': 0.9, 'deco-flowers': 0.9, 'deco-barrow': 1.0,
          'deco-plow': 1.2, 'deco-reeds': 0.75, 'deco-rowboat': 1.7, 'deco-milkcans': 0.65}  # character atlases: the character pipeline renders these natively
@@ -158,6 +165,7 @@ def write_inline(T):
     import base64
     path = os.path.join(GAME, 'assets', 'px', 'inline.json')
     d = json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {}
+    d = {k: v for k, v in d.items() if k in {str(t) for t in TIERS}}  # drop retired tiers
     folder = os.path.join(GAME, 'assets', 'px', str(T))
     d[str(T)] = {f[:-4]: 'data:image/png;base64,' + base64.b64encode(open(os.path.join(folder, f), 'rb').read()).decode('ascii')
                  for f in sorted(os.listdir(folder)) if f.startswith('tex-') and f.endswith('.png')}
@@ -186,7 +194,7 @@ def default_key_holes(name, rec):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--tile', type=int, default=32)
+    ap.add_argument('--tile', type=int, default=32, choices=TIERS)
     ap.add_argument('--only', default=None)
     ap.add_argument('--group', default=None)
     ap.add_argument('--allow-painted-fallback', action='store_true',
@@ -209,8 +217,9 @@ def main():
     out_dir = os.path.join(GAME, 'assets', 'px', str(T))
     pm_path = os.path.join(GAME, 'assets', 'px', 'manifest.json')
     pm = json.load(open(pm_path, encoding='utf-8')) if os.path.exists(pm_path) else {}
+    pm = {k: v for k, v in pm.items() if k in {str(t) for t in TIERS}}  # drop retired tiers
 
-    items = dict(man)
+    items = {k: v for k, v in man.items() if k not in RETIRED}
     for name, wt in EXTRA.items():
         items.setdefault(name, {'file': None})
         DEFAULT_W[name] = wt

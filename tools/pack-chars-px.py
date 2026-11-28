@@ -248,7 +248,7 @@ def preflight_sources():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--tile', type=int, default=32)
+    ap.add_argument('--tile', type=int, default=32, choices=(32,), help='T=32 is the only shipped tier (CD-WF3-04)')
     ap.add_argument('--cell', type=float, default=1.3, help='cell width in tiles (the painted style draws people 1.3 tiles wide)')
     a = ap.parse_args()
     global PREFIX, COLS
@@ -263,6 +263,7 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     pm_path = os.path.join(GAME, 'assets', 'px', 'manifest.json')
     pm = json.load(open(pm_path, encoding='utf-8')) if os.path.exists(pm_path) else {}
+    pm = {k: v for k, v in pm.items() if k == '32'}  # retired 16/24 tiers stay gone
     mt = pm.setdefault(str(T), {})
     for name, img in (('trousers', base_atlas('trousers', cw, chh)), ('dress', base_atlas('dress', cw, chh)), ('overlay', overlay_atlas(cw, chh))):
         f = f'chars-{name}'

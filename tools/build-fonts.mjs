@@ -1,4 +1,4 @@
-// Inline the vendored OFL fonts (vendor/fonts/*.woff2, from npm @fontsource/* 5.2.5) into assets/fonts.css as
+// Inline the vendored OFL pixel fonts (vendor/fonts/*.woff2: google/fonts subsets and the game's own Vapors Pixel) into assets/fonts.css as
 // data URIs. Chrome blocks @font-face url() loads from file://, so the fonts travel inside the stylesheet,
 // which the build inlines into index.html.  Run: node tools/build-fonts.mjs
 import fs from 'node:fs';
@@ -8,15 +8,9 @@ import { fileURLToPath } from 'node:url';
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(GAME, 'vendor', 'fonts');
 const FACES = [
-  ['IM Fell English', 400, 'im-fell-english-latin-400-normal.woff2'],   // 1807, 1871 display
-  ['Playfair Display', 700, 'playfair-display-latin-700-normal.woff2'], // 1886 display
-  ['Josefin Sans', 700, 'josefin-sans-latin-700-normal.woff2'],         // 1931 display
-  ['Righteous', 400, 'righteous-latin-400-normal.woff2'],               // 1955 display
-  ['Outfit', 600, 'outfit-latin-600-normal.woff2'],                     // 2026 display
-  ['Alegreya', 400, 'alegreya-latin-400-normal.woff2'],                 // body, 1807–1886
-  ['Alegreya', 700, 'alegreya-latin-700-normal.woff2'],
-  ['Nunito Sans', 400, 'nunito-sans-latin-400-normal.woff2'],           // body, 1931–2026
-  ['Nunito Sans', 700, 'nunito-sans-latin-700-normal.woff2'],
+  // The 9 Simple-mode serif/sans faces (IM Fell English, Playfair Display, Josefin Sans, Righteous, Outfit,
+  // Alegreya 400/700, Nunito Sans 400/700) were dropped by Owner Decision 95 (OQ-WF6-02, W3-S4-02): Simple mode
+  // uses the system font stacks declared in src/styles/main.css and src/js/render/palette.js.
   // Pixel style (OFL, from github.com/google/fonts, subset to Latin-1 + a few symbols with fontTools)
   ['Vapors Pixel', 400, 'vapors-pixel.woff2'],                           // body: the game's own 5x7 glyphs (tools/build-pxfont.py)
   ['DotGothic16', 400, 'dotgothic16.woff2'],                             // symbols the 5x7 set lacks (16 px grid: crisp at 1x, 2x, 3x)

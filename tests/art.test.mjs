@@ -678,4 +678,37 @@ export const tests = [
       t.expect(ambRes && ambRes.built.limiter && ambRes.built.softClip && ambRes.peak > 0 && ambRes.peak < 0.95 && ambRes.clipped === 0, `Ch 1 era ambience renders cleanly under DIS-04 limiter (peak=${ambRes?.peak}, clipped=${ambRes?.clipped})`);
     },
   },
+  {
+    name: 'W3-S4-02 single T=32 tier and no Simple-only bundled fonts',
+    url: 'index.html?tile=16',
+    async run(t) {
+      await chapter(t, 2, { at: 'town', time: 660 });
+      await waitArt(t);
+      const r = await t.page.evaluate(() => ({
+        tiers: Object.keys(typeof ART_MANIFEST_PX !== 'undefined' ? ART_MANIFEST_PX : {}),
+        inlineTiers: Object.keys(typeof ART_PX_INLINE !== 'undefined' ? ART_PX_INLINE : {}),
+        u: window.__vovScene.R.u,
+        families: [...new Set([...document.fonts].map((f) => f.family.replace(/["']/g, '')))],
+      }));
+      t.equal(r.tiers.join(','), '32', `only the T=32 tier ships in the inlined manifest (${r.tiers.join(',')})`);
+      t.equal(r.inlineTiers.join(','), '32', `only the T=32 tier ships in the inlined terrain data (${r.inlineTiers.join(',')})`);
+      t.equal(r.u, 32, `?tile=16 is ignored: the world still draws 32 art px per tile (${r.u})`);
+      const dropped = ['IM Fell English', 'Playfair Display', 'Josefin Sans', 'Righteous', 'Outfit', 'Alegreya', 'Nunito Sans'];
+      const still = r.families.filter((f) => dropped.includes(f));
+      t.equal(still.length, 0, `Owner Decision 95: no Simple-only face is bundled (${still.join(', ')})`);
+      for (const f of ['Vapors Pixel', 'DotGothic16', 'Pixelify Sans', 'Silkscreen', 'Jersey 10']) t.expect(r.families.includes(f), `active pixel font ${f} still bundled`);
+    },
+  },
+  {
+    name: 'W3-S4-02 Simple mode signs and UI use system font stacks',
+    url: 'index.html?art=0',
+    async run(t) {
+      await chapter(t, 3, { at: 'town', time: 660 });
+      const r = await t.page.evaluate(() => {
+        const cs = getComputedStyle(document.documentElement);
+        return ['--font-body-serif', '--font-body-sans', '--disp-frontier', '--disp-victorian', '--disp-deco', '--disp-mid', '--disp-modern'].map((v) => cs.getPropertyValue(v));
+      });
+      for (const v of r) t.expect(!/IM Fell|Playfair|Josefin|Righteous|Outfit|Alegreya|Nunito/i.test(v), `Simple stack is system fonts only (${v.trim()})`);
+    },
+  },
 ];

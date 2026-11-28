@@ -13,6 +13,8 @@ const require = createRequire(path.resolve(HERE, '../shared/test-harness/package
 const { chromium } = require('playwright');
 const url = pathToFileURL(path.resolve(HERE, '..', 'index.html')).href;
 const ACTIVE_PIXEL_FONTS = ['Vapors Pixel', 'DotGothic16', 'Pixelify Sans', 'Silkscreen', 'Jersey 10'];
+// Simple-mode faces dropped by Owner Decision 95 (W3-S4-02): none may still be bundled.
+const DROPPED_FONTS = ['IM Fell English', 'Playfair Display', 'Josefin Sans', 'Righteous', 'Outfit', 'Alegreya', 'Nunito Sans'];
 const browser = await chromium.launch();
 let failed = 0;
 for (const [name, opts] of [['desktop', { viewport: { width: 1280, height: 800 } }], ['mobile', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }]]) {
@@ -29,6 +31,8 @@ for (const [name, opts] of [['desktop', { viewport: { width: 1280, height: 800 }
   await page.waitForTimeout(200);
   const s = await page.evaluate(() => window.__game.getState());
   const fonts = await page.evaluate((want) => want.filter((f) => document.fonts.check(`400 16px "${f}"`)).length, ACTIVE_PIXEL_FONTS);
+  const dropped = await page.evaluate((gone) => [...document.fonts].map((f) => f.family.replace(/["']/g, '')).filter((f) => gone.includes(f)), DROPPED_FONTS);
+  if (dropped.length) problems.push('dropped Simple-mode fonts still bundled: ' + [...new Set(dropped)].join(', '));
   if (s.artFailed.length) problems.push('failed art: ' + s.artFailed.join(', '));
   if (!s.painted.terrain || !s.painted.people) problems.push('painted terrain or people not in use');
   if (fonts < ACTIVE_PIXEL_FONTS.length) problems.push(`only ${fonts} of ${ACTIVE_PIXEL_FONTS.length} active pixel font families available`);

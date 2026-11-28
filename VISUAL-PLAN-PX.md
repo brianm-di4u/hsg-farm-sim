@@ -27,7 +27,7 @@ comes straight from a generator. Everything goes through deterministic pack-time
 Readback of loaded images is impossible under file://, so all pixel processing happens at pack time. Runtime pixel work uses only canvases made in code.
 
 ## Renderer (`?style=pixel`, Settings → Graphics → Pixel)
-- The world draws into a low-res canvas: `R.u = T` canvas px per tile (16 / 24 / 32 via `?tile=`). It is scaled up by a whole number `k` of device px with `image-rendering: pixelated`.
+- The world draws into a low-res canvas: `R.u = T` canvas px per tile (always 32; the 16 / 24 A/B tiers were retired in wave 2, W3-S4-02). It is scaled up by a whole number `k` of device px with `image-rendering: pixelated`.
 - `R.ts` stays CSS px per tile, so the tests and touch input are unchanged.
 - The camera is snapped to art pixels and locked to the player's pixel while following.
 - Every `drawImage` lands on whole pixels.
@@ -87,7 +87,7 @@ Readback of loaded images is impossible under file://, so all pixel processing h
   - **Root cause:** generated pixel art is drawn at a pitch of about 47 art px per tile. Reducing it to 16 px/tile erases thin structure: wagon spokes, window bars, faces. At 32 px the reduction is only about 1.5×.
   - **Performance:** at 32 px (`benchmarks/perf-t32.json`) desktop runs 320–1090 fps and the 6× phone 74–116 fps (p95 ≤ 50 ms). The 4× phone snow town measured p95 85 ms once; it is re-measured in loop 3.
   - **Risk both panelists named:** bitmap labels shrink with the finer grid. Code-drawn pixel elements (signs, name tags, badges, fences, weather) now scale by a whole-number `PX.S` (2 at 32 px), so they keep their screen size.
-  - **Still available:** `?tile=16` remains for A/B. The research table's "T16 default" is overruled by this measurement, as its own text allows.
+  - **Retired (wave 2, W3-S4-02 / CD-WF3-04):** the `?tile=16|24` A/B tiers and their `assets/px/16/` and `24/` sets no longer ship. The research table's "T16 default" is overruled by this measurement, as its own text allows.
 
 ## Status (2026-11-01)
 

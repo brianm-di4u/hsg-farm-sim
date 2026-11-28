@@ -201,7 +201,11 @@ MainLoop.js's phases closely, add the attribution comments given in sections 2 a
 - MDN states that its CC0 code-sample rule cannot be confirmed per sample since 2020 (Yari). That doesn't
   matter here because the Tilemaps material is reference only.
 
-## Visual pass (2026-10-29): vendored fonts
+## Visual pass (2026-10-29): vendored fonts (removed in wave 2)
+
+**Removed 2026-11-28 (W3-S4-02, Owner Decision 95 / OQ-WF6-02):** these nine Simple-mode files and their licence
+texts no longer ship. Simple mode uses the system font stacks in `src/styles/main.css` and `src/js/render/palette.js`.
+The table below is kept as history.
 
 Seven font families, latin subsets only, from npm `@fontsource/*` **5.2.5** (`npm pack`), each under the
 SIL Open Font License 1.1 (license text copied beside each file as `vendor/fonts/LICENSE-<family>.txt`).
@@ -226,7 +230,7 @@ characters are rendered from `art-src/blender/characters.py`.
 Seven families under the SIL Open Font License 1.1, downloaded from `github.com/google/fonts` (`main` branch,
 `ofl/<family>/`) on 2026-11-01 and subset with fontTools 4.68 to Latin-1 plus a few symbols (dashes, quotes,
 bullet, ellipsis, arrows, ×, ✓) as WOFF2 (`vendor/fonts/*.woff2`; licence texts as `vendor/fonts/LICENSE-<family>.txt`).
-`tools/build-fonts.mjs` inlines them into `assets/fonts.css` with the earlier faces. They are used only by the pixel style.
+`tools/build-fonts.mjs` inlines them into `assets/fonts.css` (since wave 2 they are its only faces). They are used only by the pixel style.
 
 | Family | File | Used for |
 |---|---|---|
