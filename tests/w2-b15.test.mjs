@@ -121,4 +121,79 @@ export const tests = [
       t.expect(ch2Audit.amosNeckPx >= 14, `Amos wears readable crimson neckerchief (${ch2Audit.amosNeckPx} px)`);
     },
   },
+  {
+    name: 'W3-S1-01 Wave 3 24-actor iconic traits roster, CD-WF6-03 chibi scale, and native chapter-sheet auto-switch loader',
+    viewports: ['desktop', 'mobile'],
+    async run(t) {
+      await chapter(t, 1, { at: 'tradeCamp', time: 600 });
+      await waitArt(t);
+      const check = await t.page.evaluate(() => {
+        const sc = window.__vovScene;
+        const traits = sc.CHARACTER_ICONIC_TRAITS;
+        const spec = sc.WAVE3_CHAR_SPEC;
+        const PA = sc.PA;
+        const ART = sc.ART;
+        const ids = Object.keys(traits || {});
+        const badTraits = ids.filter((id) => !Array.isArray(traits[id].traits) || traits[id].traits.length !== 3 || !traits[id].invariant);
+        const bySheet = {};
+        for (const id of ids) {
+          const s = traits[id].sheet;
+          (bySheet[s] || (bySheet[s] = [])).push(traits[id].slot);
+        }
+        // Baseline Wave 2 source is Blender-px while Decision 94 defers final AI sheets to Wave 3.
+        const josiahLook = { shirt: '#6a5a3a', pants: '#4a3a2a', hat: 'cap-fur', hair: '#6a6a6a', skin: 1, beard: true };
+        const baseSp = PA.personSprite('josiah', josiahLook, 'down', 'idle', 32);
+
+        // Inject synthetic Wave 3 chars-ch1 sheet (42x63 cell, 4 actor rows x 39 cols) to prove auto-switch + mirror flip.
+        const cw = 42, ch = 63, cols = 39, rows = 4;
+        const syn = document.createElement('canvas');
+        syn.width = cw * cols; syn.height = ch * rows;
+        const sg = syn.getContext('2d');
+        // Stamp unique magenta marker on Josiah (slot 1), down idle (col 0) at left side (x=6..12) and left idle (col 26) at x=6..12.
+        sg.fillStyle = '#e020c0';
+        sg.fillRect(0 * cw + 6, 1 * ch + 20, 6, 6);
+        sg.fillRect(26 * cw + 6, 1 * ch + 20, 6, 6);
+        ART_MANIFEST_PX['32']['chars-ch1'] = { file: 'px/32/chars-ch1.png', w: syn.width, h: syn.height, cell: [cw, ch], perDir: 13, rows };
+        ART.imgs.set('chars-ch1', syn);
+        let natDown = null, natRight = null;
+        try {
+          const dSp = PA.personSprite('josiah', josiahLook, 'down', 'idle', 32);
+          const rSp = PA.personSprite('josiah', josiahLook, 'right', 'idle', 32);
+          const pxAt = (c, x, y) => [...c.getContext('2d').getImageData(x, y, 1, 1).data];
+          natDown = dSp ? { source: dSp.source, w: dSp.c.width, h: dSp.c.height, px: pxAt(dSp.c, 8, 22) } : null;
+          natRight = rSp ? { source: rSp.source, w: rSp.c.width, h: rSp.c.height, pxMirrored: pxAt(rSp.c, cw - 9, 22), pxOld: pxAt(rSp.c, 8, 22) } : null;
+        } finally {
+          ART.imgs.delete('chars-ch1');
+          delete ART_MANIFEST_PX['32']['chars-ch1'];
+        }
+        const postSp = PA.personSprite('josiah', josiahLook, 'down', 'idle', 32);
+        return {
+          actorCount: ids.length,
+          badTraits,
+          bySheet,
+          spec,
+          chibiCss: [sc.R.ts, sc.R.ts * 1.5],
+          baseSource: baseSp?.source || null,
+          natDown,
+          natRight,
+          postSource: postSp?.source || null,
+        };
+      });
+      t.equal(check.actorCount, 24, 'CHARACTER_ICONIC_TRAITS covers all 24 actors (6 Vale stewards + 18 named NPCs)');
+      t.equal(check.badTraits.length, 0, `every actor defines exactly 3 iconic traits + readability invariant (${check.badTraits.join(', ')})`);
+      for (let ch = 1; ch <= 6; ch++) {
+        t.equal((check.bySheet['chars-ch' + ch] || []).slice().sort().join(','), '0,1,2,3', `chars-ch${ch} maps exact slots 0..3`);
+      }
+      t.equal(check.spec.cell.join('x'), '42x63', 'Wave 3 cell standard locked at 42x63');
+      t.expect(check.spec.maxOverworldBytes <= 240 * 1024, 'Wave 3 overworld sheet budget <= 240 KB');
+      t.expect(check.chibiCss[0] >= 30 && check.chibiCss[1] >= 45, `CD-WF6-03 chibi phone scale preserved (${check.chibiCss.join('x')} CSS px)`);
+      t.equal(check.baseSource, 'blender-px', 'Wave 2 interim defaults cleanly to Blender pixel atlases per Decision 94');
+      t.equal(check.natDown?.source, 'wave3-atlas', 'auto-switches to wave3-atlas when chars-ch1 is present in manifest');
+      t.equal(check.natDown?.w, 42, 'wave3-atlas blits native 42x63 integer cell');
+      t.equal(check.natDown?.px.slice(0, 3).join(','), '224,32,192', 'wave3-atlas crops exact slot/col pixels');
+      t.equal(check.natRight?.pxMirrored.slice(0, 3).join(','), '224,32,192', 'wave3-atlas mirrors left cell cleanly for right direction');
+      t.equal(check.natRight?.pxOld[3], 0, 'mirrored right cell leaves un-mirrored origin transparent');
+      t.equal(check.postSource, 'blender-px', 'falls back cleanly to blender-px when chars-ch1 is absent');
+    },
+  },
 ];

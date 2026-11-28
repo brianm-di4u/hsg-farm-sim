@@ -340,3 +340,71 @@ export function composePx(imgs, look, skinHex, face, frame, cw, ch, perDir = 7) 
   }
   return o;
 }
+
+// ---------- Wave 3 pixel-native character roster & auto-switch contract (W3-S1-01, Owner Decision 94) ----------
+// Owner Decision 94 (OQ-WF6-01) schedules the final AI-generated + pixelized overworld sheets (chars-ch1..6.png +
+// chars-folk.png) for Wave 3 with mandatory owner visual sign-off before shipping. This module locks the 24-actor
+// 3-iconic-traits roster (WF-3/CONTRACT.md §1) and wires automatic runtime switching once those sheets exist in manifest().
+export const WAVE3_CHAR_SPEC = Object.freeze({
+  cell: Object.freeze([42, 63]),
+  feetY: 54,
+  headRatio: Object.freeze([0.38, 0.42]),
+  chibiMinCss: Object.freeze([30, 45]),
+  maxOverworldBytes: 240 * 1024,
+  sheets: Object.freeze(['chars-ch1', 'chars-ch2', 'chars-ch3', 'chars-ch4', 'chars-ch5', 'chars-ch6', 'chars-folk']),
+  perDir: 13,
+  ownerGate: 'Decision 94 (OQ-WF6-01): owner visual sign-off required before Wave 3 character atlases ship',
+});
+const _actor = (id, ch, slot, name, role, traits, invariant) => Object.freeze({
+  id, ch, slot, sheet: 'chars-ch' + ch, name, role, traits: Object.freeze(traits), invariant,
+});
+export const CHARACTER_ICONIC_TRAITS = Object.freeze({
+  // Ch 1 (1807)
+  player1: _actor('player1', 1, 0, 'Ada Vale', 'Frontier homesteader', ['cream bib-apron with tied rear bow', 'chestnut side bun + pale yoke collar', 'rolled-sleeve russet dress + boots'], '>=42% L cream rear bow/yoke stops dark-ridge melt; pleated hem shows stride'),
+  josiah:  _actor('josiah',  1, 1, 'Josiah Crane', 'Trapper / fishing guide', ['raccoon-tail fur cap with striped tail', 'full silver beard', 'moss-buckskin fringed tunic'], 'tail reads profile/rear clear of arms; beard separates from chest'),
+  margaux: _actor('margaux', 1, 2, 'Margaux Delacroix', 'River trader / shopkeeper', ['crimson-terracotta tied headscarf with side knot', 'river-navy shawl', 'brass belt pouch'], 'scarf sits above brow with visible hairline'),
+  ezra:    _actor('ezra',    1, 3, 'Ezra Pell', 'Health seeker / hut tenant', ['pale oatmeal travel hat', 'ivory linen coat with shawl collar', 'carved hickory cane'], 'ivory coat + vertical cane telegraph health-seeker role'),
+  // Ch 2 (1871)
+  player2: _actor('player2', 2, 0, 'Caleb Vale', 'Reservation farmer', ['wide weathered slouch hat (lower crown than Amos)', 'oxide-red plaid sleeves under leather vest', 'slate trousers + boots'], 'oxide sleeves pop against dark vest; tapered brim clears swings'),
+  corinna: _actor('corinna', 2, 1, 'Corinna Bell', 'Boardinghouse keeper', ['plum-trimmed Victorian day bonnet', 'mulberry blouse + cream apron', 'pleated plum skirt'], 'compact open bonnet; cream apron pops against mulberry bodice'),
+  amos:    _actor('amos',    2, 2, 'Amos Thorne', 'Stagecoach driver', ['high-crowned dusty coachman hat', 'jet-black beard + crimson neckerchief', 'charcoal-brown duster'], 'tall crown + crimson neckerchief separate Amos from Caleb; SKINS[3] calibrated'),
+  lucius:  _actor('lucius',  2, 3, 'Lucius Greer', 'Druggist / bottler', ['round brass spectacles', 'bright cream apothecary coat', 'bareheaded swept silver-brown hair'], 'bareheaded + cream coat contrasts with hatted frontier men; glasses omitted rear'),
+  // Ch 3 (1886)
+  player3: _actor('player3', 3, 0, 'Nora Vale', 'Gilded Age grower', ['cream Victorian sunbonnet with cobalt nape ribbon', 'cobalt bodice + ruffled cream apron', 'pleated navy skirt'], 'open bonnet frames eyes (>=2 px brow); cobalt ribbon breaks rear cream'),
+  duval:   _actor('duval',   3, 1, 'Augustin Duval', 'Grand Hotel chef', ['pleated white toque (+10 px cap)', 'double-breasted white chef jacket', 'crimson neckerchief + mustache'], 'toque fits inside 63-px cell cleanly without clipping'),
+  hattie:  _actor('hattie',  3, 2, 'Hattie Coleman', 'Bathhouse attendant', ['starched white pleated crown cap', 'white bib-apron over slate-blue uniform', 'calibrated SKINS[4] warm face'], 'zero white-glint smudges; cap perched cleanly atop crown'),
+  walt:    _actor('walt',    3, 3, 'Walt Brennan', 'Ballclub trainer', ['vintage navy pillbox cap', 'cream 1886 flannel jersey with navy piping', 'ginger mustache + navy knickers'], 'athletic silhouette telegraphs baseball role'),
+  // Ch 4 (1931)
+  player4: _actor('player4', 4, 0, 'Ray Vale', 'Depression truck farmer', ['pinched charcoal Deco fedora with gold band', 'brick-red rolled shirt + suspenders', 'indigo trousers'], 'gold band + brick shirt pop against stucco, lake, and 75% night; brim <=30 px'),
+  ora:     _actor('ora',     4, 1, 'Ora Fenwick', 'Tourist court host', ['blonde 1930s finger-wave bob', 'emerald gingham dress', 'cream barbecue apron'], 'chin-length bob clears shoulders; bright emerald reads against stucco'),
+  sal:     _actor('sal',     4, 2, 'Sal Romano', 'Club croupier (night)', ['charcoal fedora with silver band', 'crisp white collar/cuffs under black tux vest', 'crimson carnation/bowtie'], 'white collar/cuffs (>=42% L) + silver band keep Sal readable at night outside CLUB'),
+  june:    _actor('june',    4, 3, 'June Talley', 'KTHS radio announcer', ['auburn 1930s curled bob', 'marigold Deco dress', 'navy collar trim'], 'calibrated SKINS[3]; marigold pops beside RADIO'),
+  // Ch 5 (1955)
+  player5: _actor('player5', 5, 0, 'June Vale', 'Mid-century grower', ['high brunette ponytail with front-peeking coral ribbon', 'Kodachrome turquoise camp shirt', 'cuffed pedal pushers'], 'front bangs + peeking coral ribbon fix buzz-cut front read; arms clear tiller'),
+  lorraine:_actor('lorraine',5, 1, 'Lorraine Pace', 'Motor hotel owner', ['platinum 1950s bouffant flip', 'rose-pink belted swing dress', 'pearl collar'], 'harmonizes with Kodachrome palette without clashing with June Vale'),
+  ambry:   _actor('ambry',   5, 2, 'Dr. Nell Ambry', 'Animal-show scientist', ['tortoiseshell spectacles + dark curled bob', 'mustard-gold field shirt', 'charcoal slacks'], 'calibrated SKINS[3]; glasses + field shirt telegraph scientist role'),
+  rusty:   _actor('rusty',   5, 3, 'Rusty Cole', 'Relocated valley farmer', ['high-crown tan straw hat', 'cobalt denim bib overalls with brass buckles', 'chambray sleeves + copper hair'], 'bib straps + straw hat read instantly as Ozark farmer'),
+  // Ch 6 (2026)
+  player6: _actor('player6', 6, 0, 'Sam Vale', 'Regenerative steward', ['lake-blue baseball cap with pale visor', 'marigold flannel open over cream tee', 'indigo jeans + trail boots'], 'flat 3-px visor; marigold/cream cleanly distinct from muted L3 commuters'),
+  priya:   _actor('priya',   6, 1, 'Priya Natarajan', 'Craft bathhouse brewer', ['thick dark shoulder-draped ponytail', 'waxed-brown brewer apron over terracotta tee', 'tall brew boots'], 'ponytail visible front/side/rear; calibrated SKINS[3]'),
+  marcus:  _actor('marcus',  6, 2, 'Marcus Bell', 'Farmers market manager', ['teal cap with cream emblem', 'crisp teal polo with lanyard', 'goatee + dark trousers'], 'teal polo separates from Sam marigold; calibrated SKINS[4]'),
+  jo:      _actor('jo',      6, 3, 'Jo Tanaka', 'Bathtub-race captain', ['marigold racing helmet with white stripe', 'plum athletic jersey with white stripes', 'track pants + bright sneakers'], 'open-face helmet keeps face clear; racing stripe reads instantly'),
+});
+export function nativeCharCrop(id, look, face, frame, man) {
+  if (!man) return null;
+  const spec = CHARACTER_ICONIC_TRAITS[id];
+  const sheet = spec ? spec.sheet : (look && look.muted ? 'chars-folk' : null);
+  const entry = sheet && man[sheet];
+  if (!entry || !entry.cell) return null;
+  const [cw, ch] = entry.cell;
+  const perDir = entry.perDir || WAVE3_CHAR_SPEC.perDir;
+  const rows = Math.max(1, entry.rows || Math.floor((entry.h || ch) / ch));
+  let slot = spec ? spec.slot : 0;
+  if (!spec && id) {
+    let h = 0;
+    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+    slot = Math.abs(h) % rows;
+  }
+  const col = pxCellIndex(face, frame, perDir);
+  return { sheet, row: slot % rows, col, cw, ch, flip: face === 'right' };
+}

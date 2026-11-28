@@ -3,7 +3,7 @@
 // and the caller falls back to the vector art in art.js.
 import { img, hasArt, ART, manifest, isPx } from './assets.js';
 import { cached } from './art.js';
-import { composeCell, composePx, CELL_W, CELL_H } from './sprites.js';
+import { composeCell, composePx, nativeCharCrop, CELL_W, CELL_H } from './sprites.js';
 import { SKINS } from '../sim/data.js';
 
 // ---------- buildings ----------
@@ -331,13 +331,25 @@ export function iconHtml(id, cls = '') {
 }
 
 // ---------- people ----------
-export const peopleReady = () => !!(img('chars-trousers') && img('chars-dress') && img('chars-overlay'));
+export const peopleReady = () => !!(img('chars-ch1') || (img('chars-trousers') && img('chars-dress') && img('chars-overlay')));
 export const FEET = 164 / 192; // ground point within a character cell
 // Pixel-style people with the 13-frame atlases (walk 6, use 5, idle 2), or false.
 const WALK_BOB = [2, 1, 0, 2, 1, 0];
-export const pxPeople = () => isPx('chars-trousers') && manifest()['chars-trousers'].perDir === 13;
+export const pxPeople = () => !!(isPx('chars-ch1') || (isPx('chars-trousers') && manifest()['chars-trousers'].perDir === 13));
 // A person frame at u px per tile: 1.0 tile wide × 1.5 tall cell; returns { c, ox, oy } relative to the feet.
 export function personSprite(id, look, face, frame, u) {
+  // Wave 3 pixel-native chapter sheet auto-switch (W3-S1-01, Decision 94): when assets/px/32/chars-ch1..6.png
+  // or chars-folk.png ships in manifest(), blit intact integer cells directly without Blender tinting or slicing.
+  const nat = nativeCharCrop(id, look, face, frame, manifest());
+  if (nat && img(nat.sheet)) {
+    const im = img(nat.sheet);
+    const { cw, ch, row, col, flip } = nat;
+    const c = cached(`pnat|${nat.sheet}|${row}|${col}|${flip ? 1 : 0}`, cw, ch, (g) => {
+      if (flip) { g.translate(cw, 0); g.scale(-1, 1); }
+      g.drawImage(im, col * cw, row * ch, cw, ch, 0, 0, cw, ch);
+    });
+    return { c, ox: -Math.floor(cw / 2), oy: -Math.round(ch * FEET), source: 'wave3-atlas' };
+  }
   if (!peopleReady()) return null;
   if (isPx('chars-trousers')) { // pixel style: the native-size cell, outlined
     const { cell: [cw, ch], perDir } = manifest()['chars-trousers'];
@@ -352,7 +364,7 @@ export function personSprite(id, look, face, frame, u) {
       g.drawImage(f, 0, cut, f.width, f.height - cut, 0, cut, f.width, f.height - cut);
       g.drawImage(f, 0, 0, f.width, cut, 0, dy, f.width, cut);
     });
-    return { c, ox: -Math.floor(c.width / 2), oy: -(Math.round(ch * FEET) + 1) };
+    return { c, ox: -Math.floor(c.width / 2), oy: -(Math.round(ch * FEET) + 1), source: 'blender-px' };
   }
   const w = Math.round(u * 1.3), h = Math.round(w * CELL_H / CELL_W);
   const c = cached(`pp|${id}|${face}|${frame}|${w}`, w, h, (g) => {

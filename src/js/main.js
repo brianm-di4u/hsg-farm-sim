@@ -895,7 +895,7 @@ window.__game = hooks;
 // The chapter on screen loads first; the rest follows in the background.
 function wantChapter(ch) {
   const b = PA.buildingNames(ch);
-  return want(allNames().filter((n) => (!n.startsWith('vista-') || n === 'vista-' + ch || n === 'vista-' + (ch + 1)) && (!n.startsWith('bld-') || b.has(n))));
+  return want(allNames().filter((n) => (!n.startsWith('vista-') || n === 'vista-' + ch || n === 'vista-' + (ch + 1)) && (!n.startsWith('bld-') || b.has(n)) && (!n.startsWith('chars-ch') || n === 'chars-ch' + ch)));
 }
 function wantAll() { if (!app.wantedAll) { app.wantedAll = true; setTimeout(() => want(allNames()), 1200); } }
 
