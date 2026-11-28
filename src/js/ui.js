@@ -493,6 +493,13 @@ export function signScreen(kind, gm) {
       <p class="muted small">A heritage site. Please leave it as you found it: nothing here may be dug or taken.</p>
       ${factHtml('c-archaeology')}${factHtml('f-novaculite-quarries')}${factHtml('f-razor-stone')}
       <p class="small">Novaculite for whetstones comes from the white outcrops elsewhere on the ridge.</p></div>`);
+  } else if (kind === 'ridgeTrail') {
+    const ch = gm?.S?.ch || 2;
+    show(`<div class="panel" style="max-width:32rem">${head('Ridge & Quarry Trailhead')}
+      <p class="small"><b>North:</b> North Ridge, novaculite outcrops, and the old heritage quarry${ch >= 6 ? ' · mountain-bike trailhead' : ''}.</p>
+      <p class="small"><b>East:</b> Bathhouse Row and the hot springs slope.</p>
+      <p class="small"><b>West:</b> Gulpha Creek bridge and the Vale farm.</p>
+      <p class="small"><b>South:</b> Central Avenue${ch >= 4 ? ' and Lake Hamilton' : ch === 3 ? ', depot, and ballfield' : ' and the creek mill'}.</p></div>`);
   } else {
     show(`<div class="panel" style="max-width:34rem">${head('The hot springs')}
       <p class="muted small">Steam rises where the water meets the air: the "Valley of Vapors."</p>

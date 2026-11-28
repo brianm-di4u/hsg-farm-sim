@@ -103,9 +103,21 @@ export function buildWorld(seed, ch, opts = {}) {
     for (let x = 24; x <= 28; x++) set(x, 27, G.PATH);
   }
   // Trail up to the ridge and the quarry.
-  for (let y = 5; y <= 12; y++) set(33, y, ch >= 6 ? G.DIRT : G.PATH);
-  for (let x = 33; x <= 42; x++) set(x, 5, ch >= 6 ? G.DIRT : G.PATH);
-  for (let x = 42; x <= 42; x++) set(x, 4, G.PATH);
+  const trail = ch >= 6 ? G.DIRT : G.PATH;
+  if (ch === 1) {
+    for (let y = 5; y <= 12; y++) set(33, y, trail);
+    for (let x = 33; x <= 42; x++) set(x, 5, trail);
+    set(42, 4, G.PATH);
+  } else {
+    // Ch 2-6: Row A Slot 1 occupies x=31..35, y=8..12, so route the Ridge Trailhead north
+    // along x=37 (clear of Ch 6 fund at 36,12 and all Row A buildings), branching along y=5..6
+    // west to places.trail / ridge and east to the quarry at (42, 4).
+    for (let y = 6; y <= 12; y++) set(37, y, trail);
+    for (let x = 33; x <= 37; x++) set(x, 6, trail);
+    for (let x = 30; x <= 42; x++) set(x, 5, trail);
+    set(30, 4, trail);
+    set(42, 4, G.PATH);
+  }
   // Rails (chapters 3–5) along the south of town.
   if (ch >= 3 && ch <= 5) for (let x = 24; x <= 57; x++) if (!isWater(get(x, 32))) set(x, 32, G.RAIL);
   // Ballfield (chapter 3).
@@ -147,7 +159,10 @@ export function buildWorld(seed, ch, opts = {}) {
     { x: 43, y: 5, t: 'sign', k: 'quarry' },
     { x: BIN.x, y: BIN.y, t: 'bin' },
   ];
-  if (ch >= 2) fixed.push({ x: TROUGH.x, y: TROUGH.y, t: 'trough' });
+  if (ch >= 2) {
+    fixed.push({ x: TROUGH.x, y: TROUGH.y, t: 'trough' });
+    fixed.push({ x: 38, y: 12, t: 'sign', k: 'ridgeTrail' });
+  }
   if (ch === 6) fixed.push({ x: 36, y: 12, t: 'fund' });
   if (ch >= 2) {
     for (let x = PEN.x0 - 1; x <= PEN.x1 + 1; x++) for (const y of [PEN.y0 - 1, PEN.y1 + 1]) if (!(x === TROUGH.x && y === TROUGH.y)) fixed.push({ x, y, t: 'pen' });

@@ -212,7 +212,7 @@ function openModal(name, data) {
     case 'chapters': ui.chaptersScreen(chaptersReached()); break;
     case 'bed': ui.bedScreen(gm); break;
     case 'fund': ui.fundScreen(gm); break;
-    case 'sign': ui.signScreen(data, gm); sim.readFacts(gm.S, data === 'quarry' ? ['c-archaeology', 'f-novaculite-quarries', 'f-razor-stone'] : D.SPRING_FACTS); break;
+    case 'sign': ui.signScreen(data, gm); if (data === 'quarry') sim.readFacts(gm.S, ['c-archaeology', 'f-novaculite-quarries', 'f-razor-stone']); else if (data === 'springs') sim.readFacts(gm.S, D.SPRING_FACTS); break;
     case 'dialog': ui.dialogScreen(data, gm); if (data.facts) sim.readFacts(gm.S, data.facts); break;
     case 'card': ui.cardScreen(data); if (data.facts) sim.readFacts(gm.S, data.facts); break;
     case 'summary': ui.summaryScreen(gm, data); break;
