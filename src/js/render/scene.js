@@ -1647,7 +1647,7 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const pxLights = new Map();
 function pxLight(rx, ry, col, bands = 4) {
   rx = Math.max(1, Math.round(rx)); ry = Math.max(1, Math.round(ry));
-  const k = `${rx}|${ry}|${col}|${LIGHT_MODE}`;
+  const k = `${rx}|${ry}|${col}|${bands}|${LIGHT_MODE}`;
   let c = pxLights.get(k);
   if (c) return c;
   c = document.createElement('canvas'); c.width = rx * 2; c.height = ry * 2;
@@ -1714,6 +1714,8 @@ function nightPass(gm, P, cam, now) {
       n.globalCompositeOperation = 'source-over';
     }
   }
+  R.lastNightWindows = [];
+  R.lastNightSigns = [];
   if (d <= 0.01) return;
   n.fillStyle = rgba(NIGHT[S.ch], S.time < 480 ? d * 0.55 : d); n.fillRect(0, 0, w, h);
   n.globalCompositeOperation = 'destination-out';
@@ -1747,33 +1749,61 @@ function nightPass(gm, P, cam, now) {
     }
     n.globalAlpha = 1; n.globalCompositeOperation = 'destination-out';
   }
-  // Lit windows: most buildings with people in them, varied per building and fading out late at night.
-  // Closed shops turn off indoor lights after hours.
-  if (S.time > 1050 && S.time < 1440) for (const b of gm.world.buildings) {
+  // Lit windows & under-eave stall lanterns (W3-S2-03, CD-WF3-03): driven strictly by declarative BUILDING_META
+  // coordinates in painted.js (never blind geometric rows or pack-time OKLab auto-detection). Open-air bld-market
+  // hangs 3 warm under-eave stall lanterns at y = sp.y + sp.h * 0.74; bld-market, bld-tent and bld-tent2 receive
+  // zero indoor window cutouts; closed Class A storefronts dim off when !sim.shopOpen(S).
+  for (const b of gm.world.buildings) {
     if (!(b.place || b.label || b.id === 'farmhouse')) continue;
-    if (isShopBuilding(b) && !sim.shopOpen(S)) continue;
-    const late = S.time > 1350 ? (1440 - S.time) / 90 : 1;
-    if (noise(b.x, b.y, 91) > 0.85) continue;
-    const wy = b.y + b.h - (b.w >= 10 ? 1.9 : 1.55);
-    const k = b.w >= 10 ? 5 : 3;
-    for (let i = 0; i < k; i++) if (noise(b.x + i, b.y, 92) < 0.8) cut(b.x + b.w * (i + 0.5) / k, wy, 0.42, 0.34, '#ffcf7a', 0.55 * late);
+    const cls = buildingClass(S.ch, b);
+    if (cls === 'A' && !isBuildingOpen(S, b)) continue;
+    const art = PA.buildingArt(S.ch, b);
+    const meta = PA.buildingMeta(S.ch, b);
+    const sp = PA.buildingSprite(S.ch, b, u, S.weather === 'snow');
+    const flip = !!(art && art.flip);
+    const toWorld = (fx, fy) => {
+      const mx = flip ? 1 - fx : fx;
+      return sp ? [(sp.x + mx * sp.w) / u, (sp.y + fy * sp.h) / u] : [b.x + mx * b.w, b.y + fy * b.h];
+    };
+    const isClubLate = S.ch === 4 && b.id === 'club' && S.time >= 1080 && S.time <= 1500;
+    const late = isClubLate ? 1 : (S.time > 1350 ? Math.max(0, (1440 - S.time) / 90) : 1);
+    const winOpen = (S.time > 1050 && S.time < 1440) || isClubLate;
+    if (!winOpen || late <= 0 || !meta) continue;
+    // Stall lanterns hang under the open-air market eave for the evening, on the same hours as lit windows.
+    if (meta.underEave && meta.underEave.length) {
+      for (const [fx, fy] of meta.underEave) {
+        const [wx, wy] = toWorld(fx, fy);
+        cut(wx, wy, 0.48, 0.36, '#ffd278', 0.48 * late);
+        R.lastNightWindows.push({ id: b.id, art: art ? art.name : null, kind: 'underEave', fx, fy, wx: +wx.toFixed(3), wy: +wy.toFixed(3) });
+      }
+    }
+    if (!meta.windows || !meta.windows.length) continue;
+    if (!isClubLate && cls !== 'A' && b.id !== 'farmhouse' && noise(b.x, b.y, 91) > 0.88) continue;
+    for (let i = 0; i < meta.windows.length; i++) {
+      if (!isClubLate && cls !== 'A' && b.id !== 'farmhouse' && meta.windows.length > 3 && noise(b.x + i, b.y, 92) > 0.85) continue;
+      const [fx, fy] = meta.windows[i];
+      const [wx, wy] = toWorld(fx, fy);
+      cut(wx, wy, 0.36, 0.28, '#ffcf7a', 0.52 * late);
+      R.lastNightWindows.push({ id: b.id, art: art ? art.name : null, kind: 'window', fx, fy, wx: +wx.toFixed(3), wy: +wy.toFixed(3) });
+    }
   }
   // Signs light up after dark: active open shops get warm floodlights (closed shops go dark);
   // 1931 Deco CLUB (19:00-01:00 quest beacon), COURT, RADIO and 1955 Kodachrome MOTEL/DRIVE-IN keep neon;
   // passive Bathhouse Row heritage plaques stay subtly lit.
-  R.lastNightSigns = [];
   for (const b of gm.world.buildings) {
     if (!b.label) continue;
     const sp = PA.buildingSprite(S.ch, b, u); if (!sp) continue;
     const cls = buildingClass(S.ch, b);
     const open = isBuildingOpen(S, b);
     const pos = buildingSignPos(b, sp, S.ch);
+    const meta = PA.buildingMeta(S.ch, b);
     if (cls === 'A' && !open) {
       R.lastNightSigns.push({ id: b.id, cls, open: false, lit: false, neon: null });
       continue;
     }
-    const rawNeon = NEON[S.ch] && NEON[S.ch][b.id];
-    const neon = rawNeon && !(S.ch === 4 && b.id === 'club' && (S.time < 1080 || S.time > 1500)) ? rawNeon : null;
+    const neonKey = (meta && meta.neonKey) || b.id;
+    const rawNeon = NEON[S.ch] && NEON[S.ch][neonKey];
+    const neon = rawNeon && !(S.ch === 4 && neonKey === 'club' && (S.time < 1080 || S.time > 1500)) ? rawNeon : null;
     const boardR = PX.on ? ((pxSmallWidth(b.label.toUpperCase()) + 10) * PX.S) / 2 / u + 0.2 : 0;
     const rx = Math.max(boardR, neon ? (PX.on ? 1.2 : 1.7) : cls === 'A' ? (PX.on ? 0.9 : 1.15) : (PX.on ? 0.65 : 0.85));
     const ry = neon ? 0.75 : cls === 'A' ? 0.52 : 0.36;

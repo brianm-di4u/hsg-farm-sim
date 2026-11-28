@@ -22,18 +22,67 @@ const BLD = {
   6: { brewery: 'row-1r', spa: 'row-2r', center: 'row-3r', hale: 'row-4r', store: 'hardware', joHome: 'house6', priyaHome: ['house6-b', 1], marcusHome: 'house6-c',
        h4: ['house6-c', 1], market: 'market', h5: 'house6-b' },
 };
+// Declarative building metadata (W3-S2-03, CD-WF3-03): shared by buildingLabel() and nightPass() via buildingSignPos().
+// Every entry defines { signY, windows: [[fx, fy], ...], underEave: [[fx, fy], ...] | null, neonKey: string | null }
+// in normalized sprite coordinates (0..1 of sp.w, sp.h; fx mirrors to 1 - fx when flipped).
+// Open-air bld-market (3 warm under-eave stall lanterns at fy=0.74), bld-tent, bld-tent2 and the windowless Ch 1 bld-hut
+// are exempt from indoor windows. Coordinates were placed by eye on the shipped T=32 sprites (no pixel auto-detection).
 export const BUILDING_META = {
-  'bld-tent': { signY: 0.48 },
-  'bld-plankstore': { signY: 0.46 }, 'bld-plankbath': { signY: 0.46 }, 'bld-plankbath2': { signY: 0.46 },
-  'bld-plankhotel': { signY: 0.46 }, 'bld-stage': { signY: 0.46 }, 'bld-drug': { signY: 0.46 }, 'bld-mill': { signY: 0.46 },
-  'bld-brickstore': { signY: 0.46 }, 'bld-vicbath-free': { signY: 0.46 }, 'bld-vicbath-1': { signY: 0.46 },
-  'bld-vicbath-2': { signY: 0.46 }, 'bld-vicbath-3': { signY: 0.46 }, 'bld-grandhotel': { signY: 0.44 }, 'bld-depot': { signY: 0.46 },
-  'bld-row-1': { signY: 0.46 }, 'bld-row-2': { signY: 0.46 }, 'bld-row-3': { signY: 0.46 }, 'bld-row-4': { signY: 0.46 },
-  'bld-brickstore4': { signY: 0.46 }, 'bld-club': { signY: 0.46 }, 'bld-twinhotel': { signY: 0.44 },
-  'bld-court': { signY: 0.44 }, 'bld-radio': { signY: 0.50 },
-  'bld-modernstore': { signY: 0.46 }, 'bld-drivein': { signY: 0.45 }, 'bld-motel': { signY: 0.44 }, 'bld-barn': { signY: 0.45 },
-  'bld-row-1r': { signY: 0.46 }, 'bld-row-2r': { signY: 0.46 }, 'bld-row-3r': { signY: 0.46 }, 'bld-row-4r': { signY: 0.46 },
-  'bld-hardware': { signY: 0.46 }, 'bld-market': { signY: 0.44 },
+  // Farmhouses
+  'bld-farm-cabin': { signY: 0.47, windows: [[0.26, 0.72], [0.74, 0.72]], underEave: null, neonKey: null },
+  'bld-farm-plank': { signY: 0.47, windows: [[0.24, 0.67], [0.76, 0.67]], underEave: null, neonKey: null },
+  'bld-farm-brick': { signY: 0.47, windows: [[0.14, 0.70], [0.31, 0.70], [0.69, 0.70], [0.86, 0.70]], underEave: null, neonKey: null },
+  'bld-farm-bungalow': { signY: 0.47, windows: [[0.42, 0.39], [0.25, 0.72], [0.62, 0.72]], underEave: null, neonKey: null },
+  'bld-farm-ranch': { signY: 0.47, windows: [[0.29, 0.33], [0.24, 0.67], [0.70, 0.67], [0.86, 0.67]], underEave: null, neonKey: null },
+  'bld-farm-restored': { signY: 0.47, windows: [[0.23, 0.37], [0.46, 0.37], [0.70, 0.37], [0.15, 0.72], [0.30, 0.72], [0.63, 0.72], [0.77, 0.72]], underEave: null, neonKey: null },
+  // Chapter 1
+  'bld-tent': { signY: 0.48, windows: [], underEave: null, neonKey: null },
+  'bld-tent2': { signY: 0.48, windows: [], underEave: null, neonKey: null },
+  'bld-cabin': { signY: 0.47, windows: [[0.26, 0.70], [0.74, 0.70]], underEave: null, neonKey: null },
+  'bld-hut': { signY: 0.47, windows: [], underEave: null, neonKey: null }, // windowless bark-and-stone hut: no floating glows
+  // Chapter 2
+  'bld-plankstore': { signY: 0.46, windows: [[0.22, 0.69], [0.78, 0.69]], underEave: null, neonKey: null },
+  'bld-plankbath': { signY: 0.46, windows: [[0.24, 0.54], [0.76, 0.54], [0.24, 0.76], [0.76, 0.76]], underEave: null, neonKey: null },
+  'bld-plankbath2': { signY: 0.46, windows: [[0.24, 0.72], [0.76, 0.72]], underEave: null, neonKey: null },
+  'bld-plankhotel': { signY: 0.46, windows: [[0.22, 0.54], [0.50, 0.54], [0.78, 0.54], [0.22, 0.77], [0.78, 0.77]], underEave: null, neonKey: null },
+  'bld-stage': { signY: 0.46, windows: [[0.26, 0.72], [0.74, 0.72]], underEave: null, neonKey: null },
+  'bld-drug': { signY: 0.46, windows: [[0.24, 0.68], [0.76, 0.68]], underEave: null, neonKey: null },
+  'bld-mill': { signY: 0.46, windows: [[0.32, 0.56], [0.68, 0.56], [0.34, 0.76]], underEave: null, neonKey: null },
+  'bld-house2': { signY: 0.47, windows: [[0.26, 0.54], [0.74, 0.54], [0.26, 0.77], [0.74, 0.77]], underEave: null, neonKey: null },
+  // Chapter 3
+  'bld-brickstore': { signY: 0.46, windows: [[0.22, 0.53], [0.50, 0.53], [0.78, 0.53], [0.22, 0.80], [0.78, 0.80]], underEave: null, neonKey: null },
+  'bld-vicbath-free': { signY: 0.46, windows: [[0.24, 0.67], [0.76, 0.67]], underEave: null, neonKey: null },
+  'bld-vicbath-1': { signY: 0.46, windows: [[0.22, 0.58], [0.50, 0.58], [0.78, 0.58]], underEave: null, neonKey: null },
+  'bld-vicbath-2': { signY: 0.46, windows: [[0.22, 0.60], [0.78, 0.60], [0.22, 0.82], [0.78, 0.82]], underEave: null, neonKey: null },
+  'bld-vicbath-3': { signY: 0.46, windows: [[0.22, 0.56], [0.50, 0.56], [0.78, 0.56], [0.22, 0.78], [0.78, 0.78]], underEave: null, neonKey: null },
+  'bld-grandhotel': { signY: 0.44, windows: [[0.14, 0.54], [0.32, 0.54], [0.50, 0.54], [0.68, 0.54], [0.86, 0.54], [0.18, 0.82], [0.82, 0.82]], underEave: null, neonKey: null },
+  'bld-depot': { signY: 0.46, windows: [[0.22, 0.68], [0.50, 0.68], [0.78, 0.68]], underEave: null, neonKey: null },
+  'bld-house3': { signY: 0.47, windows: [[0.26, 0.69], [0.74, 0.69]], underEave: null, neonKey: null },
+  // Chapter 4
+  'bld-row-1': { signY: 0.46, windows: [[0.18, 0.46], [0.82, 0.46], [0.30, 0.80], [0.70, 0.80]], underEave: null, neonKey: null },
+  'bld-row-2': { signY: 0.46, windows: [[0.22, 0.56], [0.78, 0.56], [0.22, 0.82], [0.78, 0.82]], underEave: null, neonKey: null },
+  'bld-row-3': { signY: 0.46, windows: [[0.22, 0.75], [0.78, 0.75]], underEave: null, neonKey: null },
+  'bld-row-4': { signY: 0.46, windows: [[0.22, 0.58], [0.78, 0.58], [0.22, 0.80], [0.78, 0.80]], underEave: null, neonKey: null },
+  'bld-brickstore4': { signY: 0.46, windows: [[0.22, 0.51], [0.50, 0.51], [0.78, 0.51], [0.22, 0.80], [0.78, 0.80]], underEave: null, neonKey: null },
+  'bld-club': { signY: 0.46, windows: [[0.23, 0.49], [0.77, 0.49], [0.22, 0.80], [0.78, 0.80]], underEave: null, neonKey: 'club' },
+  'bld-twinhotel': { signY: 0.44, windows: [[0.14, 0.60], [0.32, 0.60], [0.50, 0.60], [0.68, 0.60], [0.86, 0.60], [0.22, 0.83], [0.78, 0.83]], underEave: null, neonKey: null },
+  'bld-court': { signY: 0.44, windows: [[0.25, 0.36], [0.43, 0.35], [0.57, 0.35], [0.75, 0.36], [0.08, 0.83], [0.92, 0.83]], underEave: null, neonKey: 'court' },
+  'bld-radio': { signY: 0.50, windows: [[0.18, 0.66], [0.29, 0.66], [0.50, 0.64], [0.71, 0.66], [0.82, 0.66], [0.23, 0.85], [0.77, 0.85]], underEave: null, neonKey: 'radio' },
+  'bld-house4': { signY: 0.47, windows: [[0.26, 0.67], [0.74, 0.67]], underEave: null, neonKey: null },
+  // Chapter 5
+  'bld-modernstore': { signY: 0.46, windows: [[0.24, 0.78], [0.76, 0.78]], underEave: null, neonKey: null },
+  'bld-drivein': { signY: 0.45, windows: [[0.12, 0.71], [0.26, 0.71], [0.64, 0.71]], underEave: null, neonKey: 'drivein' },
+  'bld-motel': { signY: 0.44, windows: [[0.50, 0.56], [0.13, 0.80], [0.28, 0.80], [0.42, 0.80], [0.58, 0.80], [0.72, 0.80], [0.87, 0.80]], underEave: null, neonKey: 'motel' },
+  'bld-barn': { signY: 0.45, windows: [[0.50, 0.48], [0.14, 0.78], [0.22, 0.78], [0.30, 0.78], [0.70, 0.78], [0.78, 0.78], [0.86, 0.78]], underEave: null, neonKey: 'zoo' },
+  'bld-ranchhouse': { signY: 0.47, windows: [[0.16, 0.70], [0.60, 0.70]], underEave: null, neonKey: null },
+  // Chapter 6
+  'bld-row-1r': { signY: 0.46, windows: [[0.18, 0.46], [0.82, 0.46], [0.30, 0.80], [0.70, 0.80]], underEave: null, neonKey: null },
+  'bld-row-2r': { signY: 0.46, windows: [[0.22, 0.62], [0.78, 0.62], [0.22, 0.80], [0.78, 0.80]], underEave: null, neonKey: null },
+  'bld-row-3r': { signY: 0.46, windows: [[0.22, 0.56], [0.50, 0.56], [0.78, 0.56]], underEave: null, neonKey: null },
+  'bld-row-4r': { signY: 0.46, windows: [[0.22, 0.62], [0.78, 0.62], [0.22, 0.82], [0.78, 0.82]], underEave: null, neonKey: null },
+  'bld-hardware': { signY: 0.46, windows: [[0.22, 0.52], [0.78, 0.52], [0.22, 0.79], [0.78, 0.79]], underEave: null, neonKey: null },
+  'bld-market': { signY: 0.44, windows: [], underEave: [[0.22, 0.74], [0.50, 0.74], [0.78, 0.74]], neonKey: null },
+  'bld-house6': { signY: 0.47, windows: [[0.26, 0.72], [0.74, 0.72]], underEave: null, neonKey: null },
 };
 export function buildingArt(ch, b) {
   if (b.id === 'farmhouse') return { name: 'bld-' + b.type, flip: false };
@@ -44,7 +93,8 @@ export function buildingArt(ch, b) {
 }
 export function buildingMeta(ch, b) {
   const a = buildingArt(ch, b);
-  return a ? BUILDING_META[a.name] || null : null;
+  if (!a) return null;
+  return BUILDING_META[a.name] || BUILDING_META[a.name.replace(/-[bc]$/, '')] || null;
 }
 export function buildingNames(ch) {
   const s = new Set(['bld-farm-cabin', 'bld-farm-plank', 'bld-farm-brick', 'bld-farm-bungalow', 'bld-farm-ranch', 'bld-farm-restored']);
