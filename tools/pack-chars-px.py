@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pixel-art character atlases for one tile size, from the Blender layer renders (art-src/chars-*.png).
 
-    python -I tools/pack-chars-px.py [--tile 16] [--cell 1.3]
+    python -I tools/pack-chars-px.py [--tile 32] [--cell 1.3]
 
 The Blender atlases (art-src/blender/characters.py) hold one row per layer in soft toon greys, 128 x 192 per cell,
 21 cells (3 directions x idle, walk 0-3, use 0-1). For the pixel style each cell becomes a native-size sprite:
@@ -222,14 +222,40 @@ def overlay_atlas(cw, chh):
     return rows.reshape(-1, cw * COLS, 4)
 
 
+def preflight_sources():
+    """Verify all three Blender layer renders exist before packing (W3-P-N01)."""
+    parts = ('trousers', 'dress', 'overlay')
+    art_dir = os.path.join(GAME, 'art-src')
+    for pref in ('chars2', 'chars'):
+        paths = [os.path.join(art_dir, f'{pref}-{p}.png') for p in parts]
+        if all(os.path.exists(p) for p in paths):
+            widths = []
+            for p in paths:
+                with Image.open(p) as im:
+                    widths.append(im.width)
+            if len(set(widths)) != 1 or widths[0] < SRC_W or widths[0] % SRC_W != 0 or (widths[0] // SRC_W) % 3 != 0:
+                print(f'ERROR: invalid character source atlas dimensions for {pref}-*.png: widths={widths} (expected matching multiples of {SRC_W * 3}).', file=sys.stderr)
+                return None, None
+            return pref, widths[0] // SRC_W
+    missing2 = [f'art-src/chars2-{p}.png' for p in parts if not os.path.exists(os.path.join(art_dir, f'chars2-{p}.png'))]
+    missing1 = [f'art-src/chars-{p}.png' for p in parts if not os.path.exists(os.path.join(art_dir, f'chars-{p}.png'))]
+    print('ERROR: Missing raw Blender character source PNGs in art-src/ (git-ignored; no files were modified).', file=sys.stderr)
+    print(f'  - Missing pixel-rig renders: {", ".join(missing2)}', file=sys.stderr)
+    print(f'  - Missing legacy renders:    {", ".join(missing1)}', file=sys.stderr)
+    print('  Re-render with Blender (art-src/blender/characters-px.py) or restore the raw PNGs from archived sources (see README.md).', file=sys.stderr)
+    return None, None
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--tile', type=int, default=16)
+    ap.add_argument('--tile', type=int, default=32)
     ap.add_argument('--cell', type=float, default=1.3, help='cell width in tiles (the painted style draws people 1.3 tiles wide)')
     a = ap.parse_args()
     global PREFIX, COLS
-    PREFIX = 'chars2' if os.path.exists(os.path.join(GAME, 'art-src', 'chars2-trousers.png')) else 'chars'
-    COLS = Image.open(os.path.join(GAME, 'art-src', f'{PREFIX}-trousers.png')).width // SRC_W
+    pref, cols = preflight_sources()
+    if pref is None:
+        return 1
+    PREFIX, COLS = pref, cols
     T = a.tile
     cw = round(a.cell * T)
     chh = round(cw * SRC_H / SRC_W)
@@ -244,6 +270,7 @@ def main():
         mt[f] = {'file': f'px/{T}/{f}.png', 'w': int(img.shape[1]), 'h': int(img.shape[0]), 'cell': [cw, chh], 'perDir': COLS // 3}
         print(f, img.shape[1], img.shape[0], 'cell', cw, chh)
     json.dump(pm, open(pm_path, 'w', encoding='utf-8'), indent=1, sort_keys=True)
+    return 0
 
 
 if __name__ == '__main__':

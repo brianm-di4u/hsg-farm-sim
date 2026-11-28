@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Pack the pixel-art asset set for one tile size from the painted assets.
+"""Pack the pixel-art asset set for one tile size from art-src/.
 
-    python -I tools/pack-px.py [--tile 16] [--only name1,name2] [--group bld-]
+    python -I tools/pack-px.py [--tile 32] [--only name1,name2] [--group bld-] [--allow-painted-fallback]
 
-Source for each image: a generated pixel-art picture in art-src/px-gen/<name>.png when there is one (Codex, prompts
-in art-src/px-prompts/; white background keyed here, no smoothing: it is already flat-cluster art), else the packed
-painted asset (art-src/painted/<name>.webp, the retired painted set: already keyed, trimmed, split and, for textures, seamless). Each one goes through tools/pixelize.py
-at exactly the size the game draws it, in art pixels:
-  - width in tiles from art-src/px-sizes.json (the drawn-size survey, tools/px-sizes.mjs), else the defaults
-    below, which mirror the size tables in src/js/render/painted.js and terrain.js;
-  - × the tile size (16 / 24 / 32), so one image pixel = one canvas pixel in the pixel style.
+Provenance and non-destructive guard (W3-P-N01, CD-WF3-06, CD-WF3-07):
+  - art-src/px-manifest.json records each T=32 asset's source origin ('px-gen', 'painted', 'wave3-atlas', 'blender'),
+    target width, outline mode, and key_holes policy (bld-* defaults to key_holes=False; bld-radio is True).
+  - Refuses to overwrite any 'px-gen' (or 'wave3-atlas') asset from retired art-src/painted/*.webp, or silently drop
+    pixel-only EXTRA entries, when art-src/px-gen/<name>.png is absent — unless --only <name> --allow-painted-fallback
+    is explicitly passed for a single-asset fallback.
+  - 'painted'-origin assets (vista-1..6, icon-*) can be repacked individually via --only <name> directly from
+    art-src/painted/*.webp without raw px-gen PNGs.
+
 Writes assets/px/<T>/<name>.png and merges assets/px/manifest.json: { "<T>": { name: { file, w, h } } }.
 Overrides per image (colours, smoothing, outline) live in art-src/px.json: { "<name or prefix*>": {...} }.
 """
@@ -162,13 +164,42 @@ def write_inline(T):
     json.dump(d, open(path, 'w', encoding='utf-8'), sort_keys=True)
 
 
+def load_px_manifest():
+    path = os.path.join(GAME, 'art-src', 'px-manifest.json')
+    if not os.path.exists(path):
+        print(f'ERROR: missing provenance manifest {path}', file=sys.stderr)
+        return None
+    with open(path, encoding='utf-8') as f:
+        data = json.load(f)
+    return data.get('assets', {})
+
+
+def default_key_holes(name, rec):
+    if rec and 'key_holes' in rec:
+        return bool(rec['key_holes'])
+    if name.startswith('animal-'):
+        return False
+    if name.startswith('bld-'):
+        return name == 'bld-radio'
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--tile', type=int, default=16)
+    ap.add_argument('--tile', type=int, default=32)
     ap.add_argument('--only', default=None)
     ap.add_argument('--group', default=None)
+    ap.add_argument('--allow-painted-fallback', action='store_true',
+                    help='Explicitly allow repacking a px-gen asset from retired art-src/painted/*.webp (requires --only)')
     a = ap.parse_args()
     T = a.tile
+    only = [n.strip() for n in a.only.split(',') if n.strip()] if a.only else None
+    if a.allow_painted_fallback and not only:
+        print('ERROR: --allow-painted-fallback requires --only <name> so bulk repacks cannot overwrite px-gen art.', file=sys.stderr)
+        return 1
+    px_man = load_px_manifest()
+    if px_man is None:
+        return 1
     man = json.load(open(os.path.join(GAME, 'art-src', 'painted', 'manifest.json'), encoding='utf-8'))  # the retired painted set: pack sources only
     sizes = json.load(open(os.path.join(GAME, 'art-src', 'px-sizes.json'), encoding='utf-8'))
     over_path = os.path.join(GAME, 'art-src', 'px.json')
@@ -176,28 +207,81 @@ def main():
     art = json.load(open(os.path.join(GAME, 'art-src', 'art.json'), encoding='utf-8'))
     sheets = {it['name']: it['sheet'] for it in art['items'] if it.get('sheet')}
     out_dir = os.path.join(GAME, 'assets', 'px', str(T))
-    os.makedirs(out_dir, exist_ok=True)
     pm_path = os.path.join(GAME, 'assets', 'px', 'manifest.json')
     pm = json.load(open(pm_path, encoding='utf-8')) if os.path.exists(pm_path) else {}
-    mt = pm.setdefault(str(T), {})
-    only = a.only.split(',') if a.only else None
-    done = skipped = 0
+
     items = dict(man)
     for name, wt in EXTRA.items():
-        if os.path.exists(os.path.join(GAME, 'art-src', 'px-gen', name + '.png')):
-            items[name] = {'file': None}
-            DEFAULT_W[name] = wt
+        items.setdefault(name, {'file': None})
+        DEFAULT_W[name] = wt
+    for name, rec in px_man.items():
+        if rec.get('packer') == 'pack-chars-px.py' or name.startswith(SKIP):
+            continue
+        items.setdefault(name, {'file': None})
+
+    if only:
+        unknown = [n for n in only if n not in items]
+        if unknown:
+            print(f'ERROR: unknown asset name(s) in --only: {", ".join(unknown)}', file=sys.stderr)
+            return 1
+
+    selected = []
     for name, ent in sorted(items.items()):
         if only and name not in only or a.group and not name.startswith(a.group) or name.startswith(SKIP):
             continue
+        selected.append((name, ent))
+
+    # Non-destructive preflight: check every selected asset's provenance before modifying any output.
+    blocked_fallback = []
+    missing_extra = []
+    missing_painted = []
+    for name, ent in selected:
+        rec = px_man.get(name)
+        origin = rec['origin'] if rec else ('px-gen' if name in EXTRA else 'painted')
+        gen = os.path.join(GAME, 'art-src', 'px-gen', name + '.png')
+        is_gen = os.path.exists(gen)
+        painted_path = os.path.join(GAME, 'art-src', 'painted', os.path.basename(ent['file'])) if ent.get('file') else None
+        has_painted = bool(painted_path and os.path.exists(painted_path))
+        if origin in ('px-gen', 'wave3-atlas') and not is_gen:
+            if name in EXTRA or not has_painted:
+                missing_extra.append(name)
+            elif not (only and a.allow_painted_fallback):
+                blocked_fallback.append(name)
+        elif origin == 'painted' and not is_gen and not has_painted:
+            missing_painted.append(name)
+
+    if blocked_fallback or missing_extra or missing_painted:
+        print('ERROR: Refusing destructive repack — required raw sources are missing from art-src/px-gen/ (no files were modified).', file=sys.stderr)
+        if blocked_fallback:
+            sample = ', '.join(blocked_fallback[:8]) + (f', ... (+{len(blocked_fallback) - 8} more)' if len(blocked_fallback) > 8 else '')
+            print(f'  - {len(blocked_fallback)} px-gen asset(s) would be overwritten by retired art-src/painted/*.webp: {sample}', file=sys.stderr)
+        if missing_extra:
+            sample = ', '.join(missing_extra[:8]) + (f', ... (+{len(missing_extra) - 8} more)' if len(missing_extra) > 8 else '')
+            print(f'  - {len(missing_extra)} pixel-only EXTRA asset(s) have no art-src/px-gen/<name>.png and would be dropped: {sample}', file=sys.stderr)
+        if missing_painted:
+            print(f'  - {len(missing_painted)} painted-origin asset(s) are missing from art-src/painted/: {", ".join(missing_painted[:8])}', file=sys.stderr)
+        print('  To repack a single painted-origin asset (e.g. vista-1 or icon-corn): python -I tools/pack-px.py --tile 32 --only vista-1', file=sys.stderr)
+        print('  To force painted fallback for one specific asset: python -I tools/pack-px.py --tile 32 --only <name> --allow-painted-fallback', file=sys.stderr)
+        print('  For a full repack, restore git-ignored art-src/px-gen/*.png from archived raw sources first (see README.md).', file=sys.stderr)
+        return 1
+
+    os.makedirs(out_dir, exist_ok=True)
+    mt = pm.setdefault(str(T), {})
+    done = skipped = 0
+    for name, ent in selected:
+        rec = px_man.get(name)
         gen = os.path.join(GAME, 'art-src', 'px-gen', name + '.png')
         is_gen = os.path.exists(gen)
         src = Image.open(gen if is_gen else os.path.join(GAME, 'art-src', 'painted', os.path.basename(ent['file'])))
         o = opts_for(name, over)
+        if rec and 'outline' in rec:
+            o['outline'] = rec['outline']
         if is_gen:  # flat-cluster pixel art already: no median flattening, a slightly larger palette, key the white
             o.update(smooth=0, colors=o['colors'] + 8, key='auto')
+        kh = default_key_holes(name, rec)
         if name.startswith('tex-'):
-            px = max(8, round(REPEAT.get(name, 4) * T))
+            rep = rec['repeat_tiles'] if (rec and 'repeat_tiles' in rec) else REPEAT.get(name, 4)
+            px = rec['target_w'] if (T == 32 and rec and 'target_w' in rec) else max(8, round(rep * T))
             rgba = np.asarray(src.convert('RGBA')).copy()
             rgba[..., 3] = 255
             if is_gen:  # ground stays calm so actors read on it: fewer colours, a light median, lightness range halved,
@@ -217,13 +301,15 @@ def main():
             ix = ix[:px, :px] if ix.shape[0] >= px else np.pad(ix, ((0, px - ix.shape[0]), (0, 0)), mode='wrap')
             out = PZ.to_rgba(ix, pal)
         elif name.startswith('vista-'):
-            ix, pal = PZ.pixelize(np.asarray(src.convert('RGBA')).copy(), o.get('w', 480), None, o['colors'], smooth=o['smooth'])
+            vw = rec['target_w'] if (rec and 'target_w' in rec) else o.get('w', 480)
+            ix, pal = PZ.pixelize(np.asarray(src.convert('RGBA')).copy(), vw, None, o['colors'], smooth=o['smooth'])
             out = PZ.to_rgba(ix, pal)
         elif name in sheets:
             cols, rows = sheets[name]
-            wt = width_tiles(name, sizes) or 1.08
+            wt = rec['width_tiles'] if (rec and 'width_tiles' in rec) else (width_tiles(name, sizes) or 1.08)
+            tw = rec['target_w'] if (T == 32 and rec and 'target_w' in rec) else max(4, round(wt * T))
             cw, chh = src.width // cols, src.height // rows
-            args = A(width=max(4, round(wt * T)), key_holes=not name.startswith('animal-'), **{k: v for k, v in o.items() if k in ('colors', 'smooth', 'outline', 'key', 'line_weight')})
+            args = A(width=tw, key_holes=kh, **{k: v for k, v in o.items() if k in ('colors', 'smooth', 'outline', 'key', 'line_weight')})
             pal = PZ.sheet_palette(src, args)
             if is_gen:  # one scale for every stage: crop each cell to the union of the stages' bounding boxes
                 keyed = [[PZ.key_background(np.asarray(src.crop((c * cw, r * chh, (c + 1) * cw, (r + 1) * chh)).convert('RGBA')).copy(), args.key_thresh, args.key_holes) for c in range(cols)] for r in range(rows)]
@@ -242,11 +328,12 @@ def main():
                     y0, x0 = r * oh + oh - x.shape[0], c * ow + (ow - x.shape[1]) // 2
                     out[y0:y0 + x.shape[0], x0:x0 + x.shape[1]] = x
         else:
-            wt = width_tiles(name, sizes)
+            wt = rec['width_tiles'] if (rec and 'width_tiles' in rec) else width_tiles(name, sizes)
             if wt is None:
                 skipped += 1
                 continue
-            args = A(width=max(3, round(wt * T)), key_holes=not name.startswith('animal-'), **{k: v for k, v in o.items() if k in ('colors', 'smooth', 'outline', 'key', 'line_weight')})
+            tw = rec['target_w'] if (T == 32 and rec and 'target_w' in rec) else max(3, round(wt * T))
+            args = A(width=tw, key_holes=kh, **{k: v for k, v in o.items() if k in ('colors', 'smooth', 'outline', 'key', 'line_weight')})
             out = PZ.run(src, args)
             if name.startswith('icon-'):
                 out = drop_strays(out)
@@ -258,9 +345,11 @@ def main():
             PZ.save_png(sv, os.path.join(out_dir, name + '-snow.png'))
             mt[name + '-snow'] = {'file': f'px/{T}/{name}-snow.png', 'w': int(sv.shape[1]), 'h': int(sv.shape[0])}
     json.dump(pm, open(pm_path, 'w', encoding='utf-8'), indent=1, sort_keys=True)
-    write_inline(T)
+    if any(name.startswith('tex-') for name, _ in selected):
+        write_inline(T)
     total = sum(os.path.getsize(os.path.join(out_dir, f)) for f in os.listdir(out_dir))
     print(json.dumps({'tile': T, 'packed': done, 'skipped (no size)': skipped, 'bytes': total}))
+    return 0
 
 
 if __name__ == '__main__':

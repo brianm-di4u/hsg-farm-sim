@@ -23,8 +23,24 @@ npm run setup   # installs Playwright and Chromium for the test harness
 npm run build   # rebuilds index.html from src/ (edit src/, not index.html)
 npm test        # runs tests/*.test.mjs; screenshots land in screenshots/
 HS_QUERY=style=pixel npm test   # the same suite with the pixel style forced on
-python -I tools/pack-px.py --tile 32   # repacks the pixel art from art-src/ (generated sources are git-ignored)
+python -I tools/pack-px.py --tile 32 --only vista-1   # safely repacks one painted-origin asset from art-src/painted/
 ```
+
+### Pixel art repacking and raw sources
+
+`art-src/px-manifest.json` records every shipped `T=32` asset's source origin (`px-gen`, `painted`, `wave3-atlas`, or
+`blender`), target width, outline mode and `key_holes` policy (`bld-*` defaults to `false`, with `bld-radio` `true`).
+
+- **Single-asset repacking:** `painted`-origin sprites (`vista-1..6`, `icon-*`) can be repacked individually from
+  committed `art-src/painted/*.webp` with `python -I tools/pack-px.py --tile 32 --only <name>`.
+- **Non-destructive guard:** `tools/pack-px.py` refuses to overwrite any `px-gen` asset from retired
+  `art-src/painted/*.webp` or drop pixel-only `EXTRA` props when `art-src/px-gen/<name>.png` is missing. To force a
+  single-asset painted fallback intentionally, pass `--only <name> --allow-painted-fallback`.
+- **Full repacks and character atlases:** raw PNG sources (`art-src/px-gen/*.png` and Blender layer renders
+  `art-src/chars2-{trousers,dress,overlay}.png`) are git-ignored (`.gitignore`) and archived outside this repo (in the
+  Hot Springs Games workspace `reference/` / archive when available). Restore those raw PNGs into `art-src/` (or
+  re-render `art-src/blender/characters-px.py`) before running a full `python -I tools/pack-px.py --tile 32` or
+  `python -I tools/pack-chars-px.py --tile 32`.
 
 Design docs: `PRD.md`, `MECHANICS.md`, `DEV-PLAN.md`, `REPORT.md`, `VISUAL-PLAN-PX.md` and `VISUAL-REPORT.md`
 (the pixel-art campaign, its scores and the judge's backlog), and `reviews/` (the review-loop protocol, rubric
