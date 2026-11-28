@@ -82,4 +82,74 @@ export const tests = [
       t.equal((await nightWindows(t)).length, 0, 'no window glows at 11:00');
     },
   },
+  {
+    name: 'W3-S2-04 pixel springs, tufa rimstone, quarry pits: hard-edged whole pixels in one dialect',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 1, { at: 'springs', time: 660 });
+      await waitArt(t);
+      await t.waitFrames(3);
+      const res = await t.page.evaluate(() => {
+        const sc = window.__vovScene, gm = window.__vovApp.gm;
+        const read = (w, h, f) => {
+          const c = document.createElement('canvas'); c.width = w; c.height = h;
+          const g = c.getContext('2d'); f(g);
+          const d = g.getImageData(0, 0, w, h).data, cols = new Set(), alphas = new Set();
+          let off = 0, painted = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            alphas.add(d[i + 3]);
+            if (!d[i + 3]) continue;
+            painted++;
+            cols.add('#' + [d[i], d[i + 1], d[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join(''));
+            const p = i / 4, x = p % w, y = (p - x) / w, j = ((y - (y % 2)) * w + (x - (x % 2))) * 4;
+            if (d[j + 3] !== d[i + 3] || d[j] !== d[i]) off++;
+          }
+          return { cols: [...cols], alphas: [...alphas], painted, off };
+        };
+        const pool = read(32, 32, (g) => sc.drawTileKit(g, 'pool', 0, 0, 32, 1));
+        const quarry = read(32, 32, (g) => sc.drawTileKit(g, 'quarry', 0, 0, 32, 1));
+        const tufa = read(16 * 32, 16 * 32, (g) => { g.translate(-48 * 32, 0); sc.drawTileKit(g, 'tufa', 48, 0, 32, 1, gm.world); });
+        return { pool, quarry, tufa };
+      });
+      const POOL = ['#5a4a30', '#efe4c8', '#d2c29a', '#b08850', '#8cd7be', '#3caaa0', '#1a6a78', '#ffffff'];
+      const QUARRY = ['#3a2c1c', '#6a4a2c', '#8a6234', '#a8642e', '#c8902e', '#7a4a26', '#f2eee4', '#c8c0b0'];
+      t.expect(res.pool.alphas.every((a) => a === 0 || a === 255), `pixel open spring is opaque whole pixels, no gradient alpha (${res.pool.alphas.join(',')})`);
+      t.expect(res.pool.cols.every((c) => POOL.includes(c)) && res.pool.cols.length >= 6, `pixel open spring uses only its travertine rim + 3-step turquoise palette (${res.pool.cols.join(',')})`);
+      t.expect(['#8cd7be', '#3caaa0', '#1a6a78'].every((c) => res.pool.cols.includes(c)), 'three turquoise steps down to the vent');
+      t.expect(res.quarry.alphas.every((a) => a === 0 || a === 255) && res.quarry.cols.every((c) => QUARRY.includes(c)), `pixel quarry pit is opaque whole pixels in its own palette (${res.quarry.cols.join(',')})`);
+      t.expect(res.tufa.painted > 200, `tufa rimstone and algae overlays drawn (${res.tufa.painted} px)`);
+      t.expect(Math.max(...res.tufa.alphas) <= Math.round(0.35 * 255) + 1, `tufa overlays stay at or under 35% alpha (max ${Math.max(...res.tufa.alphas)})`);
+      t.equal(res.tufa.off, 0, 'tufa overlays sit on the PX.S 2x2 art-pixel grid (no anti-aliased arc pixels)');
+      await t.shot('w2-b17-springs-1807');
+      await chapter(t, 2, { at: 'springs', time: 660 });
+      await waitArt(t);
+      await t.waitFrames(3);
+      await t.shot('w2-b17-springs-1871');
+      await t.game('act', 'teleport', 42, 5, 'up');
+      await t.waitFrames(3);
+      await t.shot('w2-b17-quarry');
+    },
+  },
+  {
+    name: 'W3-S2-04 campfire light: ember pixels by day and in rain, Bayer-dithered pxLight halo only at dusk/night',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 1, { at: 'farmDoor', time: 660 });
+      await waitArt(t);
+      await t.game('act', 'teleport', 7, 15, 'up');
+      await t.waitFrames(3);
+      const fire = () => t.page.evaluate(() => window.__vovScene.R.lastFireLight || null);
+      t.equal(await fire(), 'ember', '11:00 campfire shows only warm ember pixels, no halo over the grass');
+      await t.shot('w2-b17-fire-day');
+      await chapter(t, 1, { at: 'farmDoor', time: 660, weather: 'rain' });
+      await t.game('act', 'teleport', 7, 15, 'up');
+      await t.waitFrames(3);
+      t.equal(await fire(), 'ember', 'rainy late morning: still no halo');
+      await chapter(t, 1, { at: 'farmDoor', time: 1230 });
+      await t.game('act', 'teleport', 7, 15, 'up');
+      await t.waitFrames(3);
+      t.equal(await fire(), 'dither', '20:30 campfire casts the dithered pxLight halo');
+      await t.shot('w2-b17-fire-night');
+    },
+  },
 ];

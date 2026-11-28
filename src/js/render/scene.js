@@ -7,7 +7,7 @@ import { palette, LIGHT, NIGHT, SIGN_FONT, rgba, mix, shade, CONTRAST_LAYERS, SE
 export { CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE, STYLE_FENCE, TOOL_ARCHETYPES, ERA_COHESION };
 import { cached, drawGround, drawBuilding, signText, personSprite, animalSprite, treeSprite, objSprite, cropSprite, soilSprite, iconCanvas, clearArt } from './art.js';
 import { ART, PX, isPx, img as artImg } from './assets.js';
-import { bakeTerrain, terrainReady, drawPool, pattern } from './terrain.js';
+import { bakeTerrain, terrainReady, drawPool, drawTufaPx, pattern } from './terrain.js';
 import * as PA from './painted.js';
 import { muteColor, sameHueFamily, outlineOf, colorHsl, HAT_COL, EYE_INK, CHARACTER_ICONIC_TRAITS, WAVE3_CHAR_SPEC } from './sprites.js';
 export { PA, ART, EYE_INK, CHARACTER_ICONIC_TRAITS, WAVE3_CHAR_SPEC };
@@ -355,7 +355,7 @@ export function draw(gm, ui) {
     // A lamp post standing in front of the player turns see-through, like trees, so it never hides them. Pixel style:
     // a post is thin, so it simply stands in front (a checker over the face read as a mesh).
     const lampFront = l.post && l.y + 0.05 > pl.y && l.y - pl.y < 1.8 && Math.abs(l.x - pl.x) < 0.7;
-    if (sp) list.push({ y: l.y + 0.05, sil: l.k === 'fire' ? null : { c: sp.c, bx: l.x * u, by: (l.y + 0.05) * u, ox: sp.ox, oy: sp.oy }, d: () => { if (lampFront && !PX.on) seeThrough(ctx, sp.c, l.x * u + sp.ox, (l.y + 0.05) * u + sp.oy); else ctx.drawImage(sp.c, l.x * u + sp.ox, (l.y + 0.05) * u + sp.oy); if (l.k === 'fire') fireFlicker(ctx, l, u, now); } });
+    if (sp) list.push({ y: l.y + 0.05, sil: l.k === 'fire' ? null : { c: sp.c, bx: l.x * u, by: (l.y + 0.05) * u, ox: sp.ox, oy: sp.oy }, d: () => { if (lampFront && !PX.on) seeThrough(ctx, sp.c, l.x * u + sp.ox, (l.y + 0.05) * u + sp.oy); else ctx.drawImage(sp.c, l.x * u + sp.ox, (l.y + 0.05) * u + sp.oy); if (l.k === 'fire') fireFlicker(ctx, l, u, now, sim.darkness(S), S.weather); } });
     else if (l.post) list.push({ y: l.y, d: () => ctx.drawImage(objSprite({ t: 'lamp' }, P, u), (l.x - 0.5) * u, (l.y - 1.5) * u) });
   }
   // Pixel style, 1886 on: the springs as drawn props (stone spring boxes, the open display spring, the built soaking
@@ -743,7 +743,26 @@ function pxToolSwing(ctx, it, pl, since, u, iconId = it.id) {
   ctx.drawImage(ic, -Math.round(s * 0.2), -Math.round(s * 0.85));
   ctx.restore();
 }
-function fireFlicker(ctx, l, u, now) {
+// Campfire light. Pixel style (W3-S2-04, CD-WF4-03): a Bayer-dithered pxLight() halo only once the light is dim
+// (darkness > 0.1: dusk, night, a dark rainy dawn); in daylight just a few warm ember pixels over the flames, never a
+// smooth 64 px additive gradient over the pixel grass. Steady under reduced motion.
+function fireFlicker(ctx, l, u, now, dark = 0, weather = 'clear') {
+  if (PX.on) {
+    const f = R.reduced ? 0.5 : 0.5 + 0.5 * Math.sin(now / 90) * Math.sin(now / 37 + 1);
+    if (dark > 0.1) {
+      const c = pxLight(0.62 * u, 0.48 * u, '#ff9a40', 3);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, dark / 0.5) * (0.32 + f * 0.18);
+      ctx.drawImage(c, Math.round(l.x * u - c.width / 2), Math.round((l.y - 0.32) * u - c.height / 2));
+      ctx.restore();
+      R.lastFireLight = 'dither';
+    } else {
+      const q = Math.max(1, Math.round(u / 32)), ph = R.reduced ? 0 : Math.floor(now / 160) % 3, X = Math.round(l.x * u), Y = Math.round((l.y - 0.62) * u);
+      const pts = weather === 'rain' || weather === 'snow' ? [[-1, 1]] : [[-3, 0], [2, -2], [0, -5]];
+      pts.forEach(([dx, dy], i) => { ctx.fillStyle = (i + ph) % 3 === 0 ? '#ffe080' : '#ff9a40'; ctx.fillRect(X + dx * q, Y + (dy - ((i + ph) % 3 === 1 ? 1 : 0)) * q, q, q); });
+      R.lastFireLight = 'ember';
+    }
+    return;
+  }
   if (R.reduced) return;
   const f = 0.5 + 0.5 * Math.sin(now / 90) * Math.sin(now / 37 + 1);
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + f * 0.2;
@@ -1155,14 +1174,44 @@ function pxKit(ctx, v, x, y, u, ch, at) {
     }
   }
 }
+// Pixel style old quarry pit (W3-S2-04): a hard-edged hollow on the art-pixel grid, an ink rim, leaf-littered floor
+// and white novaculite spoil chips round the lip; opaque whole pixels, no smooth ellipses or alpha.
+export const QUARRY_PX = { ink: '#3a2c1c', wall: '#6a4a2c', floor: '#8a6234', leaf: ['#a8642e', '#c8902e', '#7a4a26'], chip: '#f2eee4', chipDk: '#c8c0b0' };
+function pxQuarry(ctx, x, y, u) {
+  const q = Math.max(1, Math.round(u / 32)), X = x * u, Y = y * u, m = QUARRY_PX;
+  const rx0 = 13 + Math.round(noise(x, y, 40) * 2), ry0 = 10 + Math.round(noise(x, y, 41) * 2);
+  const oval = (rx, ry, col, dy = 0) => {
+    ctx.fillStyle = col;
+    for (let r = -ry; r < ry; r++) { const fy = (r + 0.5) / ry, half = Math.round(rx * Math.sqrt(Math.max(0, 1 - fy * fy))); if (half > 0) ctx.fillRect(X + (16 - half) * q, Y + (16 + dy + r) * q, half * 2 * q, q); }
+  };
+  oval(rx0 + 1, ry0 + 1, m.ink);
+  oval(rx0, ry0, m.wall);
+  oval(rx0 - 3, ry0 - 3, m.floor, 2);
+  for (let i = 0; i < 9; i++) { // fallen leaves on the floor: 2x1 flecks
+    const lx = Math.round(16 + (noise(x, y, i + 50) - 0.5) * (rx0 - 4) * 1.4), ly = Math.round(18 + (noise(x, y, i + 60) - 0.4) * (ry0 - 4));
+    ctx.fillStyle = m.leaf[i % 3]; ctx.fillRect(X + lx * q, Y + ly * q, 2 * q, q);
+  }
+  for (let i = 0; i < 8; i++) { // spoil chips round the lip
+    const a = noise(x, y, i) * 6.28, cx = Math.round(16 + Math.cos(a) * (rx0 + 1)), cy = Math.round(16 + Math.sin(a) * (ry0 + 1));
+    ctx.fillStyle = m.chipDk; ctx.fillRect(X + cx * q, Y + (cy + 1) * q, 2 * q, q);
+    ctx.fillStyle = m.chip; ctx.fillRect(X + cx * q, Y + cy * q, 2 * q, q);
+  }
+}
 // Test hook: draw one span-kit tile of the given world (kind 'bridge' | 'dock' | 'rail') into any canvas.
 export function drawSpanKit(ctx, kind, x, y, u, ch, g) {
   const at = (xx, yy) => (xx < 0 || yy < 0 || xx >= W || yy >= H ? -1 : g[yy * W + xx]);
   pxKit(ctx, { bridge: G.BRIDGE, dock: G.DOCK, rail: G.RAIL }[kind], x, y, u, ch, at);
 }
+// Test hook (W3-S2-04): one pixel tile of kind 'pool' (open spring) or 'quarry', or a chunk's tufa overlays ('tufa').
+export function drawTileKit(ctx, kind, x, y, u, ch, world) {
+  if (kind === 'pool') drawPool(ctx, x, y, u, ch, 'soak', null);
+  else if (kind === 'quarry') pxQuarry(ctx, x, y, u);
+  else if (kind === 'tufa') drawTufaPx(ctx, world, x, y, 16, u);
+}
 function tileOverlay(ctx, v, x, y, u, P, at) {
   const px = x * u, py = y * u;
   if (PX.on && (v === G.BRIDGE || v === G.DOCK || v === G.RAIL)) { pxKit(ctx, v, x, y, u, P.ch, at); return; }
+  if (PX.on && v === G.QUARRY) { pxQuarry(ctx, x, y, u); return; }
   if (v === G.BRIDGE) {
     const left = at(x - 1, y) !== G.BRIDGE, right = at(x + 1, y) !== G.BRIDGE;
     const concrete = P.ch >= 4;
