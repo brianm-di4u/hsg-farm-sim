@@ -122,6 +122,7 @@ function layoutVisibility() {
 
 // ---------- game lifecycle ----------
 function startGame(gm, intro) {
+  if (app.gm && app.gm !== gm && app.gm.anim && gm.anim) gm.anim.tick = Math.max(gm.anim.tick, app.gm.anim.tick); // one monotonic animation clock
   app.gm = gm;
   gm.S.assist = app.settings.assist;
   app.ui.scene = 'game';
@@ -443,7 +444,7 @@ function doUse(at) {
   const gm = app.gm;
   if (at) { const p = gm.S.player; const dx = at.x + 0.5 - p.x, dy = at.y + 0.5 - (p.y - 0.3); p.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); }
   const t = at || sim.target(gm);
-  scene.R.useT = scene.R.clockAt != null ? scene.R.clockAt : performance.now();
+  scene.R.useT = scene.animNow(gm);
   handleResult(sim.use(gm, at ? { x: at.x, y: at.y } : undefined), t);
 }
 function doTalk() {
@@ -769,7 +770,7 @@ function compact() {
     almanac: S.almanac.length, almanacIds: S.almanac, stats: { ...(S.stats || { shipped: 0, earned: 0, caught: 0, harvested: 0 }) }, chronicle: (S.chronicle || []).map((c) => ({ ...c })), chapterEarned: S.chapterEarned, houseStyle: S.houseStyle, flags: S.flags, springDraws: { hot: S.springDraws?.hot || 0, cold: S.springDraws?.cold || 0 }, summary: S.summary, finished: S.finished,
     places: gm.world.places, buildings: gm.world.buildings.map((b) => ({ id: b.id, type: b.type, x: b.x, y: b.y, w: b.w, h: b.h, front: b.front, label: b.label })),
     chunkBakes: scene.R.chunkBakes, bakeMs: +(scene.R.bakeMs || 0).toFixed(1), bakeLog: (scene.R.bakeLog || []).slice(), crispLog: (scene.R.crispLog || []).slice(), artLoaded: ART.loaded, artPending: ART.pending, artFailed: ART.failed.slice(), artTotal: allNames().length, vectorFallback: [...scene.R.fallback],
-    painted: { terrain: terrainReady(), people: PA.peopleReady(), buildings: gm.world.buildings.filter((b) => PA.buildingSprite(S.ch, b, scene.R.u)).length }, frames: scene.R.frames, particles: scene.R.particles.length, frameMs: +(app.frameMs || 0).toFixed(2), srText: document.getElementById('sr').textContent, cam: { ...scene.R.cam }, autoPath: S.autoPath ? S.autoPath.length : 0,
+    painted: { terrain: terrainReady(), people: PA.peopleReady(), buildings: gm.world.buildings.filter((b) => PA.buildingSprite(S.ch, b, scene.R.u)).length }, frames: scene.R.frames, anim: gm.anim ? gm.anim.tick : 0, particles: scene.R.particles.length, frameMs: +(app.frameMs || 0).toFixed(2), srText: document.getElementById('sr').textContent, cam: { ...scene.R.cam }, autoPath: S.autoPath ? S.autoPath.length : 0,
   };
 }
 function deepMerge(t, p) {
@@ -886,6 +887,9 @@ const hooks = {
       }
       return null;
     })();
+    // A hook action on a paused, unpinned clock is shown settled (impact landed, pose back to idle), as the old wall
+    // clock showed it by capture time; keyboard/touch input and step() animate on the sim tick.
+    if (app.paused && scene.R.clockAt == null && ['use', 'useAt', 'interact', 'talkKey', 'cast', 'reel'].includes(name)) scene.settle();
     drainEvents(); if (app.ui.scene === 'game' && app.gm) render();
     return r && typeof r === 'object' ? JSON.parse(JSON.stringify(r)) : r;
   },

@@ -18,7 +18,7 @@ const CHUNK = 16;
 const CHUNK_CACHE = () => (PX.on ? 26 : 10);
 export const R = {
   canvas: null, ctx: null, dpr: 1, cssW: 0, cssH: 0, ts: 40, u: 40, cam: { x: 0, y: 0 }, chunks: new Map(),
-  cu: 40, fallback: new Set(), particles: [], pops: [], night: null, useT: -1e9, artFlushT: 0, reduced: false, mobile: false, offsetY: 0, frames: 0, chunkBakes: 0, lastT: 0, hover: null, textScale: 1,
+  cu: 40, fallback: new Set(), particles: [], pops: [], night: null, useT: -1e9, tnow: 0, artFlushT: 0, reduced: false, mobile: false, offsetY: 0, frames: 0, chunkBakes: 0, lastT: null, hover: null, textScale: 1,
 };
 
 export function setup(canvas) {
@@ -267,12 +267,17 @@ export function safeFrame() {
 }
 
 // ---------- particles ----------
+// Animation time in ms (W4-S2-04): the sim's 60 Hz gm.anim tick, or a capture's pinned act('clock', ms).
+export const TICK_MS = 1000 / 60;
+export function animNow(gm) { return (R.tnow = R.clockAt != null ? R.clockAt : gm && gm.anim ? gm.anim.tick * TICK_MS : R.tnow); }
+// A test-hook action on a frozen clock: its hit has landed (pending soil reveals show, no particles) and the pose is idle.
+export function settle() { R.fxQueue = []; R.useT = -1e9; }
 export function addPop(x, y, item, n) { R.pops.push({ x: x + 0.5, y: y + 0.2, item, n, t: 0 }); }
 // Tool feedback: soil puffs and clods for the hoe, a splash ring and droplets for the jug, chips for the axe,
 // sparks and grit for the pick. Reduced motion keeps a single short ring and no flying particles.
 // `delay` ms: tool hits land on the swing's impact frame (pixel style: 180 ms in), not on the button press.
 export function addFx(kind, x, y, delay = 0) {
-  if (delay > 0) { (R.fxQueue || (R.fxQueue = [])).push({ kind, x, y, at: (R.clockAt != null ? R.clockAt : performance.now()) + delay }); return; }
+  if (delay > 0) { (R.fxQueue || (R.fxQueue = [])).push({ kind, x, y, at: R.tnow + delay }); return; }
   const cx = x + 0.5, cy = y + 0.62, P = R.particles;
   if (kind === 'water' || kind === 'dirt') P.push({ ring: true, x: cx, y: cy, life: 22, max: 22, col: kind === 'water' ? '#d8f0ff' : '#c8a87a' });
   if (R.reduced) return;
@@ -293,9 +298,9 @@ export function addHearts(x, y) {
 // ---------- the frame ----------
 export function draw(gm, ui) {
   const S = gm.S, ctx = R.ctx, ts = R.ts, u = R.u, dpr = R.dpr;
-  // Captures can pin the clock (act('clock', ms)) so time-based animation is sampled exactly; null = real time.
-  const now = R.clockAt != null ? R.clockAt : performance.now();
-  const dt = Math.min(3, R.lastT ? (now - R.lastT) / 16.67 : 1); R.lastT = now;
+  // Animation runs on the sim's pausable tick (W4-S2-04); captures can pin it (act('clock', ms)).
+  const now = animNow(gm), wall = performance.now();
+  const dt = R.lastT == null ? 1 : Math.max(0, Math.min(3, (now - R.lastT) / 16.67)); R.lastT = now;
   R.frames++;
   if (PA.SIZES) PA.SIZES.u = u;
   const sea = sim.season(S);
@@ -307,8 +312,8 @@ export function draw(gm, ui) {
   const ox = -cam.x * u, oy = -cam.y * u;
   // Painted art arriving: rebake once things settle (not once per image).
   // Only textures and this chapter's buildings live in the baked chunks; other images need no rebake.
-  if (ART.dirty && (ART.pending === 0 || now - R.artFlushT > 600)) {
-    ART.dirty = false; R.artFlushT = now;
+  if (ART.dirty && (ART.pending === 0 || wall - R.artFlushT > 600)) {
+    ART.dirty = false; R.artFlushT = wall;
     const mine = PA.buildingNames(S.ch);
     // (A building's snow-day variant never lives in a chunk, so its arrival needn't rebake.)
     if (ART.fresh.some((n) => n.startsWith('tex-') || n.startsWith('prop-') || (mine.has(n) && !n.endsWith('-snow')))) { R.chunks.clear(); R.bakedKey = null; }
@@ -610,7 +615,9 @@ export function draw(gm, ui) {
     if (f.phase === 'bite') bubble(ctx, pl.x * u, (pl.y - 2.15) * u, '!', u, '#f4c542');
   }
   // Particles and pops.
-  if (R.fxQueue && R.fxQueue.length) R.fxQueue = R.fxQueue.filter((q) => (now >= q.at ? (addFx(q.kind, q.x, q.y), false) : true));
+  // A hit lands on its impact frame; one stamped more than a second ahead came from another clock (a pinned capture,
+  // an earlier game) and lands now, so a pending soil reveal can never hide tilled soil for long.
+  if (R.fxQueue && R.fxQueue.length) R.fxQueue = R.fxQueue.filter((q) => (now >= q.at || q.at - now > 1000 ? (addFx(q.kind, q.x, q.y), false) : true));
   steamFor(gm, sx0, sy0, sx1, sy1, dt);
   if (R.bench && R.bench.particles) while (R.particles.length < R.bench.particles) R.particles.push({ x: cam.x + Math.random() * R.cssW / R.ts, y: cam.y + Math.random() * R.cssH / R.ts, vx: (Math.random() - 0.5) * 0.02, vy: -0.01, life: 60, max: 60, col: '#ffffff', s: 0.12, dust: true });
   drawParticles(ctx, u, dt);

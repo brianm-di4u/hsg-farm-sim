@@ -26,13 +26,13 @@ export function newGame(opts = {}) {
     almanac: [], chronicle: [], flags: {}, houseStyle: null, soakDay: -1, springDraws: { hot: 0, cold: 0 }, fishing: null, autoPath: null, summary: null,
     passOut: false, finished: false, chaptersReached: [1], log: [],
   };
-  const gm = { S, world: null, nav: makeNav(), navVersion: 0, events: [] };
+  const gm = { S, world: null, nav: makeNav(), navVersion: 0, events: [], anim: { tick: 0 } };
   enterChapter(gm, opts.era || 1, { money: opts.money });
   return gm;
 }
 
 export function attach(S) {
-  const gm = { S, world: null, nav: makeNav(), navVersion: 0, events: [] };
+  const gm = { S, world: null, nav: makeNav(), navVersion: 0, events: [], anim: { tick: 0 } };
   rebuildWorld(gm);
   S.ripples = S.ripples || {};
   S.ripplePeriod = S.ripplePeriod ?? (S.time >= 720 ? 1 : 0);
@@ -286,6 +286,8 @@ export const LATE_WARN = D.DAY_END - 60; // 01:00, one game hour before the 02:0
 // input: { mx, my } movement in -1..1. Modal UI stops the clock (the caller just doesn't tick).
 export function tick(gm, input = {}) {
   const S = gm.S;
+  // The animation clock (W4-S2-04): steps only with the sim, so pause, modals, the era wipe and a hidden tab freeze it.
+  if (gm.anim) gm.anim.tick++;
   if (S.finishedDay) return;
   S.tick++;
   if (S.tick >= D.TICKS_PER_MIN) {
