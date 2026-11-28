@@ -221,4 +221,157 @@ export const tests = [
       t.equal(ch3Mill, 'B', 'Ch 3 retired mill is Class B heritage');
     },
   },
+  {
+    name: 'W2-S1-04 muted non-cloning townsfolk, Ada rear-view contrast anchor, and calmer creek waterFx',
+    viewports: ['desktop', 'mobile'],
+    async run(t) {
+      // 1. Ch 2-6 townsfolk never clone the active chapter player's shirt hue, compress saturation <= 42% S,
+      //    and use softer ~22% L outlines than L1 focal actors.
+      await chapter(t, 6, { at: 'town', time: 660 });
+      await waitArt(t);
+      await t.game('act', 'teleport', 37, 20, 'down');
+      await t.game('act', 'clock', 0);
+      await t.waitFrames(2);
+      await t.shot('51b-ch6-muted-townsfolk');
+      const folkAudit = await t.page.evaluate(() => {
+        const sc = window.__vovScene;
+        const gm = window.__vovApp.gm;
+        const R = sc.R;
+        const playerShirts = { 2: '#8e3b2b', 3: '#2b4c9b', 4: '#c8452b', 5: '#3fbfb5', 6: '#f2a541' };
+        const clones = [];
+        const overSat = [];
+        for (const ch of [2, 3, 4, 5, 6]) {
+          const ps = playerShirts[ch];
+          const shirts = sc.folkShirtsFor(ch);
+          for (const sh of shirts) {
+            if (sc.sameHueFamily(sh, ps)) clones.push(`ch${ch}:${sh}~${ps}`);
+            const [, s, l] = sc.colorHsl(sh);
+            if (s > 0.425 || l < 0.235 || l > 0.785) overSat.push(`ch${ch}:${sh}(S=${s.toFixed(2)},L=${l.toFixed(2)})`);
+          }
+        }
+        const liveFolk = (R.folk?.list || []).map((w) => ({
+          id: w.id,
+          shirt: w.look.shirt,
+          muted: !!w.look.muted,
+          sat: +sc.colorHsl(w.look.shirt)[1].toFixed(3),
+          clonesSam: sc.sameHueFamily(w.look.shirt, '#f2a541'),
+        }));
+        const outlineSample = ['#4c8fa8', '#b5654a', '#3c9a4a', '#5a4a3a'].map((c) => ({
+          c,
+          focalL: +sc.colorHsl(sc.outlineOf(c, false))[2].toFixed(3),
+          mutedL: +sc.colorHsl(sc.outlineOf(c, true))[2].toFixed(3),
+        }));
+        // Check rendered player6 sprite vs rendered folk sprite outline pixels on canvas.
+        const playerC = R.playerSprite?.c;
+        const maxSatOf = (canvas) => {
+          if (!canvas) return 0;
+          const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+          let mxS = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 200) continue;
+            const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+            const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+            const s = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
+            if (l > 0.25 && l < 0.80 && s > mxS) mxS = s;
+          }
+          return +mxS.toFixed(3);
+        };
+        return {
+          clones,
+          overSat,
+          liveFolk,
+          outlineSample,
+          samMaxSat: maxSatOf(playerC),
+        };
+      });
+      await t.game('act', 'clock', null);
+      t.equal(folkAudit.clones.length, 0, `zero Ch 2-6 townsfolk shirts clone active player hue (${folkAudit.clones.join(', ')})`);
+      t.equal(folkAudit.overSat.length, 0, `all Ch 2-6 townsfolk shirts stay within L3 <=42% S and 24-78% L (${folkAudit.overSat.join(', ')})`);
+      t.expect(folkAudit.liveFolk.length >= 2 && folkAudit.liveFolk.every((w) => w.muted && !w.clonesSam && w.sat <= 0.425), `live Ch 6 townsfolk are muted and never clone Sam's #f2a541 (${JSON.stringify(folkAudit.liveFolk)})`);
+      t.expect(folkAudit.outlineSample.every((o) => o.mutedL >= 0.20 && o.mutedL <= 0.26 && o.mutedL > o.focalL + 0.04), `muted townsfolk outlines soften to ~22% L vs darker L1 focal outlines (${JSON.stringify(folkAudit.outlineSample)})`);
+      t.expect(folkAudit.samMaxSat >= 0.70, `Sam Vale retains vivid L1 marigold focal saturation (${folkAudit.samMaxSat})`);
+
+      // 2. Ada Vale rear-view contrast anchor against dark north-ridge forest (25-ridge.png / OQ-WF6-01).
+      await chapter(t, 1, { at: 'ridge', time: 660 });
+      await waitArt(t);
+      await t.game('act', 'face', 'up');
+      await t.waitFrames(2);
+      await t.shot('25b-ada-ridge-rear');
+      const adaRear = await t.page.evaluate(() => {
+        const sc = window.__vovScene;
+        const c = sc.R.playerSprite?.c;
+        if (!c) return { ok: false, lightBackPx: 0 };
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let lightBackPx = 0;
+        const x0 = Math.floor(c.width * 0.22), x1 = Math.ceil(c.width * 0.78);
+        const y0 = Math.floor(c.height * 0.48), y1 = Math.ceil(c.height * 0.80);
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+          const i = (y * c.width + x) * 4;
+          if (d[i + 3] < 200) continue;
+          const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+          const l = (Math.max(r, g, b) + Math.min(r, g, b)) / 2;
+          if (l >= 0.68) lightBackPx++;
+        }
+        return { ok: true, lightBackPx, w: c.width, h: c.height };
+      });
+      t.expect(adaRear.ok && adaRear.lightBackPx >= 55, `Ada rear-view sprite renders >=68% L cream yoke collar + tied apron sash (${adaRear.lightBackPx} cream back pixels)`);
+
+      // 3. Calmer creek waterFx sparkle alpha <= 0.35 so WF-1's concentric cyan fishing ripples read instantly.
+      await chapter(t, 1, { at: 'creek', time: 540 });
+      await waitArt(t);
+      const rip = await t.page.evaluate(() => {
+        const gm = window.__vovApp.gm;
+        const entries = Object.entries(gm.S.ripples || {}).filter(([, w]) => w === 'creek');
+        if (!entries.length) return null;
+        const [x, y] = entries[0][0].split(',').map(Number);
+        return { x, y };
+      });
+      t.expect(!!rip, 'Ch 1 creek spawns at least one fishing ripple hotspot');
+      await t.game('act', 'teleport', rip.x - 1, rip.y, 'right');
+      await t.game('act', 'clock', 1000);
+      await t.waitFrames(2);
+      await t.shot('26b-creek-calm-ripples');
+      const waterAudit = await t.page.evaluate(({ rx, ry }) => {
+        const sc = window.__vovScene;
+        const R = sc.R, u = R.u;
+        const sx = Math.round((rx - R.cam.x) * u), sy = Math.round((ry - R.cam.y) * u);
+        const rd = R.ctx.getImageData(sx, sy, u, u).data;
+        let ripplePeak = 0, rippleBrightPx = 0;
+        for (let i = 0; i < rd.length; i += 4) {
+          const lum = (rd[i] + rd[i + 1] + rd[i + 2]) / 3;
+          if (lum > ripplePeak) ripplePeak = lum;
+          if (rd[i + 2] >= 210 && rd[i + 1] >= 195) rippleBrightPx++;
+        }
+        // Sample nearby non-ripple creek water tiles across several sparkle phases to verify ambient glints stay calm.
+        let calmPeak = 0;
+        const gm = window.__vovApp.gm;
+        for (const ms of [0, 400, 800, 1200]) {
+          window.__game.act('clock', ms);
+          for (let dy = -3; dy <= 3; dy++) {
+            const ty = ry + dy;
+            if (ty < 2 || ty >= 42 || gm.S.ripples[`${rx},${ty}`]) continue;
+            const cy = Math.round((ty - R.cam.y) * u);
+            if (cy < 0 || cy + u > R.canvas.height) continue;
+            const cd = R.ctx.getImageData(sx, cy, u, u).data;
+            for (let i = 0; i < cd.length; i += 4) {
+              const lum = (cd[i] + cd[i + 1] + cd[i + 2]) / 3;
+              if (lum > calmPeak) calmPeak = lum;
+            }
+          }
+        }
+        window.__game.act('clock', 1000);
+        return {
+          sparkleMaxAlpha: sc.WATER_SPARKLE_MAX_ALPHA,
+          lastWaterFx: R.lastWaterFx,
+          ripplePeak: Math.round(ripplePeak),
+          rippleBrightPx,
+          calmPeak: Math.round(calmPeak),
+        };
+      }, { rx: rip.x, ry: rip.y });
+      await t.game('act', 'clock', null);
+      t.expect(waterAudit.sparkleMaxAlpha <= 0.35, `WATER_SPARKLE_MAX_ALPHA <= 0.35 (got ${waterAudit.sparkleMaxAlpha})`);
+      t.expect(waterAudit.lastWaterFx && waterAudit.lastWaterFx.sparkleMaxAlpha <= 0.35 && waterAudit.lastWaterFx.ripplesDrawn >= 1, `waterFx records calm sparkle alpha <= 0.35 with active ripples (${JSON.stringify(waterAudit.lastWaterFx)})`);
+      t.expect(waterAudit.rippleBrightPx >= 12 && waterAudit.ripplePeak > waterAudit.calmPeak + 35, `concentric turquoise fishing ripple (${waterAudit.ripplePeak}, ${waterAudit.rippleBrightPx} px) clearly out-contrasts calm creek sparkles (${waterAudit.calmPeak})`);
+    },
+  },
 ];

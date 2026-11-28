@@ -251,6 +251,12 @@ export function drawPerson(ctx, look, face, frame, u) {
   for (const [lx, off] of [[-0.14, step], [0.04, -step]]) { ctx.fillStyle = look.pants; ctx.fillRect(cx + lx * u, by - u * 0.42 + Math.max(0, off), u * 0.12, u * 0.36 - Math.abs(off)); ctx.strokeRect(cx + lx * u, by - u * 0.42 + Math.max(0, off), u * 0.12, u * 0.36 - Math.abs(off)); }
   // body
   ctx.fillStyle = look.shirt; rr(ctx, cx - u * 0.24, by - u * 0.86, u * 0.48, u * 0.5, u * 0.1); ctx.fill(); ctx.stroke();
+  if (face === 'up' && look.rearAnchor) {
+    ctx.fillStyle = look.rearAnchor;
+    R(ctx, cx - u * 0.2, by - u * 0.82, u * 0.4, u * 0.14, look.rearAnchor);
+    R(ctx, cx - u * 0.18, by - u * 0.52, u * 0.36, u * 0.08, look.rearAnchor);
+    R(ctx, cx - u * 0.09, by - u * 0.55, u * 0.18, u * 0.14, look.rearAnchor);
+  }
   // arms
   ctx.fillStyle = look.shirt;
   const sw = frame ? u * 0.05 : 0;

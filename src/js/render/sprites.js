@@ -81,9 +81,33 @@ const hex = (h, s, l) => {
 };
 // Toward a target hue by up to `by` degrees, the short way round.
 const turn = (h, to, by) => { const d = ((to - h + 540) % 360) - 180; return (h + Math.sign(d) * Math.min(Math.abs(d), by) + 360) % 360; };
-// [shadow, base, highlight]: shadows cooler and a little more saturated, highlights warmer (16-bit hue shifting).
-export function ramp(col) {
+export function colorHsl(col) { return hsl(col); }
+export function sameHueFamily(a, b, maxDeg = 18) {
+  if (!a || !b) return false;
+  if (a.toLowerCase() === b.toLowerCase()) return true;
+  const [ha, sa, la] = hsl(a), [hb, sb, lb] = hsl(b);
+  const ca = (1 - Math.abs(2 * la - 1)) * sa, cb = (1 - Math.abs(2 * lb - 1)) * sb;
+  if (ca < 0.15 || cb < 0.15) return false;
+  return Math.abs(((ha - hb + 540) % 360) - 180) <= maxDeg;
+}
+// Compress saturation by satDrop (-12%..-15% S) within Layer 3 backdrop caps (<= 42% S, 24%..78% L).
+export function muteColor(col, satDrop = 0.14, maxSat = 0.42, minL = 0.24, maxL = 0.78) {
   const [h, s, l] = hsl(col);
+  return hex(h, Math.max(0, Math.min(maxSat, s - satDrop)), Math.max(minL, Math.min(maxL, l)));
+}
+// [shadow, base, highlight]: shadows cooler and a little more saturated, highlights warmer (16-bit hue shifting).
+// Muted L3 townsfolk omit the shadow saturation boost and stay within Layer 3's <= 42% S ceiling.
+export function ramp(col, muted = false) {
+  const [h, s, l] = hsl(col);
+  if (muted) {
+    const ms = Math.max(0, Math.min(0.42, s));
+    const ml = Math.max(0.24, Math.min(0.78, l));
+    return [
+      hex(turn(h, 250, 12), Math.min(0.42, ms * 0.96), Math.max(0.20, ml * 0.70)),
+      hex(h, ms, ml),
+      hex(turn(h, 55, 8), ms * 0.88, Math.min(0.80, ml + (1 - ml) * 0.24)),
+    ];
+  }
   return [hex(turn(h, 250, 14), s * 1.08 + 0.04, l * 0.64), col, hex(turn(h, 55, 10), s * 0.92, l + (1 - l) * 0.3)];
 }
 // Skin takes a gentler ramp: the general hue shift turns a skin shadow into a saturated red-brown smear down the
@@ -93,10 +117,15 @@ function skinRamp(col) {
   return [hex((h + 356) % 360, s * 0.85, l * 0.8), col, hex(turn(h, 55, 6), s * 0.9, l + (1 - l) * 0.22)];
 }
 const PX_OUTLINE = '#22160f';
+const PX_OUTLINE_MUTED = '#423730'; // ~22% L softer outline for Layer 3 render-only townsfolk
 let pxTmp = null;
 // A layer's outline shade: well below its shadow, hue-turned the same way (research/pixel-tradeoffs.md §10: a
-// darkened, hue-matched shade of the adjacent colour, never pure black).
-function outlineOf(col) { const [h, s, l] = hsl(col); return hex(turn(h, 250, 20), Math.min(1, s * 1.1 + 0.05), Math.max(0.06, l * 0.34)); }
+// darkened, hue-matched shade of the adjacent colour, never pure black). Muted L3 townsfolk use softer ~22% L outlines.
+export function outlineOf(col, muted = false) {
+  const [h, s, l] = hsl(col);
+  if (muted) return hex(turn(h, 250, 16), Math.min(0.28, s * 0.72), Math.max(0.20, Math.min(0.25, 0.20 + l * 0.06)));
+  return hex(turn(h, 250, 20), Math.min(1, s * 1.1 + 0.05), Math.max(0.06, l * 0.34));
+}
 function fillMask(out, img, row, col, color, cw, ch, dx = 1, dy = 1) {
   if (!pxTmp || pxTmp.width !== cw || pxTmp.height !== ch) { pxTmp = document.createElement('canvas'); pxTmp.width = cw; pxTmp.height = ch; }
   const t = pxTmp.getContext('2d');
@@ -120,6 +149,7 @@ const GARMENT_ROW = { apron: 10, vest: 11, overalls: 12, ponytail: 13 };
 // One person frame at native size plus a 1-px outline border: (cw + 2) x (ch + 2).
 export function composePx(imgs, look, skinHex, face, frame, cw, ch, perDir = 7) {
   const base = look.dress ? imgs.dress : imgs.trousers, col = pxCellIndex(face, frame, perDir);
+  const muted = !!look.muted;
   const c = document.createElement('canvas'); c.width = cw + 2; c.height = ch + 2;
   const g = c.getContext('2d');
   // Each part: [atlas, first mask row, shades, colour]. Drawn in this order (later parts cover earlier ones).
@@ -128,14 +158,54 @@ export function composePx(imgs, look, skinHex, face, frame, cw, ch, perDir = 7) 
   if (look.beard) parts.push([imgs.overlay, 24, 3, look.hair]);
   if (look.glasses) parts.push([imgs.overlay, 27, 3, '#3a3a40']);
   if (perDir === 13) for (const [k, row] of Object.entries(GARMENT_ROW)) if (look[k]) parts.push([imgs.overlay, row * 3, 3, k === 'ponytail' ? look.hair : look[k]]);
-  if (look.hat && look.hat !== 'none' && HAT_ROW[look.hat] != null) parts.push([imgs.overlay, HAT_ROW[look.hat] * 3, 3, look.hatColor || HAT_COL[look.hat]]);
+  if (look.hat && look.hat !== 'none' && HAT_ROW[look.hat] != null) {
+    const hc = look.hatColor || (muted ? muteColor(HAT_COL[look.hat]) : HAT_COL[look.hat]);
+    parts.push([imgs.overlay, HAT_ROW[look.hat] * 3, 3, hc]);
+  }
   // Outline first: every part's masks moved one pixel each way in that part's outline shade, so the outline
   // takes the hue of whatever it borders (the figure is drawn over the inner part afterwards).
+  // Muted L3 townsfolk use softer ~22% L outlines so named NPCs and the player pop forward cleanly.
   for (const [im, row, n, tint] of parts) {
-    const oc = tint ? outlineOf(tint) : PX_OUTLINE;
+    const oc = tint ? outlineOf(tint, muted) : (muted ? PX_OUTLINE_MUTED : PX_OUTLINE);
     for (let s = 0; s < n; s++) for (const [dx, dy] of [[2, 1], [0, 1], [1, 2], [1, 0]]) fillMask(g, im, row + s, col, oc, cw, ch, dx, dy);
   }
-  for (const [im, row, n, tint] of parts) { const rp = !tint ? null : im === base && row === 0 ? skinRamp(tint) : ramp(tint); for (let s = 0; s < n; s++) fillMask(g, im, row + s, col, rp ? rp[s] : null, cw, ch); }
+  for (const [im, row, n, tint] of parts) { const rp = !tint ? null : im === base && row === 0 ? skinRamp(tint) : ramp(tint, muted); for (let s = 0; s < n; s++) fillMask(g, im, row + s, col, rp ? rp[s] : null, cw, ch); }
+  // Rear-view midtone contrast anchor (W2-S1-04 / OQ-WF6-01): soft cream shoulder shawl/yoke + tied rear
+  // apron sash clipped inside the back silhouette, with hair redrawn over the nape so Ada reads clearly
+  // as a dressed figure (zero dark seam cutouts) against dark ridge pines (25-ridge.png).
+  if (face === 'up' && look.rearAnchor) {
+    const rp = ramp(look.rearAnchor, muted);
+    const cx = Math.floor(cw / 2) + 1;
+    const y0 = Math.round(ch * 0.51) + 1; // upper-back shoulder yoke (~33 at ch=63)
+    const yw = Math.round(ch * 0.67) + 1; // waist apron tie (~43 at ch=63)
+    g.save();
+    g.globalCompositeOperation = 'source-atop';
+    // Unified cream shoulder yoke / kerchief draping smoothly across shoulders and upper back.
+    g.fillStyle = rp[1];
+    g.fillRect(cx - 11, y0, 22, 6);
+    g.fillRect(cx - 9, y0 + 6, 18, 2);
+    g.fillStyle = rp[2];
+    g.fillRect(cx - 10, y0, 20, 2);
+    g.fillRect(cx - 7, y0 + 2, 14, 3);
+    g.fillStyle = rp[0];
+    g.fillRect(cx - 9, y0 + 7, 18, 1);
+    g.fillRect(cx - 6, y0 + 8, 12, 1);
+    // Clean horizontal cream apron waist sash with a gentle soft-shaded center tie.
+    g.fillStyle = rp[0];
+    g.fillRect(cx - 9, yw - 1, 18, 4);
+    g.fillStyle = rp[1];
+    g.fillRect(cx - 9, yw, 18, 2);
+    g.fillStyle = rp[2];
+    g.fillRect(cx - 3, yw, 6, 2);
+    g.fillStyle = rp[1];
+    g.fillRect(cx - 2, yw + 2, 4, 2);
+    g.fillStyle = rp[0];
+    g.fillRect(cx - 2, yw + 4, 4, 1);
+    g.restore();
+    // Re-stamp hair over the center of the yoke collar so the chestnut hair falls naturally over the nape.
+    const hrp = ramp(look.hair || '#3b2a1c', muted);
+    for (let s = 0; s < 3; s++) fillMask(g, base, 3 + s, col, hrp[s], cw, ch);
+  }
   // Headwear sits on the brow: the face window (skin and eyes below the brow line, rows 13-16) is redrawn over the
   // hat, then beard and glasses over the face again. In profile a bonnet or headscarf wraps round the face and
   // rightly hides it, so those keep the window to front views.
@@ -143,7 +213,7 @@ export function composePx(imgs, look, skinHex, face, frame, cw, ch, perDir = 7) 
     const sk = skinRamp(skinHex);
     for (let s = 0; s < 3; s++) fillMask(g, base, 13 + s, col, sk[s], cw, ch);
     fillMask(g, base, 16, col, null, cw, ch);
-    for (const [im, row, n, tint] of parts) if (row === 24 || row === 27) { const rp = ramp(tint); for (let s = 0; s < n; s++) fillMask(g, im, row + s, col, rp[s], cw, ch); }
+    for (const [im, row, n, tint] of parts) if (row === 24 || row === 27) { const rp = ramp(tint, muted); for (let s = 0; s < n; s++) fillMask(g, im, row + s, col, rp[s], cw, ch); }
   }
   const o = c;
   if (face === 'right') {

@@ -8,6 +8,7 @@ import { cached, drawGround, drawBuilding, signText, personSprite, animalSprite,
 import { ART, PX, isPx, img as artImg } from './assets.js';
 import { bakeTerrain, terrainReady, drawPool, pattern } from './terrain.js';
 import * as PA from './painted.js';
+import { muteColor, sameHueFamily, outlineOf, colorHsl, HAT_COL } from './sprites.js';
 import { noise } from '../sim/rng.js';
 import { pxLabel, pxText, pxTextWidth, PX_FONT_H, pxSmall, pxSmallWidth, PX_SMALL_H, pxSmallLabel } from './pxfont.js';
 
@@ -1185,8 +1186,11 @@ function weather(ctx, S, now, dt) {
 }
 
 // Sparkles on open water and slow flow lines down the creek (south), in world space.
+// Ambient sparkles stay calm (<= 0.35 alpha, W2-S1-04) so WF-1's concentric turquoise fishing ripples read instantly.
+export const WATER_SPARKLE_MAX_ALPHA = 0.32;
 function waterFx(ctx, gm, sx0, sy0, sx1, sy1, u, now) {
-  const g = gm.world.g, lake = gm.world.lake;
+  const g = gm.world.g, lake = gm.world.lake, ripples = gm.S.ripples;
+  let sparklesDrawn = 0, ripplesDrawn = 0;
   ctx.save();
   for (let y = Math.max(0, sy0); y <= Math.min(H - 1, sy1); y++) for (let x = Math.max(0, sx0); x <= Math.min(W - 1, sx1); x++) {
     const v = g[y * W + x];
@@ -1194,26 +1198,27 @@ function waterFx(ctx, gm, sx0, sy0, sx1, sy1, u, now) {
     const n = noise(x, y, 77);
     if (!lake[y * W + x] && !R.reduced) {
       const ph = (now / 1600 + n) % 1;
-      ctx.globalAlpha = 0.28 * Math.sin(ph * Math.PI);
+      ctx.globalAlpha = 0.20 * Math.sin(ph * Math.PI);
       ctx.fillStyle = '#e8f6f2';
       if (PX.on) ctx.fillRect(Math.round((x + 0.15 + noise(x, y, 78) * 0.6) * u), Math.round((y + ph) * u), 1, Math.round(u * 0.26));
       else ctx.fillRect((x + 0.15 + noise(x, y, 78) * 0.6) * u, (y + ph) * u, Math.max(1, u * 0.04), u * 0.26);
     }
-    if (n < 0.45) {
+    if (n < 0.45 && !(ripples && ripples[x + ',' + y])) {
       const tw = R.reduced ? 0.5 : Math.max(0, Math.sin(now / 520 + n * 40));
       if (tw < 0.05) continue;
-      ctx.globalAlpha = 0.75 * tw * tw;
+      ctx.globalAlpha = WATER_SPARKLE_MAX_ALPHA * tw * tw;
       ctx.fillStyle = '#ffffff';
       const gx = (x + 0.15 + noise(x, y, 79) * 0.7) * u, gy = (y + 0.15 + noise(x, y, 80) * 0.7) * u, r = u * (0.05 + 0.05 * tw);
+      sparklesDrawn++;
       if (PX.on) { const X = Math.round(gx), Y = Math.round(gy), L = tw > 0.6 ? 2 : 1; ctx.fillRect(X - L, Y, L * 2 + 1, 1); if (L > 1) ctx.fillRect(X, Y - 1, 1, 3); continue; } // a pixel glint
       ctx.beginPath(); ctx.moveTo(gx - r * 2.2, gy); ctx.lineTo(gx, gy - r * 0.7); ctx.lineTo(gx + r * 2.2, gy); ctx.lineTo(gx, gy + r * 0.7); ctx.closePath(); ctx.fill();
     }
   }
   // Fishing ripple hotspots: 2-4 deterministic concentric cyan/white rings per water zone.
-  const ripples = gm.S.ripples;
   if (ripples) for (const k of Object.keys(ripples)) {
     const [x, y] = k.split(',').map(Number);
     if (x < sx0 - 1 || x > sx1 + 1 || y < sy0 - 1 || y > sy1 + 1) continue;
+    ripplesDrawn++;
     const cx = (x + 0.5) * u, cy = (y + 0.52) * u;
     const seed = noise(x, y, 173);
     if (PX.on) {
@@ -1256,6 +1261,7 @@ function waterFx(ctx, gm, sx0, sy0, sx1, sy1, u, now) {
       ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.5, u * 0.05), 0, 7); ctx.fill();
     }
   }
+  R.lastWaterFx = { sparkleMaxAlpha: WATER_SPARKLE_MAX_ALPHA, sparklesDrawn, ripplesDrawn };
   ctx.restore();
 }
 
@@ -1596,26 +1602,39 @@ function nightPass(gm, P, cam, now) {
 // ---------- townsfolk (pixel style) ----------
 // A few render-only passers-by walk the town's long street rows in clothes of the era, so the streets aren't empty
 // between the named neighbours. They never block, talk or show up in the simulation; seeded per chapter.
+// Layer 3 restraint (W2-S1-04): compress saturation by -14% S (<= 42% S cap), soften outlines to ~22% L,
+// and exclude the active chapter player's primary shirt hue so passers-by never clone the protagonist.
 const FOLK = {
-  2: { shirts: ['#8e6a4a', '#5a4a3a', '#3a4a5a', '#7a3a2a', '#c8b89a'], pants: ['#3a3a44', '#4a3a2a', '#2a2a2a'], hats: ['brim', 'brim', 'none', 'bonnet'] },
-  3: { shirts: ['#2b4c6b', '#6a3a5a', '#4a5a3a', '#8a2a2a', '#d8ccb0'], pants: ['#2a2a33', '#3a2a3a', '#4a4038'], hats: ['brim', 'bonnet', 'fedora', 'none'] },
-  4: { shirts: ['#c8452b', '#d8cfbd', '#3c6a8a', '#e8c070', '#5a7a5a'], pants: ['#1f2f5c', '#34343a', '#5a4a3a'], hats: ['fedora', 'cap', 'none', 'none'] },
-  5: { shirts: ['#3fbfb5', '#e26d8e', '#f2d24a', '#ffffff', '#5a8ac8'], pants: ['#34424a', '#1e3e69', '#5a4a3a'], hats: ['none', 'cap', 'none', 'fedora'] },
-  6: { shirts: ['#f2a541', '#4c8fa8', '#b5654a', '#e8e0d0', '#3c9a4a'], pants: ['#1e4e79', '#2a2a2a', '#5a5a5a'], hats: ['cap', 'none', 'none', 'none'] },
+  2: { shirts: ['#8e6a4a', '#5a4a3a', '#3a4a5a', '#5f7848', '#c8b89a'], pants: ['#3a3a44', '#4a3a2a', '#2a2a2a'], hats: ['brim', 'brim', 'none', 'bonnet'] },
+  3: { shirts: ['#4e786e', '#6a3a5a', '#4a5a3a', '#8a3e38', '#d8ccb0'], pants: ['#2a2a33', '#3a2a3a', '#4a4038'], hats: ['brim', 'bonnet', 'fedora', 'none'] },
+  4: { shirts: ['#5a7c66', '#d8cfbd', '#3c6a8a', '#d8b468', '#5a7a5a'], pants: ['#1f2f5c', '#34343a', '#5a4a3a'], hats: ['fedora', 'cap', 'none', 'none'] },
+  5: { shirts: ['#5e729c', '#e26d8e', '#f2d24a', '#ffffff', '#5a8ac8'], pants: ['#34424a', '#1e3e69', '#5a4a3a'], hats: ['none', 'cap', 'none', 'fedora'] },
+  6: { shirts: ['#4a8472', '#4c8fa8', '#b5654a', '#e8e0d0', '#3c9a4a'], pants: ['#1e4e79', '#2a2a2a', '#5a5a5a'], hats: ['cap', 'none', 'none', 'none'] },
 };
 const HAIR = ['#2a1c14', '#5a3a22', '#8a6a3a', '#1a1210', '#a86a3a', '#c8c0b0'];
+export function folkShirtsFor(ch) {
+  const F = FOLK[ch] || FOLK[3];
+  const playerShirt = CHAPTERS[ch]?.look?.shirt || null;
+  const raw = F.shirts.filter((c) => !sameHueFamily(c, playerShirt));
+  const pool = raw.length ? raw : ['#6a726e'];
+  return pool.map((c) => muteColor(c, 0.14, 0.42));
+}
+export { outlineOf, colorHsl, sameHueFamily, muteColor };
 function townsfolk(gm, now) {
   const S = gm.S, key = `${S.ch}|${S.seed}`;
   if (!R.folk || R.folk.key !== key) {
     const g = gm.world.g, rows = [];
     for (let y = 0; y < H; y++) { let run = 0, best = null; for (let x = 0; x <= W; x++) { if (x < W && g[y * W + x] === G.STREET) run++; else { if (run >= 14 && (!best || run > best[1] - best[0])) best = [x - run, x - 1]; run = 0; } } if (best) rows.push([y, ...best]); }
-    const F = FOLK[S.ch] || FOLK[3], n = Math.min(6, rows.length * 2), list = [];
+    const F = FOLK[S.ch] || FOLK[3], shirts = folkShirtsFor(S.ch), pants = F.pants.map((c) => muteColor(c, 0.14, 0.42));
+    const n = Math.min(6, rows.length * 2), list = [];
     let wn = 0; // women so far: period headwear cycles bonnet, bare head, headscarf, so no two passers-by are clones
     for (let i = 0; i < n; i++) {
       const r = rows[i % rows.length], h = (k) => noise(i, S.ch, 900 + k);
       const woman = h(1) < 0.45, dress = woman && S.ch < 5;
+      const hat = woman && S.ch <= 3 ? ['bonnet', 'none', 'scarf'][wn++ % 3] : F.hats[Math.floor(h(8) * F.hats.length)];
+      const hatColor = hat !== 'none' && HAT_COL[hat] ? muteColor(HAT_COL[hat], 0.14, 0.42) : undefined;
       list.push({ id: `folk${S.ch}-${i}`, x: 0, y: 0, y0: r[0] + 0.55 + h(3) * 0.3, x0: r[1] + 0.5, x1: r[2] + 0.5, off: h(2) * 2, speed: 1.3 + h(5) * 0.7, step: 0,
-        look: { shirt: F.shirts[Math.floor(h(6) * F.shirts.length)], pants: F.pants[Math.floor(h(7) * F.pants.length)], hat: woman && S.ch <= 3 ? ['bonnet', 'none', 'scarf'][wn++ % 3] : F.hats[Math.floor(h(8) * F.hats.length)], hair: HAIR[Math.floor(h(9) * HAIR.length)], skin: Math.floor(h(10) * 5), dress, ponytail: woman && S.ch >= 5, apron: dress && h(11) < 0.4 ? '#e8e0cc' : undefined } });
+        look: { shirt: shirts[Math.floor(h(6) * shirts.length)], pants: pants[Math.floor(h(7) * pants.length)], hat, hatColor, hair: muteColor(HAIR[Math.floor(h(9) * HAIR.length)], 0.12, 0.35, 0.20, 0.75), skin: Math.floor(h(10) * 5), dress, ponytail: woman && S.ch >= 5, apron: dress && h(11) < 0.4 ? muteColor('#e8e0cc', 0.14, 0.42) : undefined, muted: true } });
     }
     R.folk = { key, list };
   }
@@ -1640,7 +1659,7 @@ function townsfolk(gm, now) {
     for (const p of props) if (Math.abs(w.x - p.x) < p.rx - 0.12 && Math.abs(w.y - p.y) < p.ry - 0.1) w.hide = true;
     for (const o of obs) if (Math.abs(w.x - o.x) < 0.95 && Math.abs(w.y - o.y) < 1.3) w.hide = true; // a figure is 1.5 tiles tall
   }
-  R.lastFolk = R.folk.list.filter((w) => !w.hide).map((w) => ({ id: w.id, x: w.x, y: w.y }));
+  R.lastFolk = R.folk.list.filter((w) => !w.hide).map((w) => ({ id: w.id, x: w.x, y: w.y, shirt: w.look.shirt, muted: !!w.look.muted }));
   return R.folk.list.filter((w) => !w.hide);
 }
 

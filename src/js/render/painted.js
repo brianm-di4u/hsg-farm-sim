@@ -344,7 +344,7 @@ export function personSprite(id, look, face, frame, u) {
   if (!peopleReady()) return null;
   if (isPx('chars-trousers')) { // pixel style: the native-size cell, outlined
     const { cell: [cw, ch], perDir } = manifest()['chars-trousers'];
-    const c = cached(`ppx|${id}|${face}|${frame}`, cw + 2, ch + 2, (g) => {
+    const c = cached(`ppx|${id}|${face}|${frame}${look.muted ? '|m' : ''}${look.rearAnchor ? '|r' : ''}`, cw + 2, ch + 2, (g) => {
       const f = composePx({ trousers: img('chars-trousers'), dress: img('chars-dress'), overlay: img('chars-overlay') },
         face === 'up' ? { ...look, glasses: false } : look, SKINS[look.skin ?? 1], face, frame, cw, ch, perDir);
       // Walk bob: the upper body settles onto the hips at each contact (2 art px, then 1, then 0 at the passing pose),
