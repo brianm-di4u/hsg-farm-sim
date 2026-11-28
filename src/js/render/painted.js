@@ -188,7 +188,7 @@ export const DECO = {
   6: [['deco-greenhouse', 10.0, 10.9, 2.6], ['deco-beehives', 8.9, 8.8, 1.2], ['deco-raisedbeds', 1.0, 17.0, 1.9]],
 };
 // Town: vehicles and street furniture in the lots at the ends of the blocks, out of the walking lines.
-const TOWN_DECO = {
+export const TOWN_DECO = {
   2: [['street-buggy', 25.0, 19.4, 2.0], ['street-hitch', 25.0, 26.4, 1.2], ['deco-barrels', 49.9, 26.4, 1.1]],
   3: [['street-carriage', 25.0, 19.4, 2.0], ['street-buggy', 49.9, 26.4, 2.0], ['street-hitch', 25.0, 26.4, 1.2], ['street-bench', 25.0, 12.5, 1.1]],
   4: [['street-sedan31', 25.0, 19.4, 2.0], ['street-coupe31', 49.9, 26.4, 2.0], ['street-bench', 25.0, 26.4, 1.1], ['street-planter', 25.0, 12.5, 1.0]],

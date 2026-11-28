@@ -175,4 +175,105 @@ export const tests = [
       await t.game('act', 'closeAll');
     },
   },
+  {
+    name: 'solid y=8..11 era yard centerpieces with inspection memories and townsfolk prop avoidance',
+    viewports: ['desktop'],
+    async run(t) {
+      // 1. Ch 1 has no centerpiece yard collider in x=9..11, y=9..10.
+      await chapter(t, 1, { at: 'farmDoor', time: 600 });
+      const ch1Yard = await t.page.evaluate(() => window.__game.act('objAt', 10, 10));
+      t.equal(ch1Yard, null, 'Ch 1 has no centerpiece yard collider at (10,10)');
+
+      // 2. Ch 2-6 register tight collidable footprints strictly inside x=9..11, y=9..10, keep y=11..13 clear,
+      // and surface Vale generational inspection memories on interact.
+      const EXPECT = {
+        2: { k: 'wagon', prompt: /Inspect farm wagon/i, mem: /Caleb's plank farm wagon/i },
+        3: { k: 'wagon', prompt: /Inspect farm wagon/i, mem: /Nora/i },
+        4: { k: 'modelA', prompt: /Inspect Model A truck/i, mem: /Ray's Model A farm truck/i },
+        5: { k: 'tractor', prompt: /Inspect farm tractor/i, mem: /June's red farm tractor/i },
+        6: { k: 'greenhouse', prompt: /Inspect greenhouse/i, mem: /Sam's backyard greenhouse/i },
+      };
+      for (const ch of [2, 3, 4, 5, 6]) {
+        await chapter(t, ch, { at: 'farmDoor', time: 600 });
+        const check = await t.page.evaluate(() => {
+          const inside = [], lane = [];
+          for (let y = 9; y <= 10; y++) for (let x = 9; x <= 11; x++) {
+            const o = window.__game.act('objAt', x, y);
+            inside.push({ x, y, blocked: window.__game.act('blocked', x, y), t: o?.t, k: o?.k });
+          }
+          for (let y = 11; y <= 13; y++) for (let x = 9; x <= 11; x++) {
+            lane.push({ x, y, blocked: window.__game.act('blocked', x, y) });
+          }
+          const alleyClear = !window.__game.act('blocked', 8, 9) && !window.__game.act('blocked', 8, 10);
+          return { inside, lane, alleyClear };
+        });
+        t.expect(check.inside.every((c) => c.blocked && c.t === 'yard' && c.k === EXPECT[ch].k), `Ch ${ch}: x=9..11, y=9..10 is solid yard (${EXPECT[ch].k})`);
+        t.expect(check.lane.every((c) => !c.blocked), `Ch ${ch}: y=11..13 travel lane stays 100% open`);
+        t.expect(check.alleyClear, `Ch ${ch}: x=8 alley between farmhouse and yard prop stays open`);
+
+        // Inspect from (10,11) facing up.
+        await t.game('act', 'teleport', 10, 11, 'up');
+        const desc = await t.game('act', 'describe');
+        t.expect(EXPECT[ch].prompt.test(desc), `Ch ${ch}: prompt reads "${desc}"`);
+        if (ch === 5) {
+          // Real keyboard collision check: walking north into the tractor at (10,10) is blocked.
+          await holdKey(t, 'ArrowUp', 40);
+          const sWalk = await t.state();
+          t.expect(sWalk.player.y >= 11.0, `Ch 5: tractor blocks walking north (y = ${sWalk.player.y})`);
+          await t.shot('85b-yard-tractor-solid');
+        }
+        await t.game('act', 'interact');
+        const s = await t.state();
+        t.expect(s.toasts.some((m) => EXPECT[ch].mem.test(m)), `Ch ${ch}: inspection emits Vale generational memory (${s.toasts.slice(-1)[0]})`);
+      }
+
+      // 3. Townsfolk avoid STREET_PROPS, TOWN_DECO, and fixed fund/sign props across a full walking cycle.
+      for (const ch of [2, 3, 5, 6]) {
+        await chapter(t, ch, { at: 'town', time: 600 });
+        await t.waitForStable();
+        // Move player off Central Ave so passers-by aren't deflected solely by the player.
+        await t.game('act', 'teleport', 37, 25, 'down');
+        const violations = await t.page.evaluate((era) => {
+          const gm = window.__vovApp.gm;
+          const R = window.__vovScene.R;
+          // Static props list matching painted.js STREET_PROPS, TOWN_DECO, and world.fixed fund/sign.
+          const STREET_PROPS = {
+            2: [[28.2, 15.0, 1.0], [46.0, 15.0, 1.2], [34.2, 22.0, 1.0], [40.0, 22.0, 1.2]],
+            3: [[28.2, 15.0, 1.1], [46.0, 15.0, 1.0], [34.2, 22.0, 1.2], [40.0, 22.0, 1.1]],
+            5: [[28.2, 15.0, 1.1], [46.0, 15.0, 0.7], [34.2, 22.0, 1.0], [40.0, 22.0, 1.1]],
+            6: [[28.2, 15.0, 1.1], [46.0, 15.0, 1.0], [34.2, 22.0, 1.2], [40.0, 22.0, 1.3]],
+          }[era] || [];
+          const TOWN_DECO = {
+            2: [[25.0, 19.4, 2.0], [25.0, 26.4, 1.2], [49.9, 26.4, 1.1]],
+            3: [[25.0, 19.4, 2.0], [49.9, 26.4, 2.0], [25.0, 26.4, 1.2], [25.0, 12.5, 1.1]],
+            5: [[25.0, 19.4, 2.05], [49.9, 26.4, 2.05], [25.0, 26.4, 0.7], [25.0, 12.5, 1.1]],
+            6: [[25.0, 19.4, 2.0], [49.9, 26.4, 1.3], [25.0, 26.4, 1.2], [25.0, 12.5, 1.0]],
+          }[era] || [];
+          const props = [
+            ...STREET_PROPS.map(([x, y, w]) => ({ x, y, rx: w * 0.5 + 0.25, ry: 0.55 })),
+            ...TOWN_DECO.map(([x, y, w]) => ({ x, y, rx: w * 0.5 + 0.25, ry: 0.55 })),
+            ...gm.world.fixed.filter((f) => f.t === 'fund' || f.t === 'sign').map((f) => ({ x: f.x + 0.5, y: f.y + 0.9, rx: 0.75, ry: 0.6 })),
+          ];
+          const hits = [];
+          for (let ms = 0; ms <= 20000; ms += 500) {
+            window.__game.act('clock', ms);
+            for (const w of R.lastFolk || []) {
+              for (const p of props) {
+                if (Math.abs(w.x - p.x) < p.rx && Math.abs(w.y - p.y) < p.ry) {
+                  hits.push({ ms, id: w.id, wx: +w.x.toFixed(2), wy: +w.y.toFixed(2), px: p.x, py: p.y });
+                }
+              }
+            }
+          }
+          window.__game.act('clock', null);
+          return hits;
+        }, ch);
+        t.equal(violations.length, 0, `Ch ${ch}: zero townsfolk overlap STREET_PROPS, TOWN_DECO, or fixed fund/sign props (${JSON.stringify(violations.slice(0, 3))})`);
+      }
+      await t.game('act', 'teleport', 43, 14, 'down');
+      await t.game('act', 'clock', 0);
+      await t.shot('47b-ch6-townsfolk-avoid');
+      await t.game('act', 'clock', null);
+    },
+  },
 ];

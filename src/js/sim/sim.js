@@ -212,7 +212,7 @@ export function swapSlots(S, a, b) { const t = S.inv[a]; S.inv[a] = S.inv[b]; S.
 
 // ---------- map queries ----------
 export const ground = (gm, x, y) => (x < 0 || y < 0 || x >= W || y >= H ? G.ROCK : gm.world.g[y * W + x]);
-const BLOCK_OBJ = new Set(['tree', 'stump', 'rock', 'outcrop', 'crystal', 'fence', 'chest', 'hut', 'stand', 'bin', 'trough', 'pen', 'sign', 'fund', 'sprinkler', 'drip']);
+const BLOCK_OBJ = new Set(['tree', 'stump', 'rock', 'outcrop', 'crystal', 'fence', 'chest', 'hut', 'stand', 'bin', 'trough', 'pen', 'sign', 'fund', 'sprinkler', 'drip', 'yard']);
 export function objAt(gm, x, y) { return gm.S.objs[key(x, y)] || gm.fixed[key(x, y)] || null; }
 export function blocked(gm, x, y) {
   if (x < 0 || y < 0 || x >= W || y >= H) return true;
@@ -391,6 +391,18 @@ export function interactAt(gm, x, y) {
     if (o.t === 'chest') return { chest: true };
     if (o.t === 'hut') { toast(gm, S.ch === 1 ? 'Ezra rents this hut. He pays every morning.' : 'An old rental hut.'); return { done: true }; }
     if (o.t === 'stand') { toast(gm, 'Your roadside stand. Travelers pay into the cash box each morning.'); return { done: true }; }
+    if (o.t === 'yard') {
+      const mem = {
+        wagon: S.ch === 2
+          ? 'Caleb\'s plank farm wagon—built to haul cornmeal from the creek mill and produce down Valley Street.'
+          : 'Caleb\'s old farm wagon, mended by Nora for morning produce runs to the Central Avenue hotels.',
+        modelA: 'Ray\'s Model A farm truck—dusty fenders, dependable bed, and plenty of room for market crates.',
+        tractor: 'June\'s red farm tractor—turns the creek-bottom rows faster than any mule team before it.',
+        greenhouse: 'Sam\'s backyard greenhouse—starting heirloom seedlings and tulips over the same creek-bottom soil Ada worked.',
+      }[o.k] || 'A piece of Vale family farm gear.';
+      toast(gm, mem);
+      return { done: true };
+    }
   }
   const sp = gm.world.special[key(x, y)];
   if (sp === 'soak') return soak(gm);

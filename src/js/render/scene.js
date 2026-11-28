@@ -285,7 +285,7 @@ export function draw(gm, ui) {
   R.fenceAt = (x, y) => gm.world._fences.has(x + ',' + y) || (S.objs[x + ',' + y] && S.objs[x + ',' + y].t === 'fence');
   const snow = S.weather === 'snow';
   for (const [k, o] of Object.entries(S.objs)) { const [x, y] = k.split(',').map(Number); if (inView(x, y)) list.push(objEntry(ctx, o, x, y, P, u, pl, snow)); }
-  for (const f of gm.world.fixed) if (inView(f.x, f.y)) list.push(objEntry(ctx, f, f.x, f.y, P, u, pl));
+  for (const f of gm.world.fixed) if (f.t !== 'yard' && inView(f.x, f.y)) list.push(objEntry(ctx, f, f.x, f.y, P, u, pl, snow));
   for (const l of gm.world.lamps) {
     if (l.door && l.k === 'lantern' && inView(Math.floor(l.x), Math.floor(l.y))) {
       const sp = PA.lampSprite('lantern', u * 0.62);
@@ -1311,16 +1311,26 @@ function townsfolk(gm, now) {
   }
   // Positions are a function of the clock (tiles per second, back and forth), so pinned-clock captures repeat exactly.
   const obs = [S.player, ...Object.values(S.npcs).filter((n) => n && !n.hidden && n.x != null)], posts = gm.world.lamps.filter((l) => l.post);
+  const props = [];
+  for (const [, px, py, pw] of [...(PA.STREET_PROPS[S.ch] || []), ...(PA.TOWN_DECO[S.ch] || [])]) {
+    props.push({ x: px, y: py, rx: pw * 0.5 + 0.45, ry: 0.72 });
+  }
+  for (const f of gm.world.fixed) {
+    if (f.t === 'fund' || f.t === 'sign') props.push({ x: f.x + 0.5, y: f.y + 0.9, rx: 0.95, ry: 0.78 });
+  }
   for (const w of R.folk.list) {
     const len = w.x1 - w.x0, t = R.reduced ? w.off * len : (now / 1000) * w.speed + w.off * len, ph = ((t % (2 * len)) + 2 * len) % (2 * len);
     w.x = w.x0 + (ph < len ? ph : 2 * len - ph); w.face = ph < len ? 'right' : 'left'; w.step = t * 4.5;
     // Passers-by give way: within 1.8 tiles of the player or a neighbour they drift up to 1.4 tiles to the far side,
-    // and one that would still overlap is not drawn (render-only walkers never stand in someone's sprite).
+    // step cleanly around lamp posts, STREET_PROPS, TOWN_DECO, and fixed fund/sign props, and hide if still overlapping.
     w.y = w.y0; w.hide = false;
     for (const o of obs) { const dx = Math.abs(w.x - o.x), dy = w.y0 - o.y; if (dx < 1.8 && Math.abs(dy) < 1.6) w.y += (dy >= 0 ? 1 : -1) * 1.4 * (1 - dx / 1.8); }
     for (const l of posts) { const dx = Math.abs(w.x - l.x), dy = w.y - (l.y + 0.05); if (dx < 0.8 && Math.abs(dy) < 0.6) w.y += (dy >= 0 ? 1 : -1) * (0.6 - Math.abs(dy)); } // and step round lamp posts
+    for (const p of props) { const dx = Math.abs(w.x - p.x), dy = w.y - p.y; if (dx < p.rx && Math.abs(dy) < p.ry) w.y += (dy >= 0 ? 1 : -1) * (p.ry - Math.abs(dy) + 0.14); }
+    for (const p of props) if (Math.abs(w.x - p.x) < p.rx - 0.12 && Math.abs(w.y - p.y) < p.ry - 0.1) w.hide = true;
     for (const o of obs) if (Math.abs(w.x - o.x) < 0.95 && Math.abs(w.y - o.y) < 1.3) w.hide = true; // a figure is 1.5 tiles tall
   }
+  R.lastFolk = R.folk.list.filter((w) => !w.hide).map((w) => ({ id: w.id, x: w.x, y: w.y }));
   return R.folk.list.filter((w) => !w.hide);
 }
 

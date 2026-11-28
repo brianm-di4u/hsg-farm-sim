@@ -121,6 +121,10 @@ export function describeTargetAction(gm) {
   }
   const o = sim.objAt(gm, t.x, t.y);
   if (o) {
+    if (o.t === 'yard') {
+      const label = { wagon: 'Inspect farm wagon', modelA: 'Inspect Model A truck', tractor: 'Inspect farm tractor', greenhouse: 'Inspect greenhouse' }[o.k] || 'Inspect yard gear';
+      return { action: 'talk', text: label };
+    }
     const m = { bin: 'Ship items', trough: 'Feed and collect', sign: 'Read the sign', fund: 'Restoration fund', chest: 'Open chest' }[o.t];
     if (m) return { action: 'talk', text: m };
   }

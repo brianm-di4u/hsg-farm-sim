@@ -163,6 +163,12 @@ export function buildWorld(seed, ch, opts = {}) {
     fixed.push({ x: TROUGH.x, y: TROUGH.y, t: 'trough' });
     fixed.push({ x: 38, y: 12, t: 'sign', k: 'ridgeTrail' });
   }
+  // Tight collidable footprints for centerpiece era yard props (wagon, Model A, tractor, greenhouse)
+  // strictly inside x=9..11, y=9..10 (inside y=8..11, keeping y=12..13 travel lane 100% clear per CD-WF1-08).
+  const YARD_PROP = { 2: 'wagon', 3: 'wagon', 4: 'modelA', 5: 'tractor', 6: 'greenhouse' };
+  if (YARD_PROP[ch]) {
+    for (let y = 9; y <= 10; y++) for (let x = 9; x <= 11; x++) fixed.push({ x, y, t: 'yard', k: YARD_PROP[ch] });
+  }
   if (ch === 6) fixed.push({ x: 36, y: 12, t: 'fund' });
   if (ch >= 2) {
     for (let x = PEN.x0 - 1; x <= PEN.x1 + 1; x++) for (const y of [PEN.y0 - 1, PEN.y1 + 1]) if (!(x === TROUGH.x && y === TROUGH.y)) fixed.push({ x, y, t: 'pen' });
