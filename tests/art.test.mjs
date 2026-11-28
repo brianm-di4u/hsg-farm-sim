@@ -719,6 +719,8 @@ export const tests = [
       const big = man.filter(([, w, h]) => Math.max(w, h) > 32);
       t.expect(man.length >= 70, `${man.length} packed icon-* sprites`);
       t.equal(big.length, 0, `every icon-* fits 32x32 (${big.map((b) => b.join(':')).join(', ')})`);
+      const off = man.filter(([, w, h]) => Math.max(w, h) !== 32);
+      t.equal(off.length, 0, `every icon-* has a 32 px long side, so contain never rescales it (${off.map((b) => b.join(':')).join(', ')})`);
       const coin = man.find(([n]) => n === 'icon-coin'), acorn = man.find(([n]) => n === 'icon-acorn');
       t.expect(coin && Math.max(coin[1], coin[2]) >= 28 && acorn && Math.max(acorn[1], acorn[2]) >= 28, `survey-shrunk coin/forage icons now pack at UI size (coin ${coin?.[1]}x${coin?.[2]}, acorn ${acorn?.[1]}x${acorn?.[2]})`);
       await chapter(t, 2, { at: 'town', time: 660 });
@@ -729,6 +731,7 @@ export const tests = [
         for (const im of document.querySelectorAll('.slot img:not(.pxnum):not(.ic-crop), .li img:not(.ic-crop), .row img.big')) {
           if (!im.complete || !im.naturalWidth) continue;
           const r = im.getBoundingClientRect(), cs = getComputedStyle(im);
+          if (!r.width || !r.height) continue; // not displayed (e.g. the hotbar behind a modal)
           const k = Math.min(r.width / im.naturalWidth, r.height / im.naturalHeight);
           out.push({ icon: im.dataset.icon || im.getAttribute('src'), fit: cs.objectFit, bw: r.width, bh: r.height, nw: im.naturalWidth, nh: im.naturalHeight, k });
         }

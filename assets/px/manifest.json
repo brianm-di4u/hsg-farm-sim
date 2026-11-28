@@ -832,7 +832,7 @@
   },
   "icon-axe": {
    "file": "px/32/icon-axe.png",
-   "h": 31,
+   "h": 32,
    "w": 24
   },
   "icon-basket": {
@@ -907,7 +907,7 @@
   },
   "icon-corn": {
    "file": "px/32/icon-corn.png",
-   "h": 31,
+   "h": 32,
    "w": 24
   },
   "icon-cornmeal": {
@@ -942,7 +942,7 @@
   },
   "icon-emptyjug": {
    "file": "px/32/icon-emptyjug.png",
-   "h": 31,
+   "h": 32,
    "w": 23
   },
   "icon-feed": {
@@ -962,7 +962,7 @@
   },
   "icon-goatmilk": {
    "file": "px/32/icon-goatmilk.png",
-   "h": 31,
+   "h": 32,
    "w": 17
   },
   "icon-greens": {
@@ -987,7 +987,7 @@
   },
   "icon-hickory": {
    "file": "px/32/icon-hickory.png",
-   "h": 31,
+   "h": 32,
    "w": 29
   },
   "icon-hoe": {
@@ -997,7 +997,7 @@
   },
   "icon-hops": {
    "file": "px/32/icon-hops.png",
-   "h": 31,
+   "h": 32,
    "w": 23
   },
   "icon-hotwater": {
@@ -1042,7 +1042,7 @@
   },
   "icon-okra": {
    "file": "px/32/icon-okra.png",
-   "h": 31,
+   "h": 32,
    "w": 24
   },
   "icon-peanut": {
@@ -1077,7 +1077,7 @@
   },
   "icon-preserves": {
    "file": "px/32/icon-preserves.png",
-   "h": 31,
+   "h": 32,
    "w": 29
   },
   "icon-quartz": {
@@ -1087,7 +1087,7 @@
   },
   "icon-radish": {
    "file": "px/32/icon-radish.png",
-   "h": 31,
+   "h": 32,
    "w": 19
   },
   "icon-rod": {
@@ -1097,12 +1097,12 @@
   },
   "icon-scythe": {
    "file": "px/32/icon-scythe.png",
-   "h": 31,
+   "h": 32,
    "w": 24
   },
   "icon-seedpacket": {
    "file": "px/32/icon-seedpacket.png",
-   "h": 31,
+   "h": 32,
    "w": 24
   },
   "icon-shingles": {
@@ -1192,7 +1192,7 @@
   },
   "icon-wheat": {
    "file": "px/32/icon-wheat.png",
-   "h": 31,
+   "h": 32,
    "w": 22
   },
   "icon-whetstone": {

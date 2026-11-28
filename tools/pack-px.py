@@ -205,6 +205,16 @@ def pack_icon(src, args):
         if max(nxt.shape[:2]) > ICON_MAX:
             break
         tw, out = tw + 1, nxt
+    # Some sources jump from 31 to 33 px between widths: pad the longer side with transparent pixels to exactly
+    # ICON_MAX (top rows for a tall icon, both sides for a wide one), so object-fit: contain in a 32 px box draws it
+    # at 1:1 instead of stretching it by 32/31.
+    h, w = out.shape[:2]
+    if max(h, w) < ICON_MAX:
+        if h >= w:
+            out = np.pad(out, ((ICON_MAX - h, 0), (0, 0), (0, 0)))
+        else:
+            d = ICON_MAX - w
+            out = np.pad(out, ((0, 0), (d // 2, d - d // 2), (0, 0)))
     return out
 
 
