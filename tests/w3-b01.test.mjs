@@ -75,4 +75,52 @@ export const tests = [
       t.expect(q.useT < -1e8, 'and the pose is back to idle');
     },
   },
+  {
+    name: 'W4-P-N03 the era wipe takes no input, and F eats inside the tick',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 1);
+      await t.game('act', 'fill', [['blackberry', 3]]);
+      await t.game('act', 'selectItem', 'blackberry');
+      await t.game('setState', { energy: 40 });
+      // F only queues the meal; the tick eats it (a DOM handler never changes the sim).
+      const f = await t.page.evaluate(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f' }));
+        const r = { energy: window.__vovApp.gm.S.energy, queue: window.__vovApp.queue.map((a) => a.k) };
+        window.__game.step(1);
+        r.after = window.__vovApp.gm.S.energy;
+        return r;
+      });
+      t.equal(f.energy, 40, 'pressing F does not eat inside the key handler');
+      t.equal(f.queue.join(','), 'eat', 'F queues an eat action');
+      t.equal(f.after, 50, 'the next tick eats the blackberries (+10)');
+
+      // Input pressed before the wipe is dropped when it starts.
+      await t.game('act', 'completeGoals');
+      await t.page.evaluate(() => { window.__vovApp.queue.push({ k: 'use' }); window.__vovApp.held.add('ArrowLeft'); window.__vovApp.pad.x = 1; });
+      await t.game('act', 'turnEra');
+      let s = await t.state();
+      t.expect(s.wipe, 'the era wipe is running');
+      const pre = await t.page.evaluate(() => ({ q: window.__vovApp.queue.length, held: window.__vovApp.held.size, pad: window.__vovApp.pad.x }));
+      t.equal(pre.q + pre.held + pre.pad, 0, 'starting the wipe clears the queue, held keys and the pad');
+
+      // Every input during the wipe is ignored: keys, canvas taps, the wheel and the touch buttons.
+      const during = await t.page.evaluate(() => {
+        const app = window.__vovApp, S = app.gm.S, sel0 = S.sel, e0 = S.energy, inv0 = JSON.stringify(S.inv);
+        for (const code of ['KeyI', 'KeyL', 'Escape', 'KeyF', 'Digit3', 'KeyR', 'KeyQ', 'Space', 'KeyE', 'ArrowLeft']) window.dispatchEvent(new KeyboardEvent('keydown', { code, cancelable: true }));
+        const view = document.getElementById('view'), r = view.getBoundingClientRect();
+        view.dispatchEvent(new PointerEvent('pointerdown', { clientX: r.left + r.width * 0.7, clientY: r.top + r.height * 0.4, bubbles: true }));
+        view.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
+        for (const id of ['btn-a', 'btn-b']) document.getElementById(id).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+        return { modal: app.ui.modal, queue: app.queue.length, held: app.held.size, autoPath: !!S.autoPath, sel: S.sel === sel0, energy: S.energy === e0, inv: JSON.stringify(S.inv) === inv0 };
+      });
+      t.equal(during.modal, null, 'no modal opens behind the wipe');
+      t.equal(during.queue + during.held, 0, 'no action or movement is queued during the wipe');
+      t.expect(!during.autoPath, 'a canvas tap does not start a walk during the wipe');
+      t.expect(during.sel && during.energy && during.inv, 'the hotbar, energy and pack are untouched during the wipe');
+      await t.game('act', 'endWipe');
+      s = await t.state();
+      t.equal(s.modal, 'card', 'the next chapter opens on its intro card');
+    },
+  },
 ];

@@ -305,6 +305,7 @@ function startWipe(from, to, done) {
   const c = document.getElementById('wipe');
   if (scene.R.reduced) { c.hidden = true; done(); return; }
   c.hidden = false;
+  app.queue.length = 0; app.held.clear(); app.pad.x = app.pad.y = 0; // W4-P-N03: nothing pressed before the wipe fires after it
   c.width = Math.round(c.clientWidth * scene.R.dpr) || window.innerWidth; c.height = Math.round(c.clientHeight * scene.R.dpr) || window.innerHeight;
   const a = document.createElement('canvas'); a.width = c.width; a.height = c.height; scene.vista(a.getContext('2d'), a.width, a.height, from);
   const b = document.createElement('canvas'); b.width = c.width; b.height = c.height; scene.vista(b.getContext('2d'), b.width, b.height, to);
@@ -465,6 +466,7 @@ function tickOnce() {
     if (app.ui.modal) continue;
     if (a.k === 'use') doUse(a.at);
     else if (a.k === 'talk') doTalk();
+    else if (a.k === 'eat') { const s = sim.selected(gm.S); if (s) sim.eat(gm, s.id); }
     drainEvents();
   }
   if (app.ui.modal || app.fx.wipe) return;
@@ -483,6 +485,7 @@ function keyAction(code) {
 }
 function onKeyDown(e) {
   unlock();
+  if (app.fx.wipe) { if (keyAction(e.code) || /^Digit[1-8]$/.test(e.code)) e.preventDefault(); return; } // W4-P-N03: the era wipe takes no input
   if (app.ui.rebinding) {
     e.preventDefault();
     const a = app.ui.rebinding;
@@ -527,7 +530,7 @@ function onKeyDown(e) {
     case 'up': case 'down': case 'left': case 'right': app.held.add(e.code); break;
     case 'use': app.queue.push({ k: 'use' }); break;
     case 'talk': app.queue.push({ k: 'talk' }); break;
-    case 'eat': { const s = sim.selected(app.gm.S); if (s) { sim.eat(app.gm, s.id); drainEvents(); } break; }
+    case 'eat': app.queue.push({ k: 'eat' }); break; // eaten inside tickOnce, never from the DOM handler
     case 'prev': app.gm.S.sel = (app.gm.S.sel + sim.HOTBAR - 1) % sim.HOTBAR; break;
     case 'next': app.gm.S.sel = (app.gm.S.sel + 1) % sim.HOTBAR; break;
     case 'inv': openModal('inventory'); break;
@@ -539,7 +542,7 @@ function onKeyUp(e) { app.held.delete(e.code); }
 
 function canvasPointer(e) {
   unlock();
-  if (app.ui.scene !== 'game' || app.ui.modal || !app.gm) return;
+  if (app.ui.scene !== 'game' || app.ui.modal || app.fx.wipe || !app.gm) return;
   const rect = e.target.getBoundingClientRect();
   const t = scene.screenToTile(e.clientX - rect.left, e.clientY - rect.top);
   const gm = app.gm, p = gm.S.player;
@@ -597,8 +600,8 @@ function setupTouch() {
   pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
   const end = (e) => { if (e.pointerId !== id) return; id = null; app.pad.x = app.pad.y = 0; knob.style.transform = ''; };
   pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
-  document.getElementById('btn-a').addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); if (!app.ui.modal) app.queue.push({ k: 'use' }); });
-  document.getElementById('btn-b').addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); if (!app.ui.modal) app.queue.push({ k: 'talk' }); });
+  document.getElementById('btn-a').addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); if (!app.ui.modal && !app.fx.wipe) app.queue.push({ k: 'use' }); });
+  document.getElementById('btn-b').addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); if (!app.ui.modal && !app.fx.wipe) app.queue.push({ k: 'talk' }); });
 }
 
 // ---------- clicks on UI ----------
@@ -949,7 +952,7 @@ function boot() {
     }
   });
   document.getElementById('view').addEventListener('pointerdown', canvasPointer);
-  document.getElementById('view').addEventListener('wheel', (e) => { if (app.gm && !app.ui.modal && app.ui.scene === 'game') { app.gm.S.sel = (app.gm.S.sel + (e.deltaY > 0 ? 1 : sim.HOTBAR - 1)) % sim.HOTBAR; e.preventDefault(); } }, { passive: false });
+  document.getElementById('view').addEventListener('wheel', (e) => { if (app.gm && !app.ui.modal && !app.fx.wipe && app.ui.scene === 'game') { app.gm.S.sel = (app.gm.S.sel + (e.deltaY > 0 ? 1 : sim.HOTBAR - 1)) % sim.HOTBAR; e.preventDefault(); } }, { passive: false });
   document.getElementById('app').addEventListener('click', onClick);
   window.addEventListener('resize', () => { scene.resize(); app.lastRenderTitle = false; app.dirty = true; layoutVisibility(); });
   if (window.matchMedia) window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', applySettings);
