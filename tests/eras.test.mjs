@@ -140,4 +140,64 @@ export const tests = [
       t.equal((await t.state()).modal, null, 'turnEra() is a no-op once S.finished is true');
     },
   },
+  {
+    name: 'W1-S1-03 Vale Family Chronicle finale, S.stats.shipped, and commemorative S.chronicle ledger',
+    async run(t) {
+      // 1) S.stats.shipped increments on both direct shop sell and overnight bin shipping (W1-P-N04).
+      await chapter(t, 1, { at: 'farmDoor' });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'corn', n: 5 }, { id: 'radish', n: 4 }] });
+      await t.game('act', 'sell', 'corn', 2);
+      let s = await t.state();
+      t.equal(s.stats.shipped, 2, 'direct shop sell increments S.stats.shipped');
+      await t.game('act', 'ship', 'radish', 4);
+      await t.game('act', 'sleepSkip');
+      s = await t.state();
+      t.equal(s.stats.shipped, 6, 'overnight bin sleep increments S.stats.shipped');
+
+      // 2) Completing Ch 1 records a commemorative S.chronicle entry without passive stat-buff power creep (CD-WF1-03).
+      const maxEBefore = s.maxEnergy;
+      await t.game('act', 'completeGoals');
+      await t.game('act', 'turnEra');
+      await t.game('act', 'endWipe');
+      await t.game('act', 'closeAll');
+      s = await t.state();
+      t.equal(s.ch, 2, 'turned to Ch 2');
+      t.equal(s.maxEnergy, maxEBefore, 'S.chronicle adds zero maxEnergy buff (CD-WF1-03)');
+      t.expect(s.chronicle.some((c) => c.ch === 1 && c.who === 'Ada Vale' && c.year === 1807), 'Ch 1 chronicle entry recorded');
+
+      // 3) Finishing Ch 6 displays the Vale Family Chronicle celebrating Ada through Sam with all lifetime stats & Almanac/84.
+      await chapter(t, 6);
+      await t.game('setState', {
+        totalDays: 108,
+        stats: { harvested: 412, shipped: 389, caught: 47, earned: 18450 },
+        chronicle: [
+          { ch: 1, year: 1807, who: 'Ada Vale', title: 'Steam Valley', days: 17, earned: 1240 },
+          { ch: 2, year: 1871, who: 'Caleb Vale', title: 'The Reservation', days: 18, earned: 3120 },
+          { ch: 3, year: 1886, who: 'Nora Vale', title: 'Golden Age of the Row', days: 19, earned: 2980 },
+          { ch: 4, year: 1931, who: 'Ray Vale', title: 'The Open Town', days: 18, earned: 3410 },
+          { ch: 5, year: 1955, who: 'June Vale', title: 'Mid-Century', days: 17, earned: 3820 },
+        ],
+        almanac: ['f-calfait', 'f-prudhomme', 'f-superior', 'f-quapaw-spa'],
+      });
+      await t.game('act', 'completeGoals');
+      await t.game('act', 'goto', 'farmDoor', 'up');
+      await t.game('act', 'interact');
+      await click(t, 'sleepturn');
+      await click(t, 'cardnext'); // morning summary -> closing history card
+      await click(t, 'cardnext'); // closing history card -> Vale Family Chronicle finale
+      s = await t.state();
+      t.expect(s.finished, 'Ch 6 finished');
+      t.equal(s.chronicle.length, 6, 'all 6 chapters recorded in S.chronicle');
+      const txt = await t.page.textContent('#screen');
+      t.expect(/Vale Family Chronicle/i.test(txt) && /through the ages/i.test(txt) && /free play/i.test(txt), 'finale header and free play prompt present');
+      for (const who of ['Ada Vale', 'Caleb Vale', 'Nora Vale', 'Ray Vale', 'June Vale', 'Sam Vale']) {
+        t.expect(txt.includes(who), `finale celebrates ${who}`);
+      }
+      t.expect(/109/.test(txt) && /412/.test(txt) && /389/.test(txt) && /47/.test(txt) && /\$18,450/.test(txt), `finale renders totalDays/harvested/shipped/caught/earned (${txt.slice(0, 260)})`);
+      t.expect(/8\/84/.test(txt), `finale renders Almanac progress out of 84 (${txt.match(/\d+\/\d+/)?.[0]})`);
+      await t.shot('55b-vale-chronicle');
+      await t.checkLayout();
+      await click(t, 'cardnext');
+    },
+  },
 ];

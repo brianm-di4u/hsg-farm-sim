@@ -263,7 +263,24 @@ function doTurn() {
   if (!r) return;
   play('era');
   if (r.to == null) {
-    openModal('card', { kicker: 'The end of the story', title: 'The valley through the ages', paras: ['Six generations of the Vale family worked the same creek-bottom farm, from a trapper\'s trail in 1807 to a farmers\' market in 2026.', 'The farm stays open: keep playing in free play, or start again from the title screen.'], facts: [], button: 'Keep farming' });
+    const S = gm.S;
+    const st = S.stats || { shipped: 0, earned: 0, caught: 0, harvested: 0 };
+    openModal('card', {
+      kicker: 'Vale Family Chronicle · 1807–2026',
+      title: 'The valley through the ages',
+      paras: [
+        'Six generations of the Vale family worked the same Gulpha Creek homestead—from Ada\'s 1807 flatboat landing to Sam\'s 2026 farmers\' market.',
+        'The farm stays open: keep tending the valley in free play, or start a new chronicle from the title screen.',
+      ],
+      chronicle: {
+        totalDays: S.totalDays || 0,
+        stats: { harvested: st.harvested || 0, shipped: st.shipped || 0, caught: st.caught || 0, earned: Math.round(st.earned || 0) },
+        almanac: (S.almanac || []).length,
+        entries: (S.chronicle || []).map((c) => ({ ...c })),
+      },
+      facts: [],
+      button: 'Keep farming',
+    });
     saveGame();
     return;
   }
@@ -734,7 +751,7 @@ function compact() {
     npcs: Object.entries(S.npcs).map(([id, n]) => ({ id, x: +n.x.toFixed(2), y: +n.y.toFixed(2), tx: Math.floor(n.x), ty: Math.floor(n.y - 0.1), place: n.place, hidden: n.hidden, pts: n.pts, hearts: sim.hearts(n.pts) })),
     quests: Object.entries(S.quests).map(([id, st]) => ({ id, done: st.done, goal: !!sim.QUEST[id].goal, progress: sim.questProgress(gm, sim.QUEST[id]) })),
     goalsDone: sim.goalsDone(S), goalsDoneCount: sim.goalsDoneCount(S), midpoint: sim.chapterMidpoint(S), fundStage: sim.fundMilestone(S.cstats?.donated || 0)?.at || 0, doorBeacon: sim.goalsDone(S) && !S.finished, canTurn: sim.goalsDone(S) && !S.finished, fishing: S.fishing ? { ...S.fishing } : null, ripples: Object.entries(S.ripples || {}).map(([k, water]) => { const [x, y] = k.split(',').map(Number); return { x, y, water }; }), animals: S.animals.length, trough: S.trough, penOut: S.penOut,
-    almanac: S.almanac.length, almanacIds: S.almanac, chapterEarned: S.chapterEarned, houseStyle: S.houseStyle, flags: S.flags, springDraws: { hot: S.springDraws?.hot || 0, cold: S.springDraws?.cold || 0 }, summary: S.summary, finished: S.finished,
+    almanac: S.almanac.length, almanacIds: S.almanac, stats: { ...(S.stats || { shipped: 0, earned: 0, caught: 0, harvested: 0 }) }, chronicle: (S.chronicle || []).map((c) => ({ ...c })), chapterEarned: S.chapterEarned, houseStyle: S.houseStyle, flags: S.flags, springDraws: { hot: S.springDraws?.hot || 0, cold: S.springDraws?.cold || 0 }, summary: S.summary, finished: S.finished,
     places: gm.world.places, buildings: gm.world.buildings.map((b) => ({ id: b.id, type: b.type, x: b.x, y: b.y, w: b.w, h: b.h, front: b.front, label: b.label })),
     chunkBakes: scene.R.chunkBakes, bakeMs: +(scene.R.bakeMs || 0).toFixed(1), bakeLog: (scene.R.bakeLog || []).slice(), crispLog: (scene.R.crispLog || []).slice(), artLoaded: ART.loaded, artPending: ART.pending, artFailed: ART.failed.slice(), artTotal: allNames().length, vectorFallback: [...scene.R.fallback],
     painted: { terrain: terrainReady(), people: PA.peopleReady(), buildings: gm.world.buildings.filter((b) => PA.buildingSprite(S.ch, b, scene.R.u)).length }, frames: scene.R.frames, particles: scene.R.particles.length, frameMs: +(app.frameMs || 0).toFixed(2), srText: document.getElementById('sr').textContent, cam: { ...scene.R.cam }, autoPath: S.autoPath ? S.autoPath.length : 0,

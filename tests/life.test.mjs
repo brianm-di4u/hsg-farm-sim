@@ -438,4 +438,80 @@ export const tests = [
       t.equal(b.state, null, 'Ch 6 Marcus heart cue clears once c6-friends is complete');
     },
   },
+  {
+    name: 'W1-S1-03 all 18 NPCs have distinct voiced quest-thanks and gift reactions preserving lights up',
+    viewports: ['desktop'],
+    async run(t) {
+      // 1) Test live voiced gift reactions across eras (Ch 1 Josiah, Ch 4 Sal, Ch 6 Priya) preserving 'lights up' on love.
+      await chapter(t, 1, { at: 'tradeCamp', time: 700 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'hickory', n: 1 }, { id: 'corn', n: 1 }, { id: 'wood', n: 1 }, { id: 'acorn', n: 1 }] });
+      const jLove = await t.game('act', 'give', 'josiah', 'hickory');
+      t.expect(/lights up/.test(jLove.text) && !/"I love this!"/.test(jLove.text), `Josiah love reaction is voiced and keeps 'lights up': ${jLove.text}`);
+      await t.game('act', 'sleepSkip');
+      const jLike = await t.game('act', 'give', 'josiah', 'corn');
+      t.expect(!/"Thank you\."/.test(jLike.text), `Josiah like reaction is voiced: ${jLike.text}`);
+      await t.game('act', 'sleepSkip');
+      const jNeut = await t.game('act', 'give', 'josiah', 'wood');
+      t.expect(!/"That's kind of you\."/.test(jNeut.text), `Josiah neutral reaction is voiced: ${jNeut.text}`);
+      await t.game('act', 'sleepSkip');
+      const jDis = await t.game('act', 'give', 'josiah', 'acorn');
+      t.expect(!/"Oh\. Well\."/.test(jDis.text), `Josiah dislike reaction is voiced: ${jDis.text}`);
+
+      // 2) Live voiced quest-thanks on Margaux's Ch 1 delivery and Priya's Ch 6 delivery.
+      await chapter(t, 1, { at: 'tradeCamp', time: 700 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'corn', n: 10 }, { id: 'squash', n: 4 }, { id: 'bream', n: 5 }] });
+      const mRes = await t.game('act', 'talk', 'margaux');
+      const mLine = mRes.lines[0] || '';
+      t.expect(/Magnifique!/.test(mLine) && /\(\+\$120\)/.test(mLine) && !/Here, this is yours\./.test(mLine), `Margaux quest-thanks is voiced with reward: ${mLine}`);
+      await t.game('act', 'closeAll');
+
+      // 3) Check every one of the 18 NPCs across chapters 1..6 via live give() for love + dislike uniqueness.
+      const seenLove = new Set();
+      const seenDislike = new Set();
+      const SAMPLE = [
+        [1, 'josiah', 'hickory', 'acorn'],
+        [1, 'margaux', 'novaculite', 'pineknot'],
+        [1, 'ezra', 'tea', 'stone'],
+        [2, 'corinna', 'cornmeal', 'charcoal'],
+        [2, 'amos', 'staves', 'greens'],
+        [2, 'lucius', 'coldwater', 'hay'],
+        [3, 'duval', 'strawberry', 'acorn'],
+        [3, 'hattie', 'tea', 'charcoal'],
+        [3, 'walt', 'milk', 'greens'],
+        [4, 'ora', 'goatmilk', 'hay'],
+        [4, 'sal', 'pepper', 'greens'],
+        [4, 'june', 'peanut', 'stone'],
+        [5, 'lorraine', 'watermelon', 'hay'],
+        [5, 'ambry', 'sweetcorn', 'charcoal'],
+        [5, 'rusty', 'watermelon', 'quartz'],
+        [6, 'priya', 'hops', 'hay'],
+        [6, 'marcus', 'heirloom', 'stone'],
+        [6, 'jo', 'blueberry', 'hay'],
+      ];
+      let curCh = 0;
+      for (const [ch, id, loveId, disId] of SAMPLE) {
+        if (ch !== curCh) { await chapter(t, ch); curCh = ch; }
+        await t.game('setState', { inv: [{ id: 'hoe' }, { id: loveId, n: 1 }, { id: disId, n: 1 }] });
+        const rl = await t.game('act', 'give', id, loveId);
+        t.equal(rl.reaction, 'love', `${id} loves ${loveId}`);
+        t.expect(/lights up/.test(rl.text) && !/"I love this!"/.test(rl.text), `${id} voiced love keeps 'lights up': ${rl.text}`);
+        seenLove.add(rl.text);
+        await t.game('act', 'sleepSkip');
+        const rd = await t.game('act', 'give', id, disId);
+        t.equal(rd.reaction, 'dislike', `${id} dislikes ${disId}`);
+        t.expect(!/"Oh\. Well\."/.test(rd.text), `${id} voiced dislike: ${rd.text}`);
+        seenDislike.add(rd.text);
+      }
+      t.equal(seenLove.size, 18, `all 18 NPCs have unique love reactions (${seenLove.size})`);
+      t.equal(seenDislike.size, 18, `all 18 NPCs have unique dislike reactions (${seenDislike.size})`);
+
+      // 4) Chapter 6 Priya voiced quest-thanks.
+      await chapter(t, 6);
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'hops', n: 10 }, { id: 'wheat', n: 10 }] });
+      const pRes = await t.game('act', 'talk', 'priya');
+      const pLine = pRes.lines[0] || '';
+      t.expect(/Vale Creek batch/.test(pLine) && !/Here, this is yours\./.test(pLine), `Priya quest-thanks is voiced: ${pLine}`);
+      await t.game('act', 'closeAll');
+    },
+  },
 ];

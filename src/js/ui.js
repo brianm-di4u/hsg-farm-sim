@@ -753,9 +753,35 @@ export function signScreen(kind, gm) {
   }
 }
 export function cardScreen(card) {
+  let chronHtml = '';
+  if (card.chronicle) {
+    const ch = card.chronicle;
+    const st = ch.stats || {};
+    const byCh = new Map((ch.entries || []).map((e) => [e.ch, e]));
+    const totalFacts = FACT.size || 84;
+    const stats = [
+      ['Days farmed', (ch.totalDays || 0).toLocaleString('en-US')],
+      ['Harvested', (st.harvested || 0).toLocaleString('en-US')],
+      ['Shipped', (st.shipped || 0).toLocaleString('en-US')],
+      ['Fish caught', (st.caught || 0).toLocaleString('en-US')],
+      ['Total earned', money(st.earned || 0)],
+      ['Almanac', `${ch.almanac || 0}/${totalFacts}`],
+    ];
+    const eraRows = D.CHAPTERS.slice(1).map((C) => {
+      const rec = byCh.get(C.n);
+      const meta = rec ? `${rec.days}d · ${money(rec.earned)}` : C.title;
+      return `<li class="chron-era"><b>${C.year} · ${esc(C.who)}</b><span class="small muted">${esc(meta)}</span></li>`;
+    }).join('');
+    chronHtml = `<div class="chronicle">
+      <div class="chron-stats">${stats.map(([k, v]) => `<div class="chron-stat"><span class="small muted">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
+      <h3>Six generations of Vale stewards</h3>
+      <ul class="chron-eras">${eraRows}</ul>
+    </div>`;
+  }
   show(`<div class="panel" style="max-width:38rem" role="dialog" aria-label="${esc(card.title)}">
     ${card.kicker ? `<div class="card-era">${esc(card.kicker)}</div>` : ''}<h2>${esc(card.title)}</h2>
     ${(card.paras || []).map((p) => `<p>${esc(p)}</p>`).join('')}
+    ${chronHtml}
     ${(card.facts || []).map(factHtml).join('')}
     ${card.note ? `<p class="small muted">${esc(card.note)}</p>` : ''}
     <div class="row" style="justify-content:flex-end"><button class="btn primary" data-act="cardnext" data-focus>${esc(card.button || 'Continue')}</button></div></div>`);

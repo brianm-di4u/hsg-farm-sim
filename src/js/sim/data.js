@@ -269,6 +269,13 @@ export const PEOPLE = {
     look: { shirt: '#6a5a3a', pants: '#4a3a2a', hat: 'cap-fur', hair: '#6a6a6a', skin: 1, beard: true },
     sched: [[360, 'josiahHome'], [450, 'creek'], [690, 'tradeCamp'], [840, 'ridge'], [1080, 'josiahHome']],
     gifts: { love: ['hickory', 'catfish'], like: ['kind:fish', 'corn', 'tea'], dislike: ['acorn'] },
+    thanks: 'Good work, Ada. You hold your own on this creek—take your share.',
+    react: {
+      love: 'Josiah lights up. "Now that\'s creek-country gold—best thing you could\'ve brought me."',
+      like: 'Josiah nods with a grin. "Mighty fine. That\'ll keep me going on the ridge trail."',
+      neutral: 'Josiah tips his fur cap. "Much obliged, Ada. Useful enough around camp."',
+      dislike: 'Josiah squints at it. "Got plenty of those lying under every tree out here."',
+    },
     mid: 'You\'re making a real homestead out of that creek bottom, Ada. Folks coming up the trail are already asking about your place.',
     lines: [
       { h: 0, t: 'Name\'s Josiah. I trap up and down this creek. Folks come for the hot water and stay a week in my spare cabin.' },
@@ -282,6 +289,13 @@ export const PEOPLE = {
     look: { shirt: '#2b4c6b', pants: '#5a3a3a', hat: 'scarf', hair: '#2a1a12', dress: true, skin: 2 },
     sched: [[360, 'margauxHome'], [480, 'tradeCamp'], [1020, 'creek'], [1140, 'margauxHome']],
     gifts: { love: ['whetstone', 'novaculite'], like: ['squash', 'hickory', 'kind:fish'], dislike: ['pineknot'] },
+    thanks: 'Magnifique! My flatboat rides low and proud with this load—here is your coin.',
+    react: {
+      love: 'Margaux lights up. "Oh, très bien! Downriver buyers would fight over this, and I\'m keeping it."',
+      like: 'Margaux smiles warmly. "A smart choice, Ada. Good trade goods are always welcome."',
+      neutral: 'Margaux tucks it into her satchel. "Merci. A fair gift from a fair neighbor."',
+      dislike: 'Margaux wrinkles her nose. "Non, non—keep the pitch and splinters off my ledger."',
+    },
     mid: 'Half the valley is talking about the Vale farm now. Keep this pace up and you\'ll outgrow my trade boat.',
     lines: [
       { h: 0, t: 'Bonjour. I trade up and down the river: seed, salt, jugs. I buy what grows and what swims.' },
@@ -295,6 +309,13 @@ export const PEOPLE = {
     look: { shirt: '#c8c0b0', pants: '#5a5a5a', hat: 'brim', hair: '#a89a8a', skin: 0 },
     sched: [[360, 'ezraHome'], [480, 'soak'], [660, 'springs'], [900, 'tradeCamp'], [1020, 'soak'], [1110, 'ezraHome']],
     gifts: { love: ['tea', 'hotwater'], like: ['greens', 'radish', 'beans'], dislike: ['stone'] },
+    thanks: 'Bless you, Ada—a dry roof over my aching bones is worth more than silver.',
+    react: {
+      love: 'Ezra lights up. "Just what my joints were praying for! You\'ve got a healer\'s instinct."',
+      like: 'Ezra sighs happily. "That\'s gentle on an old traveler. Thank you kindly."',
+      neutral: 'Ezra adjusts his brimmed hat. "Thoughtful of you to think of me between chores."',
+      dislike: 'Ezra winces softly. "My knees already feel heavy as gravel without carrying more."',
+    },
     mid: 'I can smell woodsmoke and turned earth all the way from the pools. You\'re giving this valley roots, Ada.',
     lines: [
       { h: 0, t: 'My joints ache, so I came a long way to sit in hot water. The hut I\'m in leaks.' },
@@ -308,6 +329,13 @@ export const PEOPLE = {
     look: { shirt: '#6a3a5a', pants: '#3a2a3a', hat: 'bonnet', hair: '#4a2a1a', dress: true, apron: '#ddd4c0', skin: 1 },
     sched: [[360, 'inn'], [600, 'store'], [720, 'inn'], [960, 'mill'], [1080, 'inn']],
     gifts: { love: ['cornmeal', 'milk'], like: ['potato', 'cabbage', 'wheat'], dislike: ['charcoal'] },
+    thanks: 'Fresh meal for the supper pans! My boarders will sing your praises—here\'s your pay.',
+    react: {
+      love: 'Corinna lights up. "Oh, Caleb, straight to my kitchen shelf! Nothing beats farm-fresh for the table."',
+      like: 'Corinna smooths her apron. "That\'ll stretch tonight\'s stew nicely. Thank you, dear."',
+      neutral: 'Corinna sets it by the pantry. "How polite of you to stop by Valley Street with this."',
+      dislike: 'Corinna waves it away from her linen. "Keep that soot out of my boardinghouse, please."',
+    },
     mid: 'Every boarder at my table knows the Vale name now, Caleb. Valley Street runs steadier when your wagon rolls in.',
     lines: [
       { h: 0, t: 'Twenty-four hotels and boardinghouses in this valley and every one wants cornbread.' },
@@ -320,6 +348,13 @@ export const PEOPLE = {
     look: { shirt: '#5a4a3a', pants: '#2a2a2a', hat: 'brim', hair: '#1a1a1a', skin: 3, beard: true },
     sched: [[360, 'stage'], [540, 'street'], [780, 'stage'], [1020, 'inn'], [1140, 'stage']],
     gifts: { love: ['staves', 'tea'], like: ['shingles', 'corn', 'kind:fish'], dislike: ['greens'] },
+    thanks: 'Tight shingles and straight grain—that\'ll keep the Malvern rain off Valley Street. Your pay, Caleb.',
+    react: {
+      love: 'Amos lights up. "Now you\'re talking! That\'s a real treat after twenty miles of mud and ruts."',
+      like: 'Amos chuckles. "Sturdy stuff. I\'ll stow it right beside the driver\'s box."',
+      neutral: 'Amos tips his hat. "Obliged, neighbor. Better than a broken wheel spoke."',
+      dislike: 'Amos laughs dryly. "Leave the weeds to the horses, Caleb—I eat heartier fare."',
+    },
     mid: 'Even the riders off the Malvern stage are asking whose farm that is by the creek. You\'ve turned a real corner.',
     lines: [
       { h: 0, t: 'Stage to Malvern and back. Most of a day each way when the creeks are up.' },
@@ -332,6 +367,13 @@ export const PEOPLE = {
     look: { shirt: '#f0ece0', pants: '#2a2a3a', hat: 'none', hair: '#8a7a6a', vest: '#2e2a30', skin: 0, glasses: true },
     sched: [[360, 'drug'], [600, 'coldspring'], [780, 'drug'], [1020, 'springs'], [1110, 'drug']],
     gifts: { love: ['coldwater', 'quartz'], like: ['hotwater', 'greens', 'mushroom'], dislike: ['hay'] },
+    thanks: 'Crystal clear and cool as mountain shade! My first crates will carry this water proud—take your pay.',
+    react: {
+      love: 'Lucius lights up. "Remarkable! Pure as anything in my apothecary—truly first-rate, Caleb."',
+      like: 'Lucius polishes his spectacles. "Most promising. I shall examine this closely at the counter."',
+      neutral: 'Lucius gives a measured nod. "A civil gesture. My thanks for calling by the drugstore."',
+      dislike: 'Lucius coughs lightly. "Goodness, hay dust plays havoc with my bottling labels."',
+    },
     mid: 'Business is humming along the street, Caleb, and your farm is right at the heart of it. Keep going.',
     lines: [
       { h: 0, t: 'Hot water heals the bathers. Cold water, sir, can travel. I mean to bottle it.' },
@@ -345,6 +387,13 @@ export const PEOPLE = {
     look: { shirt: '#f4f2ec', pants: '#2a2a2a', hat: 'toque', hair: '#3a2a1a', skin: 1 },
     sched: [[360, 'hotel'], [540, 'store'], [660, 'hotel'], [960, 'street'], [1080, 'hotel']],
     gifts: { love: ['strawberry', 'preserves'], like: ['tomato', 'milk', 'cabbage'], dislike: ['acorn'] },
+    thanks: 'Superbe! Tonight\'s dining room will taste the Ouachitas on every plate—accept your payment, Nora.',
+    react: {
+      love: 'Augustin lights up. "Ah, magnifique! The aroma, the balance—worthy of the grandest table on the Row!"',
+      like: 'Augustin nods approvingly. "Good color, honest flavor. My sous-chefs can work with this."',
+      neutral: 'Augustin sets it on the marble counter. "Merci, Nora. Simple, yet serviceable."',
+      dislike: 'Augustin lifts both hands in dismay. "Non, madame—my guests are bathers, not squirrels!"',
+    },
     mid: 'Word has reached every kitchen on Central Avenue, Nora. With a farm like yours, this valley truly shines.',
     lines: [
       { h: 0, t: 'Three hundred guests and every one expects a Baden-Baden table. I need tomatoes and berries.', fact: 'f-baden-baden' },
@@ -357,6 +406,13 @@ export const PEOPLE = {
     look: { shirt: '#ffffff', pants: '#3a5a7a', hat: 'cap', hatColor: '#f4f2ec', hair: '#1a1210', dress: true, apron: '#f6f4ee', skin: 4 },
     sched: [[360, 'hattieHome'], [450, 'bathhouse'], [780, 'springs'], [840, 'bathhouse'], [1080, 'hattieHome']],
     gifts: { love: ['tea', 'blackberry'], like: ['milk', 'strawberry', 'hotwater'], dislike: ['charcoal'] },
+    thanks: 'Right on time before the afternoon rush—the tanks stay piping hot thanks to you, Nora.',
+    react: {
+      love: 'Hattie lights up. "Oh, Nora, you remembered! After a long shift in the steam room, this is pure comfort."',
+      like: 'Hattie smiles warmly. "That\'s mighty thoughtful of you. I\'ll enjoy this after my shift."',
+      neutral: 'Hattie folds a fresh towel over her arm. "Thank you, Nora. Kind of you to bring it by."',
+      dislike: 'Hattie shakes her head. "Lord knows I scrub enough smudges off bathhouse tile already."',
+    },
     mid: 'Half the Row is talking about your steady work, Nora. Folks can feel the whole town coming into its golden years.',
     lines: [
       { h: 0, t: 'I\'ve worked these tubs eleven years. Hot packs, towels, the timing of it. Bathers come in stiff and walk out loose.' },
@@ -370,6 +426,13 @@ export const PEOPLE = {
     look: { shirt: '#e8e0d0', pants: '#3a3a5a', hat: 'cap', hair: '#a86a3a', skin: 0 },
     sched: [[360, 'depot'], [480, 'ballfield'], [720, 'store'], [840, 'ballfield'], [1080, 'depot']],
     gifts: { love: ['milk', 'picnic'], like: ['potato', 'cabbage', 'wheat'], dislike: ['greens'] },
+    thanks: 'That\'s big-league fuel right there! The club\'ll run twice as hard up the mountain—here\'s your purse.',
+    react: {
+      love: 'Walt lights up. "Home run, Nora! That\'s the exact stuff that keeps a ballclub in fighting shape."',
+      like: 'Walt grins under his cap. "Solid hustle. The boys and I will put this to good use."',
+      neutral: 'Walt tosses it from hand to hand. "Appreciate you swinging by the diamond, Nora."',
+      dislike: 'Walt winces. "Rabbit food? Try feeding that to nine hungry infielders!"',
+    },
     mid: 'The boys on the ballclub swear by your produce, Nora. One more big push and you\'ll have the whole town cheering.',
     lines: [
       { h: 0, t: 'Our boys came south to boil out the winter. Spring training, the papers call it.', fact: 'f-white-stockings' },
@@ -383,6 +446,13 @@ export const PEOPLE = {
     look: { shirt: '#3c9a4a', pants: '#4a5675', hat: 'none', hair: '#c8a060', dress: true, apron: '#efe7d2', skin: 0 },
     sched: [[360, 'court'], [540, 'store'], [660, 'court'], [1020, 'street'], [1110, 'court']],
     gifts: { love: ['goatmilk', 'cheese'], like: ['sweetpotato', 'pepper', 'tomato'], dislike: ['hay'] },
+    thanks: 'Dell\'s already firing up the supper skillet—travelers are gonna rave about this! Here\'s your share, Ray.',
+    react: {
+      love: 'Ora lights up. "Well look at that, Ray! Straight from your farm to our cabins—you spoiled us."',
+      like: 'Ora beams. "Oh, that\'s lovely! Folks off the highway will love smelling this on the stove."',
+      neutral: 'Ora sets it by the porch bell. "Sweet of you to think of Dell and me, Ray."',
+      dislike: 'Ora laughs softly. "Honey, save the barn sweepings for the goats—I just swept the cabins!"',
+    },
     mid: 'Dell says folks driving in for the new lake keep asking where we get our food. You\'ve put the Vale place on the map, Ray.',
     lines: [
       { h: 0, t: 'Six cabins and a barbecue pit out by the highway. Travelers want supper and they want it smoky.' },
@@ -395,6 +465,13 @@ export const PEOPLE = {
     sched: [[360, 'salHome'], [720, 'street'], [900, 'store'], [1140, 'club'], [1500, 'salHome']],
     look: { shirt: '#14121f', pants: '#14121f', hat: 'fedora', hair: '#1a1a1a', skin: 1 },
     gifts: { love: ['pepper', 'cheese'], like: ['tomato', 'kind:fish', 'peanut'], dislike: ['greens'] },
+    thanks: 'You kept the late kitchen humming and showed up on the dot. Square deal, Ray—take your cut.',
+    react: {
+      love: 'Sal lights up. "Now that\'s aces, Ray. Best hand anyone\'s dealt me on Central Avenue all week."',
+      like: 'Sal adjusts his fedora. "Classy move, kid. I\'ll see it goes straight to the back booth."',
+      neutral: 'Sal gives a quiet nod. "Appreciate it, Ray. You always play it straight."',
+      dislike: 'Sal raises an eyebrow. "Salad? Come on, Ray, it\'s past midnight on the avenue."',
+    },
     mid: 'You\'ve got the whole avenue watching, Ray. Even the late crowd at the club knows the Vale farm delivers.',
     lines: [
       { h: 0, t: 'I deal cards till dawn. Nobody in this town sleeps, and the law looks the other way.' },
@@ -407,6 +484,13 @@ export const PEOPLE = {
     look: { shirt: '#f6c933', pants: '#1f2f5c', hat: 'none', hair: '#8a3a2a', dress: true, skin: 3 },
     sched: [[360, 'juneHome'], [420, 'radio'], [780, 'street'], [900, 'radio'], [1140, 'juneHome']],
     gifts: { love: ['peanut', 'tomato'], like: ['sweetpotato', 'pepper', 'goatmilk'], dislike: ['stone'] },
+    thanks: 'What a basket—listeners across Garland County are going to hear all about the Vale farm! Here\'s your sponsor check.',
+    react: {
+      love: 'June lights up. "Hot off the wire, Ray—this is my absolute favorite! Saving it for right after the broadcast."',
+      like: 'June smiles brightly. "Tune in tomorrow, because you just made my whole studio afternoon."',
+      neutral: 'June sets it beside her script stack. "Thanks, Ray! Always glad to see a friendly face at the station."',
+      dislike: 'June taps it lightly on the desk. "A rock? Afraid that makes terrible radio, Ray."',
+    },
     mid: 'I gave your farm a shout-out on the morning broadcast, Ray! Listeners across the valley are cheering you on.',
     lines: [
       { h: 0, t: 'Good morning, valley! That\'s my line. I read the news, the weather and the hog prices.' },
@@ -420,6 +504,13 @@ export const PEOPLE = {
     look: { shirt: '#e26d8e', pants: '#34424a', hat: 'none', hair: '#e8c870', dress: true, skin: 0 },
     sched: [[360, 'motel'], [600, 'store'], [720, 'motel'], [960, 'drivein'], [1080, 'motel']],
     gifts: { love: ['picnic', 'watermelon'], like: ['egg', 'sweetcorn', 'peanut'], dislike: ['hay'] },
+    thanks: 'The breakfast counter is saved—our motor-court guests will clean every plate! Here\'s your payment, June.',
+    react: {
+      love: 'Lorraine lights up. "Oh, marvelous! Pure vacation magic—I\'m taking this straight out to the pool deck."',
+      like: 'Lorraine smiles warmly. "First-class farm goods, June. My counter cooks will be thrilled."',
+      neutral: 'Lorraine sets it on the front desk. "How neighborly of you to drop this by the motor hotel."',
+      dislike: 'Lorraine blinks in surprise. "Oh my—let\'s keep the straw off the lobby terrazzo, shall we?"',
+    },
     mid: 'Half the guests at the motor hotel ask about the Vale farm before they even unpack. You\'re making this season shine, June.',
     lines: [
       { h: 0, t: 'Ten stories, covered parking and a pool. Folks drive in from three states.' },
@@ -432,6 +523,13 @@ export const PEOPLE = {
     look: { shirt: '#f4c542', pants: '#34424a', hat: 'none', hair: '#3a2a1a', skin: 3, glasses: true },
     sched: [[360, 'zoo'], [660, 'street'], [780, 'zoo'], [1020, 'stand'], [1110, 'zoo']],
     gifts: { love: ['sweetcorn', 'peanut'], like: ['egg', 'okra', 'watermelon'], dislike: ['charcoal'] },
+    thanks: 'Spot-on delivery! With ears this sweet, my hens will master two new routines by Friday—here\'s your fee.',
+    react: {
+      love: 'Dr. Ambry lights up. "Textbook reinforcement! You have impeccable timing—thank you, June."',
+      like: 'Dr. Ambry adjusts her glasses with a smile. "Very good choice. Practical, crisp, and well-timed."',
+      neutral: 'Dr. Ambry notes it with a polite nod. "Thank you, June. Every small gesture counts."',
+      dislike: 'Dr. Ambry frowns slightly. "Charcoal smudges my clipboards and none of the hens will touch it."',
+    },
     mid: 'Steady work, great timing — the whole avenue sees what you\'re building out by the creek, June.',
     lines: [
       { h: 0, t: 'I train hens to ring bells and walk a tightrope. Reward the right move at the right moment. That\'s all it is.' },
@@ -444,6 +542,13 @@ export const PEOPLE = {
     look: { shirt: '#5a7a9a', pants: '#3a4a5a', hat: 'brim', hair: '#a85a2a', overalls: '#3d5a86', skin: 1 },
     sched: [[360, 'rustyHome'], [480, 'field'], [720, 'store'], [900, 'lake'], [1080, 'rustyHome']],
     gifts: { love: ['watermelon', 'kind:fish'], like: ['okra', 'egg', 'collards'], dislike: ['quartz'] },
+    thanks: 'Wait till the kids slice into these melons—you just made a flooded-out family feel right at home, June.',
+    react: {
+      love: 'Rusty lights up. "Well I\'ll be—that tastes just like summer back in the old valley. Thanks a heap, June."',
+      like: 'Rusty grins under his wide hat. "Good honest country fare. Mighty kind of you to share."',
+      neutral: 'Rusty gives a slow nod. "Obliged, June. Good neighbors are harder to find than good soil."',
+      dislike: 'Rusty turns it over in his calloused palm. "Pretty rock, sure, but you can\'t plant it or fry it."',
+    },
     mid: 'Watching your place thrive makes starting over out here feel a whole lot brighter, June. Keep at it.',
     lines: [
       { h: 0, t: 'My granddad\'s farm is under forty feet of lake water now. The government paid us and moved us.' },
@@ -457,6 +562,13 @@ export const PEOPLE = {
     look: { shirt: '#b5654a', pants: '#1e4e79', hat: 'none', hair: '#1a1210', apron: '#5a4030', ponytail: true, skin: 3 },
     sched: [[360, 'priyaHome'], [480, 'brewery'], [780, 'market'], [900, 'brewery'], [1200, 'priyaHome']],
     gifts: { love: ['hops', 'blueberry'], like: ['wheat', 'heirloom', 'hotwater'], dislike: ['hay'] },
+    thanks: 'Local hops and local wheat—we\'re mashing in a Vale Creek batch tomorrow! Here\'s your payout, Sam.',
+    react: {
+      love: 'Priya lights up. "Oh, yes! Wait till I test this with the thermal brew—you nailed my favorite."',
+      like: 'Priya grins over her brew log. "Awesome pick, Sam. Fresh valley ingredients make everything better."',
+      neutral: 'Priya sets it by the taproom bar. "Hey, thanks for thinking of us, Sam!"',
+      dislike: 'Priya laughs politely. "Haha, no hay near the brew kettles—the health inspector would have words."',
+    },
     mid: 'Everyone stopping by the taproom is talking about the Vale farm, Sam. You\'re tying the whole valley together.',
     lines: [
       { h: 0, t: 'We brew with thermal water. It arrives hot, so the first step costs less energy.', fact: 'f-140' },
@@ -469,6 +581,13 @@ export const PEOPLE = {
     look: { shirt: '#4c8fa8', pants: '#3a3a3a', hat: 'cap', hair: '#1a1210', skin: 4 },
     sched: [[360, 'marcusHome'], [420, 'market'], [840, 'street'], [960, 'market'], [1140, 'marcusHome']],
     gifts: { love: ['heirloom', 'tulip'], like: ['kind:crop', 'egg'], dislike: ['stone'] },
+    thanks: 'Twenty fresh crates and the Vale banner goes right up front—downtown\'s going to love this! Here\'s your payout, Sam.',
+    react: {
+      love: 'Marcus lights up. "Now that\'s market-day perfection! People line up early on Saturday for stuff this good."',
+      like: 'Marcus gives an approving nod. "Quality local harvest right there. Always proud to feature your farm."',
+      neutral: 'Marcus tucks it behind the info table. "Appreciate it, Sam—good seeing you downtown."',
+      dislike: 'Marcus chuckles awkwardly. "Uh, I don\'t think the Saturday crowd is shopping for gravel, Sam."',
+    },
     mid: 'The downtown crowd can\'t stop talking about your harvest, Sam. We\'re on the home stretch of a landmark season.',
     lines: [
       { h: 0, t: 'Saturday mornings this lot fills with tables. People want to meet the person who grew it.' },
@@ -481,6 +600,13 @@ export const PEOPLE = {
     look: { shirt: '#b5568f', pants: '#2a2a3a', hat: 'helmet', hair: '#1a1a1a', skin: 1 },
     sched: [[360, 'joHome'], [480, 'trail'], [720, 'brewery'], [900, 'street'], [1140, 'joHome']],
     gifts: { love: ['blueberry', 'picnic'], like: ['heirloom', 'kind:fish', 'tea'], dislike: ['hay'] },
+    thanks: 'Look at that tub—fast, sturdy, and ready to fly down Central Avenue! Here\'s the team\'s share, Sam.',
+    react: {
+      love: 'Jo lights up. "Whoa, clutch gift! That\'s peak post-ride fuel—you\'re officially MVP of the pit crew!"',
+      like: 'Jo pumps a fist. "Nice! Toss that in my pack for the ridge trails—thanks, Sam."',
+      neutral: 'Jo adjusts the helmet strap. "Hey, cool—appreciate the drop-in, Sam."',
+      dislike: 'Jo squints at the straw. "Wait, hay? Pretty sure that\'s going to clog our tub axles."',
+    },
     mid: 'The whole team\'s fired up watching you roll through these goals, Sam. Bring it home!',
     lines: [
       { h: 0, t: 'Every spring teams push bathtubs down Central Avenue. It\'s exactly as silly as it sounds.', fact: 'f-tubs' },

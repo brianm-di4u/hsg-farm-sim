@@ -23,7 +23,7 @@ export function newGame(opts = {}) {
     player: { x: 4.5, y: 13.9, face: 'down', moving: false, walk: 0 }, sel: 0, inv: new Array(INV_SIZE).fill(null), jug: 0,
     soil: {}, crops: {}, objs: {}, forage: {}, ripples: {}, ripplePeriod: 0, animals: [], trough: 0, penOut: {}, chest: new Array(INV_SIZE).fill(null),
     npcs: {}, quests: {}, chapterEarned: 0, bin: [], cstats: null, stats: { shipped: 0, earned: 0, caught: 0, harvested: 0 },
-    almanac: [], flags: {}, houseStyle: null, soakDay: -1, springDraws: { hot: 0, cold: 0 }, fishing: null, autoPath: null, summary: null,
+    almanac: [], chronicle: [], flags: {}, houseStyle: null, soakDay: -1, springDraws: { hot: 0, cold: 0 }, fishing: null, autoPath: null, summary: null,
     passOut: false, finished: false, chaptersReached: [1], log: [],
   };
   const gm = { S, world: null, nav: makeNav(), navVersion: 0, events: [] };
@@ -37,6 +37,8 @@ export function attach(S) {
   S.ripples = S.ripples || {};
   S.ripplePeriod = S.ripplePeriod ?? (S.time >= 720 ? 1 : 0);
   S.springDraws = S.springDraws || { hot: 0, cold: 0 };
+  S.chronicle = Array.isArray(S.chronicle) ? S.chronicle : [];
+  S.stats = S.stats || { shipped: 0, earned: 0, caught: 0, harvested: 0 };
   if (!Object.keys(S.ripples).length) spawnRipples(gm, S.ripplePeriod);
   return gm;
 }
@@ -856,6 +858,7 @@ export function sell(gm, id, n = 1) {
   credit(gm, p * k); sound(gm, 'coin');
   S.cstats.shipped[id] = (S.cstats.shipped[id] || 0) + k;
   const kind = D.ITEMS[id].kind; S.cstats.shippedKind[kind] = (S.cstats.shippedKind[kind] || 0) + k;
+  S.stats.shipped = (S.stats.shipped || 0) + k;
   checkQuests(gm);
   return true;
 }
@@ -1076,7 +1079,11 @@ export function talk(gm, id) {
   return out;
 }
 const clockOf = (m) => `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, '0')}`;
-function thanks(p, q) { return `${['Perfect.', 'Wonderful.', 'Just what I needed.', 'Thank you kindly.'][q.id.length % 4]} Here, this is yours. (+$${q.reward.money})`; }
+function thanks(p, q) {
+  const line = (p && typeof p.thanks === 'object' ? (p.thanks[q.id] || p.thanks.default) : p && p.thanks)
+    || `${['Perfect.', 'Wonderful.', 'Just what I needed.', 'Thank you kindly.'][q.id.length % 4]} Here, this is yours.`;
+  return q.reward && q.reward.money ? `${line} (+$${q.reward.money})` : line;
+}
 export function reservedForOtherQuests(S, excludeQuestId = null) {
   const res = {};
   for (const q of D.QUESTS) {
@@ -1219,8 +1226,10 @@ export function give(gm, id, itemId) {
   n.giftDay = S.day;
   addPts(gm, id, { love: 12, like: 6, neutral: 2, dislike: -4 }[r]);
   sound(gm, r === 'dislike' ? 'nope' : 'gift');
-  const first = D.PEOPLE[id].name.split(' ')[0];
-  const text = { love: `${first} lights up. "I love this!"`, like: `${first} smiles. "Thank you."`, neutral: `${first} nods. "That's kind of you."`, dislike: `${first} frowns. "Oh. Well."` }[r];
+  const p = D.PEOPLE[id];
+  const first = p.name.split(' ')[0];
+  const fallback = { love: `${first} lights up. "I love this!"`, like: `${first} smiles. "Thank you."`, neutral: `${first} nods. "That's kind of you."`, dislike: `${first} frowns. "Oh. Well."` };
+  const text = (p.react && p.react[r]) || fallback[r];
   return { reaction: r, text };
 }
 
@@ -1317,6 +1326,7 @@ export function sleep(gm, opts = {}) {
     sum.total += p * e.n;
     S.cstats.shipped[e.id] = (S.cstats.shipped[e.id] || 0) + e.n;
     const kind = D.ITEMS[e.id].kind; S.cstats.shippedKind[kind] = (S.cstats.shippedKind[kind] || 0) + e.n;
+    S.stats.shipped = (S.stats.shipped || 0) + e.n;
   }
   S.bin = [];
   if (sum.total) credit(gm, sum.total);
@@ -1448,8 +1458,13 @@ export function turnEra(gm) {
   const S = gm.S;
   if (!goalsDone(S) || S.finished) return null;
   const from = S.ch;
-  const closing = D.CHAPTERS[from].closing;
+  const C = D.CHAPTERS[from];
+  const closing = C.closing;
   for (const f of closing) if (!S.almanac.includes(f)) S.almanac.push(f);
+  S.chronicle = Array.isArray(S.chronicle) ? S.chronicle : [];
+  if (!S.chronicle.some((c) => c.ch === from)) {
+    S.chronicle.push({ ch: from, year: C.year, who: C.who, title: C.title, days: S.day, earned: Math.round(S.chapterEarned) });
+  }
   if (from === 6) { S.finished = true; emit(gm, 'finale'); return { from, to: null, closing }; }
   enterChapter(gm, from + 1);
   return { from, to: from + 1, closing };
