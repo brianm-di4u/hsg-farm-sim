@@ -200,4 +200,61 @@ export const tests = [
       t.expect(s.crops.find((c) => c.id === 'blueberry')?.ripe, 'Summer Day 1 blueberry ripens cleanly before Fall wilt');
     },
   },
+  {
+    name: 'Ch 1 field stakes, (4,14) garden gate, and higher-contrast Ch 2-6 mown rows',
+    viewports: ['desktop'],
+    async run(t) {
+      // 1. Ch 1 (4,14) garden-gate path, non-blocking rustic wooden corner stakes, and cleared-earth headland.
+      await chapter(t, 1, { at: 'farmDoor', time: 600 });
+      await t.waitForStable();
+      await t.game('act', 'teleport', 5, 16, 'down');
+      await t.shot('12b-ch1-field-stakes');
+      const ch1 = await t.page.evaluate(() => {
+        const gm = window.__vovApp.gm, R = window.__vovScene.R, u = R.u;
+        const gateGround = gm.world.g[14 * 60 + 4];
+        const cornerBlocked = window.__game.act('blocked', 2, 15);
+        // Sample pixels right at the NW corner stake (2.14, 15.14) and gate-flank stake (3.92, 15.1).
+        const countWood = (tx, ty) => {
+          const sx = Math.round((tx - R.cam.x) * u), sy = Math.round((ty - R.cam.y) * u);
+          const d = R.ctx.getImageData(sx - 6, sy - 12, 12, 14).data;
+          let wood = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            // Warm brown wood/outline pixels: r clearly exceeds b (distinguished from green meadow).
+            if (d[i] > d[i + 2] + 35 && d[i] >= d[i + 1] + 15) wood++;
+          }
+          return wood;
+        };
+        return {
+          gateGround,
+          cornerBlocked,
+          nwStakeWood: countWood(2.14, 15.14),
+          gateStakeWood: countWood(3.92, 15.1),
+        };
+      });
+      t.equal(ch1.gateGround, 2, 'Ch 1 (4,14) is G.PATH garden-gate threshold');
+      t.equal(ch1.cornerBlocked, false, 'Ch 1 corner stake at (2,15) is non-blocking');
+      t.expect(ch1.nwStakeWood >= 8, `Ch 1 NW corner stake renders visible wood pixels (${ch1.nwStakeWood})`);
+      t.expect(ch1.gateStakeWood >= 8, `Ch 1 garden-gate stake renders visible wood pixels (${ch1.gateStakeWood})`);
+
+      // 2. Ch 2 mown field rows have visible alternating row contrast (0.13 alpha stripes, 0.24 headland).
+      await chapter(t, 2, { at: 'field', time: 600 });
+      await t.waitForStable();
+      await t.shot('41b-ch2-field-rows');
+      const ch2 = await t.page.evaluate(() => {
+        const R = window.__vovScene.R, u = R.u;
+        const rowLuma = (ty) => {
+          const x0 = Math.round((7 - R.cam.x) * u), y0 = Math.round((ty + 0.2 - R.cam.y) * u);
+          const w = Math.round(6 * u), h = Math.max(4, Math.round(0.6 * u));
+          const d = R.ctx.getImageData(x0, y0, w, h).data;
+          let sum = 0, n = 0;
+          for (let i = 0; i < d.length; i += 4) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
+          return sum / Math.max(1, n);
+        };
+        const odd = (rowLuma(19) + rowLuma(21) + rowLuma(23)) / 3;
+        const even = (rowLuma(20) + rowLuma(22) + rowLuma(24)) / 3;
+        return { odd: +odd.toFixed(2), even: +even.toFixed(2), diff: +(odd - even).toFixed(2) };
+      });
+      t.expect(ch2.diff >= 12, `Ch 2 mown rows show clear alternating contrast (${ch2.odd} vs ${ch2.even}, diff ${ch2.diff})`);
+    },
+  },
 ];

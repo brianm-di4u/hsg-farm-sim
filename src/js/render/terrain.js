@@ -4,7 +4,7 @@
 // while collision stays on whole tiles. The field is defined in world coordinates, so neighbouring
 // chunks meet exactly. Used only when the painted textures have loaded; art.js draws the vector tiles
 // otherwise.
-import { W, H, G } from '../sim/world.js';
+import { W, H, G, FIELD } from '../sim/world.js';
 import { noise } from '../sim/rng.js';
 import { img, PX } from './assets.js';
 import { rgba, mix, shade } from './palette.js';
@@ -153,8 +153,10 @@ export function bakeTerrain(ctx, world, tx0, ty0, size, u, P, opts = {}) {
     ctx.save(); if (PX.on) ctx.imageSmoothingEnabled = false; else ctx.imageSmoothingQuality = 'high'; ctx.drawImage(pc, x0 * u, y0 * u, pc.width * q, pc.height * q); ctx.restore();
   }
 
-  // Farm field: from 1871 the field is worked land, so it reads as mown rows inside a darker margin.
-  if (ch >= 2) fieldRows(ctx, world, u, P);
+  // Farm field: in 1807 a cleared-earth headland marks FIELD (rustic corner stakes drawn after snow/paths);
+  // from 1871 the field is worked land with mown rows inside a darker headland margin.
+  if (ch === 1) fieldClearing(ctx, u, P);
+  else fieldRows(ctx, u, P);
   decals(ctx, world, tx0, ty0, size, u, P);
 
   // 2. Forest floor and the ridge-top rock.
@@ -237,6 +239,8 @@ export function bakeTerrain(ctx, world, tx0, ty0, size, u, P, opts = {}) {
     ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.5; ctx.fillStyle = '#ffffff'; ctx.fillRect(px0, py0, pw, pw);
     ctx.restore();
   }
+  // 9. Ch 1 non-blocking rustic wooden stakes marking FIELD corners and the (4,14) garden-gate entry.
+  if (ch === 1) fieldStakes(ctx, u, !!opts.snow);
 }
 
 // Yellow centre lines and edge dashes on 1955 asphalt.
@@ -250,15 +254,73 @@ function centreLines(ctx, world, tx0, ty0, size, u) {
   ctx.restore();
 }
 
-// Worked field: alternating mown rows and a darker headland margin round the farm field (FIELD in world.js).
-function fieldRows(ctx, world, u, P) {
-  const F = { x0: 2, y0: 15, x1: 20, y1: 31 };
+// Ch 1 homestead clearing: subtle cleared-earth headland around FIELD so row 14 wild grass and row 15+
+// tillable ground read apart at a glance while preserving calm meadow Areas of Rest.
+function fieldClearing(ctx, u, P) {
+  const F = FIELD;
   ctx.save();
-  ctx.globalAlpha = 0.16; ctx.strokeStyle = shade(P.grass, -0.5); ctx.lineWidth = u * 0.5; ctx.lineJoin = 'round';
+  // Subtle cleared-earth perimeter headland framing FIELD.
+  ctx.globalAlpha = 0.26;
+  ctx.strokeStyle = shade(P.path, -0.22);
+  ctx.lineWidth = u * 0.34;
+  ctx.lineJoin = 'round';
+  ctx.strokeRect((F.x0 - 0.06) * u, (F.y0 - 0.06) * u, (F.x1 - F.x0 + 1.12) * u, (F.y1 - F.y0 + 1.12) * u);
+  // Crisp inner furrow-edge contrast line so the exact y=15 / x=2..20 boundary reads clearly.
+  ctx.globalAlpha = 0.22;
+  ctx.strokeStyle = shade(P.grass, -0.5);
+  ctx.lineWidth = Math.max(2, u * 0.08);
+  ctx.strokeRect(F.x0 * u, F.y0 * u, (F.x1 - F.x0 + 1) * u, (F.y1 - F.y0 + 1) * u);
+  // Gentle cleared-meadow interior lift (keeps FIELD calmer and subtly warmer than wild outer grass).
+  ctx.globalAlpha = 0.08;
+  ctx.fillStyle = shade(P.path, 0.2);
+  ctx.fillRect(F.x0 * u, F.y0 * u, (F.x1 - F.x0 + 1) * u, (F.y1 - F.y0 + 1) * u);
+  ctx.restore();
+}
+// Ch 1 non-blocking rustic wooden corner & perimeter stakes (baked into chunks; purely visual).
+function fieldStakes(ctx, u, snow) {
+  const F = FIELD;
+  const pts = [
+    // Four corners of FIELD
+    [F.x0 + 0.14, F.y0 + 0.14], [F.x1 + 0.86, F.y0 + 0.14],
+    [F.x0 + 0.14, F.y1 + 0.86], [F.x1 + 0.86, F.y1 + 0.86],
+    // Flanking the (4,14) garden-gate entry into FIELD
+    [3.92, F.y0 + 0.1], [5.08, F.y0 + 0.1],
+    // Mid-span perimeter stakes so long edges stay legible on phone viewports
+    [9.5, F.y0 + 0.12], [15.5, F.y0 + 0.12],
+    [9.5, F.y1 + 0.88], [15.5, F.y1 + 0.88],
+    [F.x0 + 0.14, 21.0], [F.x0 + 0.14, 26.5],
+    [F.x1 + 0.86, 21.0], [F.x1 + 0.86, 26.5],
+  ];
+  const q = PX.on ? PX.S : Math.max(1, Math.round(u / 16));
+  ctx.save();
+  for (const [tx, ty] of pts) {
+    const X = Math.round(tx * u), Y = Math.round(ty * u);
+    // Ground contact shadow
+    ctx.fillStyle = 'rgba(20,16,12,0.34)';
+    ctx.fillRect(X - 2 * q, Y, 5 * q, q);
+    // Dark outline
+    ctx.fillStyle = '#2e1e10';
+    ctx.fillRect(X - 2 * q, Y - 5 * q, 4 * q, 6 * q);
+    // Weathered wood post body + upper-left highlight
+    ctx.fillStyle = '#7a5430';
+    ctx.fillRect(X - q, Y - 4 * q, 2 * q, 4 * q);
+    ctx.fillStyle = '#b48654';
+    ctx.fillRect(X - q, Y - 4 * q, q, 3 * q);
+    // Pale twine/cap top (snow-dusted on snow days)
+    ctx.fillStyle = snow ? '#f4f8fc' : '#e6d4b0';
+    ctx.fillRect(X - q, Y - 4 * q, 2 * q, q);
+  }
+  ctx.restore();
+}
+// Worked field: alternating mown rows and a darker headland margin round the farm field (FIELD in world.js).
+function fieldRows(ctx, u, P) {
+  const F = FIELD;
+  ctx.save();
+  ctx.globalAlpha = 0.24; ctx.strokeStyle = shade(P.grass, -0.5); ctx.lineWidth = u * 0.5; ctx.lineJoin = 'round';
   ctx.strokeRect((F.x0 - 0.1) * u, (F.y0 - 0.1) * u, (F.x1 - F.x0 + 1.2) * u, (F.y1 - F.y0 + 1.2) * u);
   // Mown stripes: lighter and darker by the same amount, so the field reads as mown, not as a pale band.
   for (let y = F.y0; y <= F.y1; y++) {
-    ctx.globalAlpha = 0.07; ctx.fillStyle = y % 2 ? shade(P.grass, 0.5) : shade(P.grass, -0.5);
+    ctx.globalAlpha = 0.13; ctx.fillStyle = y % 2 ? shade(P.grass, 0.5) : shade(P.grass, -0.5);
     ctx.fillRect(F.x0 * u, y * u, (F.x1 - F.x0 + 1) * u, u);
   }
   ctx.restore();
