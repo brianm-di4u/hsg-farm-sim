@@ -145,7 +145,7 @@ export function propSprite(t, u, x = 0, y = 0, snow = false) {
   }
   const [w, h] = size(name, w0 * u * (t === 'rock' || t === 'tuft' ? 0.9 + ((x * 7 + y * 3) % 5) / 20 : 1));
   const flip = !['sign', 'bin', 'hut', 'stand', 'chest', 'fund'].includes(t) && (x + y) % 2 === 1;
-  if (t === 'fund' && !dedicated && img('icon-coin')) { // legacy fallback until WF-3 ships grounded prop-fund.png (W2-S2-01 / W3-S3-02)
+  if (t === 'fund' && !dedicated && img('icon-coin') && !isPx('icon-coin')) { // legacy fallback (the pixel coin is a 32 px UI icon now, W3-P-N02, so Pixel mode shows the crate alone) until WF-3 ships grounded prop-fund.png (W2-S2-01 / W3-S3-02)
     const c = cached(`fund|${Math.round(w)}`, w, h, (g) => { g.drawImage(scaled(name, w, h), 0, 0); g.drawImage(scaled('icon-coin', w * 0.5, w * 0.5), w * 0.25, 0); });
     return { c, ox: -w / 2, oy: -h };
   }

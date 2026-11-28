@@ -711,4 +711,45 @@ export const tests = [
       for (const v of r) t.expect(!/IM Fell|Playfair|Josefin|Righteous|Outfit|Alegreya|Nunito/i.test(v), `Simple stack is system fonts only (${v.trim()})`);
     },
   },
+  {
+    name: 'W3-P-N02 pixel icons fit a 32 px box and render whole at 1:1 in hotbar, Pack and Shop',
+    viewports: ['desktop', 'mobile'],
+    async run(t) {
+      const man = await t.page.evaluate(() => Object.entries(ART_MANIFEST_PX['32']).filter(([n]) => n.startsWith('icon-')).map(([n, e]) => [n, e.w, e.h]));
+      const big = man.filter(([, w, h]) => Math.max(w, h) > 32);
+      t.expect(man.length >= 70, `${man.length} packed icon-* sprites`);
+      t.equal(big.length, 0, `every icon-* fits 32x32 (${big.map((b) => b.join(':')).join(', ')})`);
+      const coin = man.find(([n]) => n === 'icon-coin'), acorn = man.find(([n]) => n === 'icon-acorn');
+      t.expect(coin && Math.max(coin[1], coin[2]) >= 28 && acorn && Math.max(acorn[1], acorn[2]) >= 28, `survey-shrunk coin/forage icons now pack at UI size (coin ${coin?.[1]}x${coin?.[2]}, acorn ${acorn?.[1]}x${acorn?.[2]})`);
+      await chapter(t, 2, { at: 'town', time: 660 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'jug' }, { id: 'rod' }, { id: 'hotwater', n: 2 }, { id: 'goatmilk', n: 1 }, { id: 'gar', n: 1 }, { id: 'catfish', n: 1 }, { id: 'acorn', n: 3 }] });
+      await waitArt(t);
+      const audit = async () => t.page.evaluate(() => {
+        const out = [];
+        for (const im of document.querySelectorAll('.slot img:not(.pxnum):not(.ic-crop), .li img:not(.ic-crop), .row img.big')) {
+          if (!im.complete || !im.naturalWidth) continue;
+          const r = im.getBoundingClientRect(), cs = getComputedStyle(im);
+          const k = Math.min(r.width / im.naturalWidth, r.height / im.naturalHeight);
+          out.push({ icon: im.dataset.icon || im.getAttribute('src'), fit: cs.objectFit, bw: r.width, bh: r.height, nw: im.naturalWidth, nh: im.naturalHeight, k });
+        }
+        return out;
+      });
+      const check = (rows, where) => {
+        t.expect(rows.length > 0, `${where}: ${rows.length} icon images audited`);
+        const bad = rows.filter((r) => r.fit !== 'contain' || Math.abs(r.k - 1) > 0.001 || r.nw > r.bw || r.nh > r.bh);
+        t.equal(bad.length, 0, `${where}: every icon uses object-fit: contain in a box it fits at exactly 1:1 (${bad.slice(0, 4).map((b) => `${b.icon} ${b.fit} ${b.nw}x${b.nh} in ${b.bw}x${b.bh}`).join('; ')})`);
+      };
+      check(await audit(), 'hotbar');
+      await t.game('scene', 'inventory');
+      await t.waitFrames(1);
+      check(await audit(), 'Pack');
+      await t.shot('79-icons-pack');
+      await t.game('act', 'closeAll');
+      await t.game('scene', 'shop');
+      await t.waitFrames(1);
+      check(await audit(), 'Shop');
+      await t.shot('79b-icons-shop');
+      await t.game('act', 'closeAll');
+    },
+  },
 ];

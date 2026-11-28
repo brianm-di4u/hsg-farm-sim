@@ -417,7 +417,10 @@ export function draw(gm, ui) {
         ctx.strokeStyle = 'rgba(244,218,148,0.55)'; ctx.lineWidth = Math.max(1, u * 0.03);
         ctx.beginPath(); ctx.ellipse(cx, cy, u * 0.28, u * 0.10, 0, 0, 7); ctx.stroke();
       }
-      ctx.drawImage(PA.iconSprite(id, Math.round(u * 0.7)) || iconCanvas(id, Math.round(u * 0.7)), (x + 0.15) * u, (y + 0.05) * u);
+      const ic = PA.iconSprite(id, Math.round(u * 0.7)) || iconCanvas(id, Math.round(u * 0.7));
+      // Pixel icons are up to a tile (32 px box, W3-P-N02): centre them on the drop and stand them on its shadow.
+      if (PX.on && ic.width > u * 0.75) ctx.drawImage(ic, Math.round(cx - ic.width / 2), Math.round(cy + u * 0.06 - ic.height));
+      else ctx.drawImage(ic, (x + 0.15) * u, (y + 0.05) * u);
     } });
   }
   for (const a of S.animals) list.push({ y: a.y, sh: [a.x, a.y, a.kind === 'hen' ? 0.2 : 0.45], d: () => {

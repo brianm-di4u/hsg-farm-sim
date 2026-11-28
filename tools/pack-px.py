@@ -35,7 +35,7 @@ spec.loader.exec_module(PZ)
 
 # Widths in tiles for images the survey doesn't reach (mirrors painted.js / terrain.js).
 DEFAULT_W = {'animal-cow': 1.55, 'animal-goat': 1.05, 'animal-hen': 0.62, 'tree-oak-*': 2.3, 'tree-pine': 1.75,
-             'tree-magnolia': 1.9, 'deco-raisedbeds': 1.9, 'bld-farm-*': 6, 'bld-*': 5, 'campfire': 1.0, 'lamp-lantern': 0.62, 'icon-*': 1.0}
+             'tree-magnolia': 1.9, 'deco-raisedbeds': 1.9, 'bld-farm-*': 6, 'bld-*': 5, 'campfire': 1.0, 'lamp-lantern': 0.62}
 # Texture repeat sizes in tiles (terrain.js REPEAT).
 REPEAT = {'tex-grass': 5, 'tex-forest': 5, 'tex-path': 3, 'tex-road': 4, 'tex-gravel': 3, 'tex-brick': 3, 'tex-asphalt': 4,
           'tex-pavers': 2.5, 'tex-flagstone': 3, 'tex-sand': 4, 'tex-clay': 4, 'tex-tufa': 4, 'tex-creek': 3, 'tex-lake': 6,
@@ -55,6 +55,10 @@ SKIP = ('chars-',)
 # archived painted set or art.json.
 RETIRED = {'icon-seedsack', 'prop-bench', 'prop-pump', 'street-car26b'}
 TIERS = (32,)  # the only shipped pixel tier (CD-WF3-04)
+# Inventory icons (W3-P-N02, CD-WF3-05): packed for the UI, never at world-drop or overlay widths from
+# art-src/px-sizes.json. Each icon is sized so its longest side is at most ICON_MAX art px (outline included), so the
+# 32 px DOM icon boxes (object-fit: contain) show every icon whole at exactly 1:1, with no squash, stretch or mixels.
+ICON_MAX = 32
 # Pixel-only images (no painted counterpart): generated sources in art-src/px-gen/, width in tiles.
 EXTRA = {'prop-springbox': 0.85, 'prop-springdisplay': 1.15, 'prop-pool': 2.3,
          # loop 7 farm and shore dressing (batch-10)
@@ -157,6 +161,24 @@ def drop_strays(rgba, keep=0.3):
             out[lab == n] = 0
     ys, xs = np.where(out[..., 3] > 0)
     return out[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
+def pack_icon(src, args):
+    """An icon at the largest width whose trimmed, outlined sprite fits ICON_MAX x ICON_MAX (W3-P-N02)."""
+    def at(w):
+        args.width = w
+        return drop_strays(PZ.run(src, args))
+    tw = ICON_MAX - 2  # the 1-px outline adds 2
+    out = at(tw)
+    while max(out.shape[:2]) > ICON_MAX and tw > 4:
+        tw = max(4, min(tw - 1, int(tw * (ICON_MAX - 2) / (max(out.shape[:2]) - 2))))
+        out = at(tw)
+    while tw < ICON_MAX - 2:  # the estimate can undershoot by a pixel: take the largest width that still fits
+        nxt = at(tw + 1)
+        if max(nxt.shape[:2]) > ICON_MAX:
+            break
+        tw, out = tw + 1, nxt
+    return out
 
 
 def write_inline(T):
@@ -336,6 +358,9 @@ def main():
                 for c, x in enumerate(row):  # bottom-centred cells
                     y0, x0 = r * oh + oh - x.shape[0], c * ow + (ow - x.shape[1]) // 2
                     out[y0:y0 + x.shape[0], x0:x0 + x.shape[1]] = x
+        elif name.startswith('icon-'):  # UI icons: bounded ICON_MAX box, decoupled from survey widths (W3-P-N02)
+            args = A(width=ICON_MAX - 2, key_holes=kh, **{k: v for k, v in o.items() if k in ('colors', 'smooth', 'outline', 'key', 'line_weight')})
+            out = pack_icon(src, args)
         else:
             wt = rec['width_tiles'] if (rec and 'width_tiles' in rec) else width_tiles(name, sizes)
             if wt is None:
@@ -344,8 +369,6 @@ def main():
             tw = rec['target_w'] if (T == 32 and rec and 'target_w' in rec) else max(3, round(wt * T))
             args = A(width=tw, key_holes=kh, **{k: v for k, v in o.items() if k in ('colors', 'smooth', 'outline', 'key', 'line_weight')})
             out = PZ.run(src, args)
-            if name.startswith('icon-'):
-                out = drop_strays(out)
         PZ.save_png(out, os.path.join(out_dir, name + '.png'))
         mt[name] = {'file': f'px/{T}/{name}.png', 'w': int(out.shape[1]), 'h': int(out.shape[0])}
         done += 1

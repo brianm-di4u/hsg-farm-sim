@@ -62,7 +62,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--ui-acc
 /* Hotbar */
 .hotbar { position: absolute; left: 50%; bottom: calc(10px + var(--safe-b)); transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; background: var(--ui-bg); border: 2px solid var(--ui-border); border-radius: var(--r); z-index: 5; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
 .slot { position: relative; width: 52px; height: 52px; border-radius: 8px; border: 2px solid transparent; background: rgba(0,0,0,.12); padding: 0; display: grid; place-items: center; }
-.slot img { width: 40px; height: 40px; pointer-events: none; }
+.slot img { width: 40px; height: 40px; pointer-events: none; object-fit: contain; } /* never squash or slice a non-square icon (W3-P-N02) */
 .slot .n { position: absolute; right: 1px; bottom: 1px; font-size: 0.72rem; font-weight: 700; color: #fff; background: rgba(16,14,12,.88); border-radius: 4px; padding: 0 3px; line-height: 1.25; font-family: var(--font-sans); }
 .slot .k { position: absolute; left: 3px; top: 1px; font-size: 0.65rem; font-weight: 700; color: var(--ui-fg); font-family: var(--font-sans); }
 .slot.sel { border-color: var(--ui-accent); background: rgba(255,255,255,.18); box-shadow: inset 0 0 0 2px var(--ui-bg), 0 0 0 1px var(--ui-fg); }
@@ -112,7 +112,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--ui-acc
 .detail { min-height: 4.2rem; margin-top: 10px; padding: 8px 10px; border: 2px dashed var(--ui-border); border-radius: 9px; }
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .li { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 9px; background: rgba(0,0,0,.06); }
-.li img { width: 36px; height: 36px; flex: none; }
+.li img { width: 36px; height: 36px; flex: none; object-fit: contain; }
 .li .grow { flex: 1; min-width: 0; }
 .li .price { font-weight: 700; font-variant-numeric: tabular-nums; }
 .li.done { opacity: .75; }
@@ -219,14 +219,14 @@ body.hc .toast { background: #000; }
 
 /* painted seed icons: the packet with the crop on its corner */
 .ic-seed { position: relative; display: inline-block; width: 40px; height: 40px; flex: none; }
-.ic-seed img { width: 100%; height: 100%; display: block; }
+.ic-seed img { width: 100%; height: 100%; display: block; object-fit: contain; }
 .ic-seed .ic-crop { position: absolute; width: 62%; height: 62%; right: -6%; bottom: -6%; }
 .slot .ic-seed { width: 40px; height: 40px; pointer-events: none; }
 .slot .ic-seed img { width: 100%; height: 100%; }
 @media (max-width: 699px) { .slot .ic-seed { width: 34px; height: 34px; } }
 .li .ic-seed { width: 36px; height: 36px; }
 .li .ic-seed img { width: 100%; height: 100%; }
-.row img.big, .row .ic-seed.big { width: 40px; height: 40px; flex: none; }
+.row img.big, .row .ic-seed.big { width: 40px; height: 40px; flex: none; object-fit: contain; }
 
 /* themed toasts in the era's panel colours */
 .toast { background: var(--ui-bg); color: var(--ui-fg); border: 2px solid var(--ui-border); border-left-width: 6px; font-family: var(--ui-font); }
@@ -294,11 +294,15 @@ body.hc .toast { background: #000; }
 .px .h-quest { max-width: min(34rem, 100%); }
 .px .h-quest.homestretch:not(:focus-visible), .px .h-quest.goals-ready:not(:focus-visible) { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
 /* List icons at their native pixel size (whole device pixels), centred in the 40 px cell, never resampled. */
-.px .li img, .px .li .ic-seed { width: 40px; height: 40px; object-fit: none; }
+.px .li img, .px .li .ic-seed { width: 40px; height: 40px; object-fit: contain; }
+/* Pixel icons are packed into a 32 px box (tools/pack-px.py ICON_MAX, W3-P-N02): a 32 px slot shows each one whole at
+   exactly 1:1 (contain never scales a box-sized icon), crisp at every device-pixel ratio that is a whole number. */
+.px .slot img:not(.pxnum):not(.ic-crop), .px .li img:not(.ic-crop), .px .row img.big { width: 32px; height: 32px; object-fit: contain; }
+.px .slot .ic-seed, .px .li .ic-seed, .px .row .ic-seed.big { width: 32px; height: 32px; }
 /* Slot numbers on solid corner chips, so a digit never sits on the icon's pixels. */
 .px .slot .k, .px .slot .n { background: #18140f; color: #f4ecd8; padding: 0 2px; line-height: 1 !important; }
 .px .slot .k { left: 0; top: 0; }
-.px .slot img { filter: none; object-fit: none; } /* icons at native pixels, no soft drop shadow */
+.px .slot img { filter: none; } /* icons at native pixels (32 px box above), no soft drop shadow */
 .px .slot img.pxnum { width: auto; height: auto; padding: 0; background: none; z-index: 2; image-rendering: pixelated; } /* above the icon */
 .px .slot .n { right: 0; bottom: 0; } /* the 5x7 face sets wider than a proportional one: goals keep one line each */
 .px .h-date, .px .h-money, .px .dialog .who { font-family: var(--font-body-sans); }
