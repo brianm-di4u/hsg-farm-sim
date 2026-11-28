@@ -751,6 +751,11 @@ export const tests = [
       await t.game('scene', 'shop');
       await t.waitFrames(1);
       check(await audit(), 'Shop');
+      const seeds = await t.page.evaluate(() => [...document.querySelectorAll('.ic-seed')].map((sp) => {
+        const [pk, cr] = [sp.querySelector('img:not(.ic-crop)'), sp.querySelector('.ic-crop')].map((im) => im && im.getBoundingClientRect());
+        return pk && cr ? { pk: [pk.width, pk.height], cr: [cr.width, cr.height] } : null;
+      }).filter(Boolean));
+      t.expect(seeds.length > 0 && seeds.every((s) => s.pk[0] === 32 && s.pk[1] === 32 && s.cr[0] === 16 && s.cr[1] === 16), `Shop seed packets show the packet at 32 px with a 16 px (exact 2:1) crop badge (${JSON.stringify(seeds.slice(0, 2))})`);
       await t.shot('79b-icons-shop');
       await t.game('act', 'closeAll');
     },
