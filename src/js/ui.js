@@ -69,7 +69,8 @@ export function hud(gm) {
   if (last.ebar !== pct) { last.ebar = pct; qs('#h-ebar').style.width = pct + '%'; qs('.h-energy').classList.toggle('low', S.energy <= 15); }
   // Goal tracker: the chapter's goals with progress (clickable to open Journal Goals).
   const goals = sim.goalsFor(S.ch);
-  const sig = goals.map((q) => q.id + (S.quests[q.id]?.done ? 1 : 0) + sim.progressText(gm, q)).join('|') + '|' + S.ch + '|' + (S.finished ? 1 : 0);
+  const spot = sim.dayOneSpotlight(S);
+  const sig = goals.map((q) => q.id + (S.quests[q.id]?.done ? 1 : 0) + sim.progressText(gm, q)).join('|') + '|' + S.ch + '|' + (S.finished ? 1 : 0) + '|' + (spot ? 1 : 0);
   if (last.quest !== sig) {
     last.quest = sig;
     const open = goals.filter((q) => !S.quests[q.id].done);
@@ -79,6 +80,7 @@ export function hud(gm) {
     const ready = open.length === 0 && !S.finished;
     hq.classList.toggle('homestretch', homestretch);
     hq.classList.toggle('goals-ready', ready);
+    hq.classList.toggle('spotlight', spot);
     if (S.finished) {
       hq.setAttribute('aria-label', 'Story complete — Free play. Open Journal goals.');
       hq.innerHTML = `<b><span class="q-long">Chapter ${S.ch} · </span>Free play</b><span class="q">✓ Story complete · Free play</span>`;
@@ -90,6 +92,11 @@ export function hud(gm) {
       const q = open[0];
       hq.setAttribute('aria-label', `Chapter ${S.ch} goals: ${done} of ${goals.length}. 1 goal left to turn the era: ${q.title}. Open Journal goals.`);
       hq.innerHTML = `<b><span class="q-long">Chapter ${S.ch} · </span>${done}/${goals.length} · <span class="q-pin">1 goal left to turn the era</span></b><span class="q q-final">★ ${esc(q.title)} <span class="muted">${esc(sim.progressText(gm, q))}</span></span>`;
+    } else if (spot) {
+      // W2-S4-02: Day-1 spotlight. One goal to start with; the other four unfurl once 3 seeds are planted.
+      const q = goals.find((g) => g.id === 'c1-plant');
+      hq.setAttribute('aria-label', `Chapter ${S.ch} goals: ${done} of ${goals.length} complete. Start here: ${q.title} ${sim.progressText(gm, q)}. Plant 3 seeds to open the other goals. Open Journal goals.`);
+      hq.innerHTML = `<b><span class="q-long">Chapter ${S.ch} · </span>Start here</b><span class="q q-spot">◇ ${esc(q.title)} <span class="muted">${esc(sim.progressText(gm, q))}</span></span>`;
     } else {
       hq.setAttribute('aria-label', `Chapter ${S.ch} goals: ${done} of ${goals.length} complete. Open Journal goals.`);
       hq.innerHTML = `<b><span class="q-long">Chapter ${S.ch} goals · </span>${done}/${goals.length}${done >= 3 ? ' · Midpoint' : ''}</b>` + open.slice(0, 3).map((q) => `<span class="q">◇ ${esc(q.title)} <span class="muted">${esc(sim.progressText(gm, q))}</span></span>`).join('');

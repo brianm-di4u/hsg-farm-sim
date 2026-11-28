@@ -467,3 +467,6 @@ canvas.vmap { width: 100%; max-width: 540px; height: auto; aspect-ratio: 60 / 44
   :root.px { --hot-top: 70px; }
   .prompt { bottom: calc(var(--hot-top) + 4px + var(--hn-h) + 6px + var(--safe-b)); }
 }
+
+/* W2-S4-02: the Day-1 Break ground spotlight reads as one underlined goal ("Start here" carries the meaning, not colour). */
+.h-quest.spotlight .q-spot { text-decoration: underline; text-decoration-color: var(--ui-accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }

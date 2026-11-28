@@ -651,6 +651,8 @@ function plant(gm, x, y, cropId) {
   S.crops[k] = { id: cropId, age: 0, h: 0 };
   S.cstats.planted++;
   sound(gm, 'plant');
+  // W2-S4-02: the third seed of Chapter 1's first day ends the Break ground spotlight; the tracker unfurls.
+  if (S.ch === 1 && S.day === 0 && S.cstats.planted === 3 && S.quests['c1-plant'] && !S.quests['c1-plant'].done) toast(gm, 'Good start. The rest of this chapter\'s goals are open now in the goal tracker and the Journal.', 'good');
   if (willWilt(S, cropId)) {
     const left = daysLeftInSeason(S);
     toast(gm, `Warning: ${c.name} needs ${c.days} days (${left} ${left === 1 ? 'night' : 'nights'} left before ${D.SEASON_NAME[nextSeason(S)]}) and will wilt before ripening.`, 'warn');
@@ -1464,6 +1466,11 @@ function completeQuest(gm, q) {
   }
 }
 export const goalsFor = (ch) => D.QUESTS.filter((q) => q.ch === ch && q.goal);
+// W2-S4-02 spatial accordion: on Chapter 1's first day the goal tracker spotlights Break ground alone until 3 seeds
+// are in; from then (or from Day 2) it shows the chapter's goals as usual.
+export const dayOneSpotlight = (S) => S.ch === 1 && S.day === 0 && !S.finished && !!S.quests['c1-plant'] && !S.quests['c1-plant'].done && ((S.cstats && S.cstats.planted) || 0) < 3;
+// W2-S4-02: while First harvest is open, harvested crops in the pack make the shipping bin glint.
+export const binGlint = (S) => S.ch === 1 && !S.finished && !!S.quests['c1-ship'] && !S.quests['c1-ship'].done && S.inv.some((it) => it && D.ITEMS[it.id] && D.ITEMS[it.id].kind === 'crop');
 export const goalsDoneCount = (S) => goalsFor(S.ch).filter((q) => S.quests[q.id] && S.quests[q.id].done).length;
 export const chapterMidpoint = (S) => goalsDoneCount(S) >= 3;
 export const goalsDone = (S) => goalsFor(S.ch).every((q) => S.quests[q.id] && S.quests[q.id].done);

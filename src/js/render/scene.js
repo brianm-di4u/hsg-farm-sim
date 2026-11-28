@@ -339,6 +339,12 @@ export function draw(gm, ui) {
   R.lastTroughState = null;
   for (const [k, o] of Object.entries(S.objs)) { const [x, y] = k.split(',').map(Number); if (inView(x, y)) list.push(objEntry(ctx, o, x, y, P, u, pl, snow, S, now)); }
   for (const f of gm.world.fixed) if (f.t !== 'yard' && inView(f.x, f.y)) list.push(objEntry(ctx, f, f.x, f.y, P, u, pl, snow, S, now));
+  // W2-S4-02: First harvest open and crops in the pack: a small gold glint over the shipping bin's lid.
+  R.lastBinGlint = null;
+  if (sim.binGlint(S)) {
+    const bf = gm.world.fixed.find((f) => f.t === 'bin');
+    if (bf && inView(bf.x, bf.y)) { R.lastBinGlint = { x: bf.x, y: bf.y }; list.push({ y: bf.y + 0.96, d: () => drawBinGlint(ctx, bf.x, bf.y, u, now) }); }
+  }
   for (const l of gm.world.lamps) {
     if (l.door && l.k === 'lantern' && inView(Math.floor(l.x), Math.floor(l.y))) {
       const sp = PA.lampSprite('lantern', u * 0.62);
@@ -1214,6 +1220,27 @@ function drawMisfireX(ctx, tx, ty, u) {
     ctx.strokeStyle = col; ctx.lineWidth = w;
     ctx.beginPath(); ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r); ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy + r); ctx.stroke();
   }
+  ctx.restore();
+}
+// W2-S4-02: a 4-point gold glint (SEMANTIC_ACCENTS.opportunity) twinkling over the bin lid; steady under reduced motion.
+function drawBinGlint(ctx, x, y, u, now) {
+  const ph = R.reduced ? 1 : 0.5 + 0.5 * Math.sin(now / 320);
+  if (ph < 0.2) return; // the twinkle's off-beat
+  if (PX.on) {
+    const q = PX.S, X = x * u + Math.round(u * 0.78 / q) * q, Y = y * u + Math.round(u * 0.12 / q) * q, L = ph > 0.6 ? 2 : 1;
+    ctx.fillStyle = '#1a1612';
+    ctx.fillRect(X - (L + 1) * q, Y - q, (2 * L + 3) * q, 3 * q); ctx.fillRect(X - q, Y - (L + 1) * q, 3 * q, (2 * L + 3) * q);
+    ctx.fillStyle = '#f4c542';
+    ctx.fillRect(X - L * q, Y, (2 * L + 1) * q, q); ctx.fillRect(X, Y - L * q, q, (2 * L + 1) * q);
+    ctx.fillStyle = '#fff8d0'; ctx.fillRect(X, Y, q, q);
+    return;
+  }
+  const s = u * (0.08 + 0.05 * ph);
+  ctx.save();
+  ctx.translate((x + 0.8) * u, (y + 0.14) * u);
+  ctx.fillStyle = '#1a1612'; star(ctx, s * 1.35);
+  ctx.fillStyle = '#f4c542'; star(ctx, s);
+  ctx.fillStyle = '#fff8d0'; star(ctx, s * 0.5);
   ctx.restore();
 }
 function drawDoorBeacon(ctx, b, u, now) {

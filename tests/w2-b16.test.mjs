@@ -136,4 +136,80 @@ export const tests = [
       }
     },
   },
+  {
+    name: 'W2-S4-02 accordion: Day-1 Break ground spotlight unfurls after 3 seeds, First-harvest bin glint, Era Notice and 5/5 door beacon stay',
+    viewports: ['desktop', 'mobile'],
+    async run(t) {
+      const hq = () => t.page.evaluate(() => {
+        const e = document.getElementById('h-quest');
+        return { cls: e.className, text: e.textContent, label: e.getAttribute('aria-label') || '', b: !!e.querySelector('b'), q: e.querySelectorAll('.q').length };
+      });
+      // 1. Day 1 of Chapter 1: the tracker spotlights Break ground alone.
+      await chapter(t, 1);
+      let s = await t.state();
+      t.equal(s.spotlight, true, 'Ch 1 Day 1 opens with the Break ground spotlight');
+      let h = await hq();
+      t.expect(/\bspotlight\b/.test(h.cls), '#h-quest carries .spotlight on Day 1');
+      t.expect(/Start here/.test(h.text) && /Break ground/.test(h.text) && /\(0\/9\)/.test(h.text), `spotlight reads Start here · Break ground (0/9) (${h.text.trim()})`);
+      t.expect(h.q === 1 && !/First harvest|Razor stone/.test(h.text), 'only the one goal shows during the spotlight');
+      t.expect(h.b, '#h-quest keeps its <b> count line');
+      t.expect(/Plant 3 seeds to open the other goals/.test(h.label), 'aria-label explains when the other goals open');
+      await t.checkLayout();
+      await t.shot('w2-b16-spotlight');
+
+      // Plant into the pre-tilled starter bed (3..5,17): two seeds keep the spotlight, the third unfurls the goals.
+      for (const [i, x] of [3, 4, 5].entries()) {
+        await t.game('act', 'teleport', x, 16, 'down');
+        await t.game('act', 'selectItem', 'seed:radish');
+        await t.game('act', 'use');
+        s = await t.state();
+        t.expect(s.crops.some((c) => c.x === x && c.y === 17), `seed ${i + 1} planted at (${x},17)`);
+        if (i < 2) t.equal(s.spotlight, true, `spotlight holds after ${i + 1} seed${i ? 's' : ''}`);
+      }
+      t.equal(s.spotlight, false, 'the third seed ends the spotlight');
+      t.expect(s.toasts.some((m) => /Good start/.test(m)), 'a one-line toast says the other goals are open');
+      h = await hq();
+      t.expect(!/\bspotlight\b/.test(h.cls) && /First harvest/.test(h.text) && /0\/5/.test(h.text), `tracker unfurls to the chapter goals (${h.text.trim()})`);
+      await t.shot('w2-b16-unfurled');
+
+      // 2. Day 2 with nothing planted, and other chapters: no spotlight.
+      await chapter(t, 1, { day: 1 });
+      t.equal((await t.state()).spotlight, false, 'no spotlight from Day 2 on');
+      t.expect(!/\bspotlight\b/.test((await hq()).cls), '#h-quest has no .spotlight on Day 2');
+      await chapter(t, 2);
+      t.equal((await t.state()).spotlight, false, 'no spotlight in Chapter 2');
+
+      // 3. Shipping-bin glint while First harvest is open and crops sit in the pack.
+      await chapter(t, 1, { at: 'bin', time: 600 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'radish', n: 3 }] });
+      await t.waitFrames(2);
+      s = await t.state();
+      t.equal(s.binGlint, true, 'crops in the pack during First harvest: the bin glints');
+      t.equal(await t.page.evaluate(() => window.__vovScene.R.lastBinGlint && `${window.__vovScene.R.lastBinGlint.x},${window.__vovScene.R.lastBinGlint.y}`), '8,12', 'glint drawn over the bin at (8,12)');
+      await t.shot('w2-b16-bin-glint');
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'wood', n: 3 }] });
+      await t.waitFrames(2);
+      t.equal((await t.state()).binGlint, false, 'no crops in the pack: no glint');
+      t.equal(await t.page.evaluate(() => window.__vovScene.R.lastBinGlint), null, 'no glint drawn without crops');
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'radish', n: 3 }], quests: { 'c1-ship': { done: true } } });
+      t.equal((await t.state()).binGlint, false, 'First harvest done: no glint');
+      await chapter(t, 2, { at: 'bin', time: 600 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'corn', n: 3 }] });
+      t.equal((await t.state()).binGlint, false, 'no glint outside Chapter 1');
+
+      // 4. Era Notice on the Farm Bridgehead (21,12) in every chapter (W2-S5-01), and the 5/5 door beacon (W1-S3-06).
+      for (let ch = 1; ch <= 6; ch++) {
+        await chapter(t, ch, { time: 600 });
+        await t.game('act', 'teleport', 21, 13, 'up');
+        await t.game('act', 'interact');
+        const txt = (await t.state()).modal === 'sign' ? await t.page.textContent('#screen') : '';
+        t.expect(/Farm Bridgehead/.test(txt) && /Era notice:/.test(txt), `Ch ${ch}: Farm Bridgehead shows its Era notice`);
+        await t.game('act', 'closeAll');
+      }
+      await chapter(t, 3, { at: 'farmDoor', time: 600 });
+      t.equal((await t.state()).doorBeacon, false, 'no door beacon before 5/5');
+      await t.game('act', 'completeGoals');
+      t.equal((await t.state()).doorBeacon, true, '5/5 goals light the farmhouse door beacon');
+    },
+  },
 ];
