@@ -198,103 +198,6 @@ def stamp_face(red, lab, pal, cw, chh, side=False):
     return out, pal
 
 
-def clean_shipped_atlases(tile=32):
-    """Reproducibly strip white glint clusters & k-means split-eye smudges from shipped T=32 chars-trousers.png and
-    chars-dress.png without requiring git-ignored raw Blender renders (W3-S1-03). Preserves exact cell geometry."""
-    out_dir = os.path.join(GAME, 'assets', 'px', str(tile))
-    tr_path = os.path.join(out_dir, 'chars-trousers.png')
-    dr_path = os.path.join(out_dir, 'chars-dress.png')
-    tr = np.asarray(Image.open(tr_path).convert('RGBA')).copy()
-    dr = np.asarray(Image.open(dr_path).convert('RGBA')).copy()
-    pm_path = os.path.join(GAME, 'assets', 'px', 'manifest.json')
-    pm = json.load(open(pm_path, encoding='utf-8'))
-    cw, chh = pm[str(tile)]['chars-trousers']['cell']
-    per_dir = pm[str(tile)]['chars-trousers']['perDir']
-    cols = tr.shape[1] // cw
-    head_y = int(chh * 0.62)
-    w = max(1, round(cw / 21)); h = 2 * w
-
-    # Extract clean eye stamp coordinates per cell from chars-trousers row 16.
-    eye_boxes = {}
-    tr_r16 = tr[16 * chh:17 * chh]
-    for c in range(cols):
-        d_idx = c // per_dir
-        if d_idx == 1:  # back view: no eyes
-            eye_boxes[c] = []
-            continue
-        m = tr_r16[:head_y, c * cw:(c + 1) * cw, 3] > 0
-        comps = components(m)
-        if d_idx == 2 and len(comps) > 1:
-            comps = [min(comps, key=lambda t: t[2])]
-        elif d_idx == 0 and len(comps) > 2:
-            comps = sorted(comps, key=lambda t: -t[0])[:2]
-        boxes = []
-        for _, my, mx in comps:
-            cx = max(0, min(cw - w, int(round(mx - (w - 1) / 2))))
-            cy = max(0, min(head_y - h, int(round(my - (h - 1) / 2))))
-            boxes.append((cy, cx))
-        eye_boxes[c] = boxes
-
-    stats = {}
-    for label, path, arr in (('chars-trousers', tr_path, tr), ('chars-dress', dr_path, dr)):
-        glint_removed = 0
-        smudge_removed = 0
-        for c in range(cols):
-            x0, x1 = c * cw, (c + 1) * cw
-            side = (c // per_dir) == 2
-            r12 = arr[12 * chh:13 * chh, x0:x1]
-            head_r12 = r12[:head_y]
-            m_head = head_r12[..., 3] > 0
-            if m_head.any():
-                rgb = head_r12[..., :3]
-                glint_m = m_head & (rgb[..., 0] > 200) & (rgb[..., 1] > 200) & (rgb[..., 2] > 200)
-                glint_removed += int(glint_m.sum())
-                smudge_removed += int((m_head & ~glint_m).sum())
-                # Restore skin_mid (row 1) wherever cleared head fixed pixels leave no other base layer.
-                other = np.zeros((head_y, cw), bool)
-                for r in range(12):
-                    other |= arr[r * chh:r * chh + head_y, x0:x1, 3] > 0
-                fill_skin = m_head & ~other
-                arr[1 * chh:1 * chh + head_y, x0:x1][fill_skin] = (255, 255, 255, 255)
-                head_r12[m_head] = (0, 0, 0, 0)
-            # Clear face-window rows 13..16 for this cell before rebuilding cleanly.
-            for r in range(13, 17):
-                arr[r * chh:(r + 1) * chh, x0:x1] = (0, 0, 0, 0)
-            # Stamp crisp calibrated #221610 eyes (skipping any pixel covered by dress hair in profile).
-            eye_mask = np.zeros((chh, cw), bool)
-            hair_mask = np.zeros((chh, cw), bool)
-            for r in range(3, 6):
-                hair_mask |= arr[r * chh:(r + 1) * chh, x0:x1, 3] > 0
-            for cy, cx in eye_boxes[c]:
-                for yy in range(cy, min(head_y, cy + h)):
-                    for xx in range(cx, min(cw, cx + w)):
-                        if side and hair_mask[yy, xx]:
-                            continue
-                        eye_mask[yy, xx] = True
-            if eye_mask.any():
-                for r in range(12):
-                    arr[r * chh:(r + 1) * chh, x0:x1][eye_mask] = (0, 0, 0, 0)
-                arr[12 * chh:13 * chh, x0:x1][eye_mask] = (*EYE_RGB, 255)
-                # Rebuild face_window rows 13..16 matching face_window() geometry.
-                ys = np.where(eye_mask.any(1))[0]
-                y0, y1 = max(0, int(ys[0]) - (1 if side else 3)), min(chh, int(ys[-1]) + 5)
-                win = np.zeros((chh, cw), bool)
-                win[y0:y1] = True
-                if side:
-                    xs = np.where(eye_mask.any(0))[0]
-                    win_x1 = int(xs[-1]) + max(2, round(cw * 0.12))
-                    win[:, win_x1 + 1:] = False
-                for s in range(3):
-                    sm = win & (arr[s * chh:(s + 1) * chh, x0:x1, 3] > 0)
-                    arr[(13 + s) * chh:(14 + s) * chh, x0:x1][sm] = (255, 255, 255, 255)
-                wm = win & eye_mask
-                arr[16 * chh:17 * chh, x0:x1][wm] = (*EYE_RGB, 255)
-        PZ.save_png(arr, path)
-        stats[label] = {'glint_removed': glint_removed, 'head_fixed_cleaned': smudge_removed}
-    print('clean_shipped_atlases:', json.dumps(stats))
-    return 0
-
-
 def face_window(red, pal, chh, side=False):
     """The face below the brow line: skin and eye pixels from 3 rows above the eyes to 4 rows below them (in profile,
     from 1 row above and only the front of the face). The game
@@ -360,10 +263,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--tile', type=int, default=32, choices=(32,), help='T=32 is the only shipped tier (CD-WF3-04)')
     ap.add_argument('--cell', type=float, default=1.3, help='cell width in tiles (the painted style draws people 1.3 tiles wide)')
-    ap.add_argument('--clean-shipped', action='store_true', help='Strip white eye glints & split-eye smudges from shipped T=32 char atlases (W3-S1-03)')
     a = ap.parse_args()
-    if a.clean_shipped:
-        return clean_shipped_atlases(a.tile)
     global PREFIX, COLS
     pref, cols = preflight_sources()
     if pref is None:
