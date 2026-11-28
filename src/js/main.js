@@ -59,7 +59,7 @@ function touchWanted() {
 }
 function applySettings() {
   const s = app.settings;
-  document.documentElement.style.fontSize = 16 * s.text + 'px';
+  scene.updateUiFont(s.text);
   document.body.classList.toggle('hc', !!s.contrast);
   scene.R.reduced = reducedMotion();
   setVolume(s.volume, s.mute);

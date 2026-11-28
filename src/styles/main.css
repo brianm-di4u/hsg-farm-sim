@@ -232,10 +232,14 @@ body.hc .toast { background: #000; }
 :root.px {
   --font-body-serif: "Vapors Pixel", DotGothic16, system-ui, sans-serif; --font-body-sans: "Vapors Pixel", DotGothic16, system-ui, sans-serif;
   --font-serif-victorian: "Vapors Pixel", DotGothic16, system-ui, sans-serif; --font-sans: "Vapors Pixel", DotGothic16, system-ui, sans-serif;
-  --px-fs: 1rem; --px-lh: 20px; /* set per device pixel ratio by scene.js */
+  --px-fs: 16px; --px-lh: 20px; /* set per text scale by scene.updateUiFont() */
   --disp-frontier: "Jacquard 12", "Pixelify Sans", serif; --disp-victorian: "Jacquarda Bastarda 9", "Pixelify Sans", serif;
   --disp-deco: "Silkscreen", "Pixelify Sans", sans-serif; --disp-mid: "Jersey 10", "Pixelify Sans", sans-serif; --disp-modern: "Micro 5", "Pixelify Sans", sans-serif;
   --r: 0px;
+}
+:root.px.px-scale-fallback {
+  --font-body-serif: "Pixelify Sans", DotGothic16, system-ui, sans-serif; --font-body-sans: "Pixelify Sans", DotGothic16, system-ui, sans-serif;
+  --font-serif-victorian: "Pixelify Sans", DotGothic16, system-ui, sans-serif; --font-sans: "Pixelify Sans", DotGothic16, system-ui, sans-serif;
 }
 
 .px .panel-s, .px .hbtn, .px .hotbar, .px .panel, .px .title-menu, .px .dialog .portrait {
@@ -253,14 +257,14 @@ body.hc .toast { background: #000; }
 /* Pixel fonts are crisp only at whole multiples of their pixel unit (the root size, set by scene.js per device
    pixel ratio): body text at 1rem, titles at 2rem, nothing in between. */
 .px #app, .px #app * { font-size: var(--px-fs) !important; font-weight: 400 !important; line-height: var(--px-lh) !important; }
-/* Text size and line height come from scene.js: whole device px per font dot, every baseline on a whole pixel. */
-.px #app h1, .px #app .title-logo, .px #app .h-big { font-size: calc(2 * var(--px-fs)) !important; line-height: calc(2 * var(--px-lh)) !important; }
+/* Text size and line height come from scene.updateUiFont(): stepped monotonic tiers with clamped headings. */
+.px #app h1, .px #app .title-logo, .px #app .h-big { font-size: min(calc(2 * var(--px-fs)), 48px) !important; line-height: min(calc(2 * var(--px-lh)), 56px) !important; }
 /* Era display faces only at title size (2rem); small headings, the date and money use Silkscreen (8 px grid: crisp
    at 16 px) or the body face, so they stay legible. */
 .px .h-quest b, .px .panel h3 { font-family: Silkscreen, DotGothic16, sans-serif; letter-spacing: 0; }
 .px button, .px input, .px select, .px textarea { font-family: var(--font-body-sans); } /* form controls don't inherit fonts */
-/* The title wordmark in the game's own pixel face: 3rem = 6 device px per dot on desktop, no smooth shadow. */
-.px #app .title-wrap h1 { font-family: "Vapors Pixel", DotGothic16, sans-serif; font-size: calc(3 * var(--px-fs)) !important; line-height: calc(3 * var(--px-lh)) !important; text-shadow: 4px 4px 0 #5a3418; }
+/* The title wordmark in the game's own pixel face, clamped so 125%/150% never overflows the viewport. */
+.px #app .title-wrap h1 { font-family: "Vapors Pixel", DotGothic16, sans-serif; font-size: clamp(2rem, calc(3 * var(--px-fs)), 56px) !important; line-height: clamp(2.25rem, calc(3 * var(--px-lh)), 64px) !important; text-shadow: 4px 4px 0 #5a3418; }
 .px #app .title-wrap .sub { font-family: Silkscreen, DotGothic16, sans-serif; letter-spacing: 0; text-shadow: 2px 2px 0 rgba(0,0,0,.7); }
 /* HUD buttons: pixel-art icons (book, pack, menu) as SVG on a 2-CSS-px dot grid instead of the system emoji. The
    emoji stay in the markup (hidden spans), and the buttons keep their aria-labels. */
@@ -282,17 +286,20 @@ body.hc .toast { background: #000; }
 .px .slot img.pxnum { width: auto; height: auto; padding: 0; background: none; z-index: 2; image-rendering: pixelated; } /* above the icon */
 .px .slot .n { right: 0; bottom: 0; } /* the 5x7 face sets wider than a proportional one: goals keep one line each */
 .px .h-date, .px .h-money, .px .dialog .who { font-family: var(--font-body-sans); }
-.px #app .panel h2, .px #app .dialog .who { font-size: calc(2 * var(--px-fs)) !important; line-height: calc(2 * var(--px-lh)) !important; }
+.px #app .panel h2, .px #app .dialog .who { font-size: min(calc(1.5 * var(--px-fs)), 36px) !important; line-height: min(calc(1.5 * var(--px-lh)), 45px) !important; }
+.px #app .tbtn small { font-size: min(var(--px-fs), 16px) !important; line-height: min(var(--px-lh), 18px) !important; }
 /* Phone: a compact pixel HUD (the frames are thick, so padding goes; the goals panel keeps one line). */
 @media (max-width: 699px) {
   .px #hud { padding: 4px; gap: 4px; }
   .px .panel-s, .px .hud-l { padding: 0 4px; }
-  .px .h-quest { padding: 0 4px; }
+  .px .h-quest { padding: 0 4px; min-width: 0; max-width: 100%; }
   .px .h-quest b { display: inline; margin-right: 8px; }
   .px .h-quest .q:nth-child(2) { display: inline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .px .h-quest { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .px .h-quest .q-long { display: none; } /* the phone keeps the count ("0/5") and the first goal on one line */
   .px .hbtn { width: 40px; height: 40px; }
   .px .h-energy .bar { min-width: 48px; }
+  .px .hud-r { flex-wrap: wrap; max-width: 100%; }
+  .px #app .title-wrap h1 { font-size: clamp(2rem, calc(3 * var(--px-fs)), 48px) !important; line-height: clamp(2.25rem, calc(3 * var(--px-lh)), 56px) !important; }
 }
 .ic-animal { object-fit: contain; }

@@ -15,7 +15,7 @@ const CHUNK = 16;
 const CHUNK_CACHE = () => (PX.on ? 26 : 10);
 export const R = {
   canvas: null, ctx: null, dpr: 1, cssW: 0, cssH: 0, ts: 40, u: 40, cam: { x: 0, y: 0 }, chunks: new Map(),
-  cu: 40, fallback: new Set(), particles: [], pops: [], night: null, useT: -1e9, artFlushT: 0, reduced: false, mobile: false, offsetY: 0, frames: 0, chunkBakes: 0, lastT: 0, hover: null,
+  cu: 40, fallback: new Set(), particles: [], pops: [], night: null, useT: -1e9, artFlushT: 0, reduced: false, mobile: false, offsetY: 0, frames: 0, chunkBakes: 0, lastT: 0, hover: null, textScale: 1,
 };
 
 export function setup(canvas) {
@@ -64,17 +64,30 @@ function resizePixel(c) {
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   R.ctx.imageSmoothingEnabled = false;
   R.k = k; R.dpr = dpr / k;
-  // UI type: the pixel body font (DotGothic16) has a 16-unit em, so a 16 px root puts its pixel on whole device pixels at
-  // 1x, 2x and 3x; fractional ratios round to the nearest whole multiple. The stylesheet keeps text at 1rem or 2rem.
-  document.documentElement.style.fontSize = (16 * Math.max(1, Math.round(dpr)) / dpr) + 'px';
-  // Body text is the game's own 5x7 face (8 dots per em, 7 above the baseline, 2 below). One dot is a whole number of
-  // device px: 2 below 2x (the art's pixel on desktop), round(1.6 x ratio) from 2x up, so phone text keeps about the
-  // size it had. The line is 10 dots below 2x and 11 from 2x up, so every baseline falls on a whole device pixel.
-  const dot = (dpr < 2 ? 2 : Math.round(1.6 * dpr)) / dpr, rs = document.documentElement.style;
-  rs.setProperty('--px-fs', 8 * dot + 'px'); rs.setProperty('--px-lh', (dpr < 2 ? 10 : 11) * dot + 'px');
+  updateUiFont(R.textScale);
   if (T !== R.u || R.ts !== T * k / dpr) { R.ts = T * k / dpr; R.u = R.cu = T; R.chunks.clear(); R.bakedKey = null; clearArt(); }
   R.offsetY = R.mobile ? -R.cssH * 0.1 : 0;
   R.night = null;
+}
+// UI typography scale: honors app.settings.text (1 / 1.25 / 1.5) across both Simple and Pixel modes without
+// resizePixel() clobbering it. On dpr=1 screens, 125% (20px/25px) switches Pixel body text off 5x7 Vapors Pixel
+// to crisp Pixelify Sans/DotGothic16 so 125% never collapses into 150% or smears 2.5px bitmap dots.
+export function updateUiFont(textScale = R.textScale || 1) {
+  const scale = textScale === 1.25 || textScale === 1.5 ? textScale : 1;
+  R.textScale = scale;
+  const de = document.documentElement, rs = de.style;
+  de.dataset.textScale = String(scale);
+  rs.fontSize = Math.round(16 * scale) + 'px';
+  if (!PX.on) {
+    de.classList.remove('px-scale-fallback');
+    return;
+  }
+  const dpr = window.devicePixelRatio || 1;
+  const fs = scale === 1.5 ? 24 : scale === 1.25 ? 20 : 16;
+  const lh = scale === 1.5 ? 30 : scale === 1.25 ? 25 : 20;
+  rs.setProperty('--px-fs', fs + 'px');
+  rs.setProperty('--px-lh', lh + 'px');
+  de.classList.toggle('px-scale-fallback', dpr < 2 && scale === 1.25);
 }
 // Pixel style: every image lands on whole canvas pixels (the transform's offset is already whole), so sprites
 // moving by fractions of a pixel step cleanly instead of resampling.

@@ -39,26 +39,79 @@ export const tests = [
   {
     name: 'text size',
     async run(t) {
+      const readSizes = async () => {
+        const hud = await t.page.evaluate(() => ({
+          root: parseFloat(getComputedStyle(document.documentElement).fontSize),
+          attr: document.documentElement.dataset.textScale,
+          dpr: window.devicePixelRatio || 1,
+          fallback: document.documentElement.classList.contains('px-scale-fallback'),
+          date: parseFloat(getComputedStyle(document.querySelector('#h-date')).fontSize),
+          dateFont: getComputedStyle(document.querySelector('#h-date')).fontFamily,
+          quest: parseFloat(getComputedStyle(document.querySelector('.h-quest')).fontSize),
+        }));
+        await t.game('scene', 'journal');
+        const panel = await t.page.evaluate(() => ({
+          p: parseFloat(getComputedStyle(document.querySelector('.panel p')).fontSize),
+          h2: parseFloat(getComputedStyle(document.querySelector('.panel h2')).fontSize),
+        }));
+        await t.checkLayout();
+        await t.game('act', 'closeAll');
+        return { ...hud, ...panel };
+      };
       await chapter(t, 3, { at: 'town' });
+      const s100 = await readSizes();
+      t.equal(s100.attr, '1', '100% data-text-scale');
+      t.equal(s100.root, 16, '100% root fontSize');
+
+      await t.game('scene', 'settings');
+      await click(t, 'text', '1.25');
+      let s = await t.state();
+      t.equal(s.settings.text, 1.25, 'text size 125%');
+      await t.game('act', 'closeAll');
+      await t.page.evaluate(() => window.dispatchEvent(new Event('resize')));
+      await t.waitFrames(2);
+      await t.checkLayout();
+      const s125 = await readSizes();
+      t.equal(s125.attr, '1.25', '125% data-text-scale survives resize');
+      t.equal(s125.root, 20, '125% root fontSize survives resize');
+      t.expect(s125.date > s100.date, `#h-date grows at 125% (${s100.date} -> ${s125.date})`);
+      t.expect(s125.quest > s100.quest, `.h-quest grows at 125% (${s100.quest} -> ${s125.quest})`);
+      t.expect(s125.p > s100.p, `.panel p grows at 125% (${s100.p} -> ${s125.p})`);
+      if (s125.dpr < 2) t.expect(s125.fallback && /Pixelify Sans/i.test(s125.dateFont), `dpr=1 125% uses crisp Pixelify Sans fallback (${s125.dateFont})`);
+      else t.expect(!s125.fallback && /Vapors Pixel/i.test(s125.dateFont), `dpr>=2 125% keeps exact 5-device-px Vapors Pixel (${s125.dateFont})`);
+      await t.shot('58c-text-125');
+
       await t.game('scene', 'settings');
       await click(t, 'text', '1.5');
-      let s = await t.state();
+      s = await t.state();
       t.equal(s.settings.text, 1.5, 'text size 150%');
-      const fs = await t.page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
-      t.equal(fs, '24px', 'root font scaled');
       await t.game('act', 'closeAll');
+      await t.page.evaluate(() => window.dispatchEvent(new Event('resize')));
+      await t.waitFrames(2);
       await t.checkLayout();
       await t.shot('58-text-150');
+      const s150 = await readSizes();
+      t.equal(s150.attr, '1.5', '150% data-text-scale survives resize');
+      t.equal(s150.root, 24, '150% root fontSize survives resize');
+      t.expect(s150.date > s125.date, `#h-date grows monotonically at 150% (${s125.date} -> ${s150.date})`);
+      t.expect(s150.quest > s125.quest, `.h-quest grows monotonically at 150% (${s125.quest} -> ${s150.quest})`);
+      t.expect(s150.p > s125.p, `.panel p grows monotonically at 150% (${s125.p} -> ${s150.p})`);
+      t.expect(s150.h2 <= 36, `modal h2 clamped <= 36px at 150% (${s150.h2}px)`);
+
       await t.game('scene', 'inventory');
       await t.checkLayout();
       await t.shot('58b-text-150-pack');
       await t.game('act', 'closeAll');
-      await t.game('scene', 'settings');
-      await click(t, 'text', '1.25');
-      await t.game('act', 'closeAll');
+
+      await t.game('scene', 'title');
+      const h1Max = t.viewport === 'mobile' ? 48 : 56;
+      const h1Fs = await t.page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.title-wrap h1')).fontSize));
+      t.expect(h1Fs <= h1Max, `Title h1 clamped <= ${h1Max}px at 150% (${h1Fs}px)`);
       await t.checkLayout();
+
       await t.game('scene', 'settings');
       await click(t, 'text', '1');
+      await t.game('act', 'closeAll');
     },
   },
   {
