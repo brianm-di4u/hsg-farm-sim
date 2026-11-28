@@ -257,4 +257,99 @@ export const tests = [
       t.expect(ch2.diff >= 12, `Ch 2 mown rows show clear alternating contrast (${ch2.odd} vs ${ch2.even}, diff ${ch2.diff})`);
     },
   },
+  {
+    name: 'W2-S1-03 farm dual-communication: ripe ring badge, wilted silhouette, dynamic trough, and Ch 5-6 3-tile tiller preview',
+    viewports: ['desktop'],
+    async run(t) {
+      // 1. High-contrast 9x9 dark-outlined gold ring+star ripeBadge, exempt from seeThrough dithering when targeted.
+      await chapter(t, 1, { at: 'field', time: 600 });
+      const [f] = await freeField(t, 6, 19, 1);
+      await t.game('setState', { crops: [{ x: f.x, y: f.y, id: 'radish', age: 3, watered: true }] });
+      await standAbove(t, f.x, f.y);
+      await t.waitFrames(2);
+      await t.shot('15b-ripe-ring-badge');
+      const ripeCheck = await t.page.evaluate(({ fx, fy }) => {
+        const R = window.__vovScene.R, u = R.u;
+        const bx = Math.round((fx + 0.72 - R.cam.x) * u), by = Math.round((fy + 0.04 - R.cam.y) * u);
+        const d = R.ctx.getImageData(bx - 6, by - 7, 13, 15).data;
+        let gold = 0, bright = 0, dark = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          if (r > 220 && g > 175 && b < 100) gold++;
+          if (r > 240 && g > 235 && b > 180) bright++;
+          if (r < 40 && g < 35 && b < 30) dark++;
+        }
+        // Check scatter() emitted 0 dark-outlined props inside FIELD +/- 1 apron.
+        const fieldScatter = (R.lastScatter || []).filter((e) => e.x >= 1 && e.x <= 21 && e.y >= 14 && e.y <= 32).length;
+        return { gold, bright, dark, fieldScatter };
+      }, { fx: f.x, fy: f.y });
+      t.expect(ripeCheck.gold >= 10 && ripeCheck.bright >= 6 && ripeCheck.dark >= 10, `ripe crop renders dark-outlined gold ring + star badge (${JSON.stringify(ripeCheck)})`);
+      t.equal(ripeCheck.fieldScatter, 0, 'zero scatter() props inside FIELD +/- 1 apron');
+
+      // 2. Grayscale-readable slumped wilted crop silhouette + crisp 'x' cue on dark wet soil.
+      await t.game('setState', { crops: [{ x: f.x, y: f.y, id: 'radish', age: 1, dead: true, watered: true }], soil: { [f.x + ',' + f.y]: 2 } });
+      await standAbove(t, f.x, f.y);
+      await t.waitFrames(2);
+      await t.shot('17b-wilted-silhouette');
+      const wiltCheck = await t.page.evaluate(({ fx, fy }) => {
+        const R = window.__vovScene.R, u = R.u;
+        const sx = Math.round((fx - R.cam.x) * u), sy = Math.round((fy - R.cam.y) * u);
+        const d = R.ctx.getImageData(sx, sy - 8, u, u + 8).data;
+        let paleStraw = 0, coralX = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          if (lum >= 175 && r >= g && g >= b) paleStraw++;
+          if (r > 210 && g > 80 && g < 150 && b < 100) coralX++;
+        }
+        return { paleStraw, coralX };
+      }, { fx: f.x, fy: f.y });
+      t.expect(wiltCheck.paleStraw >= 20, `wilted crop has high-luminance grayscale-readable pale straw silhouette (${wiltCheck.paleStraw} px)`);
+      t.expect(wiltCheck.coralX >= 6, `wilted crop renders crisp 'x' marker (${wiltCheck.coralX} px)`);
+
+      // 3. Dynamic trough hay-fill & waiting S.penOut product icon at TROUGH (16, 12).
+      await chapter(t, 2, { at: 'trough', time: 600 });
+      await t.game('setState', { trough: 0, penOut: {} });
+      await t.waitFrames(2);
+      const troughEmpty = await t.page.evaluate(() => {
+        const R = window.__vovScene.R, u = R.u;
+        const tx = Math.round((16.5 - R.cam.x) * u), ty = Math.round((12.9 - R.cam.y) * u);
+        const hayD = R.ctx.getImageData(tx - 20, ty - 26, 40, 14).data;
+        const badgeD = R.ctx.getImageData(tx - 14, ty - 52, 28, 22).data;
+        const countGold = (arr) => { let n = 0; for (let i = 0; i < arr.length; i += 4) if (arr[i] > 210 && arr[i + 1] > 180 && arr[i + 2] < 130) n++; return n; };
+        const countCream = (arr) => { let n = 0; for (let i = 0; i < arr.length; i += 4) if (arr[i] > 240 && arr[i + 1] > 235 && arr[i + 2] > 200) n++; return n; };
+        return { state: R.lastTroughState, hayPx: countGold(hayD), badgePx: countCream(badgeD) };
+      });
+      await t.game('setState', { trough: 15, penOut: { milk: 2 } });
+      await t.waitFrames(2);
+      await t.shot('28b-trough-hay-milk');
+      const troughFull = await t.page.evaluate(() => {
+        const R = window.__vovScene.R, u = R.u;
+        const tx = Math.round((16.5 - R.cam.x) * u), ty = Math.round((12.9 - R.cam.y) * u);
+        const hayD = R.ctx.getImageData(tx - 20, ty - 26, 40, 14).data;
+        const badgeD = R.ctx.getImageData(tx - 14, ty - 52, 28, 22).data;
+        const countGold = (arr) => { let n = 0; for (let i = 0; i < arr.length; i += 4) if (arr[i] > 210 && arr[i + 1] > 180 && arr[i + 2] < 130) n++; return n; };
+        const countCream = (arr) => { let n = 0; for (let i = 0; i < arr.length; i += 4) if (arr[i] > 240 && arr[i + 1] > 235 && arr[i + 2] > 200) n++; return n; };
+        return { state: R.lastTroughState, hayPx: countGold(hayD), badgePx: countCream(badgeD) };
+      });
+      t.expect(troughFull.hayPx >= troughEmpty.hayPx + 20, `trough hay-fill visibly adds golden hay pixels (${troughEmpty.hayPx} -> ${troughFull.hayPx})`);
+      t.expect(troughFull.badgePx >= troughEmpty.badgePx + 40 && troughFull.state?.penOut?.id === 'milk', `waiting penOut milk renders floating product badge (${troughEmpty.badgePx} -> ${troughFull.badgePx})`);
+
+      // 4. Ch 5-6 Garden Tiller renders 3-tile target corner brackets over FIELD (vs 1-tile in Ch 1-4).
+      await chapter(t, 4, { at: 'field', time: 600 });
+      await t.game('act', 'select', 0);
+      await t.waitFrames(2);
+      const ch4Targets = await t.page.evaluate(() => window.__vovScene.R.lastTargetTiles || []);
+      t.equal(ch4Targets.length, 1, 'Ch 4 hoe previews 1 target tile');
+
+      await chapter(t, 5, { at: 'field', time: 600 });
+      await t.game('act', 'teleport', 8, 19, 'down');
+      await t.game('act', 'select', 0);
+      await t.waitFrames(2);
+      await t.shot('50c-ch5-tiller-3tile');
+      const ch5Targets = await t.page.evaluate(() => window.__vovScene.R.lastTargetTiles || []);
+      t.equal(ch5Targets.length, 3, 'Ch 5 Garden Tiller previews 3 target tiles over FIELD');
+      t.equal(ch5Targets.map((p) => `${p.x},${p.y}`).join('|'), '8,20|8,21|8,22', 'Ch 5 tiller preview matches 3-tile lineTiles() footprint');
+    },
+  },
 ];

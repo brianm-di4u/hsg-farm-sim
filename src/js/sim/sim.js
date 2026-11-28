@@ -541,7 +541,7 @@ function hoe(gm, x, y) {
   sound(gm, 'till');
   return { done: true, fx: 'dirt' };
 }
-function lineTiles(S, x, y) {
+export function lineTiles(S, x, y) {
   const [dx, dy] = DIR[S.player.face];
   return [0, 1, 2].map((i) => [x + dx * i, y + dy * i]);
 }

@@ -288,8 +288,9 @@ export function draw(gm, ui) {
   if (!gm.world._fences) gm.world._fences = new Set(gm.world.fixed.filter((f) => f.t === 'pen').map((f) => f.x + ',' + f.y));
   R.fenceAt = (x, y) => gm.world._fences.has(x + ',' + y) || (S.objs[x + ',' + y] && S.objs[x + ',' + y].t === 'fence');
   const snow = S.weather === 'snow';
-  for (const [k, o] of Object.entries(S.objs)) { const [x, y] = k.split(',').map(Number); if (inView(x, y)) list.push(objEntry(ctx, o, x, y, P, u, pl, snow)); }
-  for (const f of gm.world.fixed) if (f.t !== 'yard' && inView(f.x, f.y)) list.push(objEntry(ctx, f, f.x, f.y, P, u, pl, snow));
+  R.lastTroughState = null;
+  for (const [k, o] of Object.entries(S.objs)) { const [x, y] = k.split(',').map(Number); if (inView(x, y)) list.push(objEntry(ctx, o, x, y, P, u, pl, snow, S, now)); }
+  for (const f of gm.world.fixed) if (f.t !== 'yard' && inView(f.x, f.y)) list.push(objEntry(ctx, f, f.x, f.y, P, u, pl, snow, S, now));
   for (const l of gm.world.lamps) {
     if (l.door && l.k === 'lantern' && inView(Math.floor(l.x), Math.floor(l.y))) {
       const sp = PA.lampSprite('lantern', u * 0.62);
@@ -340,11 +341,13 @@ export function draw(gm, ui) {
       if (bs) list.push({ y: b.y + b.h + 0.01, d: () => ctx.drawImage(bs.c, fx * u + bs.ox, (b.y + b.h - 0.02) * u + bs.oy) });
     }
   }
+  R.lastRipeDithered = 0;
   for (const [k, c] of Object.entries(S.crops)) {
     const [x, y] = k.split(',').map(Number); if (!inView(x, y)) continue;
     list.push({ y: y + 0.9, d: () => {
       const st = sim.cropStage(c), sp = PA.cropSprite(c.id, st, u);
-      const front = y + 0.9 > pl.y && y < pl.y + 1.2 && Math.abs(x + 0.5 - pl.x) < 0.8 && st >= 3;
+      // Exempt stage-4 ripe crops from seeThrough() dithering so harvestable produce always reads solid and crisp.
+      const front = y + 0.9 > pl.y && y < pl.y + 1.2 && Math.abs(x + 0.5 - pl.x) < 0.8 && st === 3;
       if (front && !(PX.on && sp)) ctx.globalAlpha = 0.5;
       if (sp && front && PX.on) seeThrough(ctx, sp.c, (x + 0.5) * u + sp.ox, (y + 0.86) * u + sp.oy);
       else if (sp) ctx.drawImage(sp.c, (x + 0.5) * u + sp.ox, (y + 0.86) * u + sp.oy); else ctx.drawImage(cropSprite(c.id, st, u), x * u, (y - 0.4) * u);
@@ -409,21 +412,32 @@ export function draw(gm, ui) {
     ctx.setTransform(1, 0, 0, 1, Math.round(ox), Math.round(oy));
   }
   list.sort((a, b) => a.y - b.y);
-  // Target highlight under the dynamic layer's top.
+  // Target highlight under the dynamic layer's top (3-tile preview for Ch 5-6 Garden Tiller over FIELD).
+  R.lastTargetTiles = [];
   if (ui.showTarget) {
     const t = ui.targetOverride || sim.target(gm);
-    if (PX.on) { // corner brackets on whole pixels: light inner line, dark outer line
-      const x0 = t.x * u, y0 = t.y * u, L = Math.max(3, u >> 2), q = PX.S;
-      for (const [col, o] of [['rgba(20,16,12,0.85)', 0], ['rgba(255,250,235,0.95)', q]]) {
-        ctx.fillStyle = col;
-        for (const [cx, cy, sx, sy] of [[x0 + o, y0 + o, 1, 1], [x0 + u - q - o, y0 + o, -1, 1], [x0 + o, y0 + u - q - o, 1, -1], [x0 + u - q - o, y0 + u - q - o, -1, -1]]) {
-          ctx.fillRect(sx > 0 ? cx : cx - L + q, cy, L, q); ctx.fillRect(cx, sy > 0 ? cy : cy - L + q, q, L);
+    const sel = sim.selected(S);
+    const isTiller = !ui.targetOverride && S.ch >= 5 && sel && sel.id === 'hoe' && sim.inField(t.x, t.y);
+    const targetTiles = isTiller
+      ? sim.lineTiles(S, t.x, t.y).filter(([tx, ty], i) => i === 0 || sim.inField(tx, ty))
+      : [[t.x, t.y]];
+    R.lastTargetTiles = targetTiles.map(([tx, ty]) => ({ x: tx, y: ty, canTill: isTiller ? sim.canTill(gm, tx, ty) : null }));
+    for (const [tx, ty] of targetTiles) {
+      const dim = isTiller && !sim.canTill(gm, tx, ty);
+      const inner = dim ? 'rgba(224,158,72,0.88)' : 'rgba(255,250,235,0.95)';
+      if (PX.on) { // corner brackets on whole pixels: light inner line, dark outer line
+        const x0 = tx * u, y0 = ty * u, L = Math.max(3, u >> 2), q = PX.S;
+        for (const [col, o] of [['rgba(20,16,12,0.85)', 0], [inner, q]]) {
+          ctx.fillStyle = col;
+          for (const [cx, cy, sx, sy] of [[x0 + o, y0 + o, 1, 1], [x0 + u - q - o, y0 + o, -1, 1], [x0 + o, y0 + u - q - o, 1, -1], [x0 + u - q - o, y0 + u - q - o, -1, -1]]) {
+            ctx.fillRect(sx > 0 ? cx : cx - L + q, cy, L, q); ctx.fillRect(cx, sy > 0 ? cy : cy - L + q, q, L);
+          }
         }
+      } else {
+        ctx.lineWidth = Math.max(2, u * 0.06);
+        ctx.strokeStyle = 'rgba(20,16,12,0.85)'; ctx.strokeRect(tx * u + u * 0.06, ty * u + u * 0.06, u * 0.88, u * 0.88);
+        ctx.strokeStyle = inner; ctx.lineWidth = Math.max(1, u * 0.03); ctx.strokeRect(tx * u + u * 0.06, ty * u + u * 0.06, u * 0.88, u * 0.88);
       }
-    } else {
-    ctx.lineWidth = Math.max(2, u * 0.06);
-    ctx.strokeStyle = 'rgba(20,16,12,0.85)'; ctx.strokeRect(t.x * u + u * 0.06, t.y * u + u * 0.06, u * 0.88, u * 0.88);
-    ctx.strokeStyle = 'rgba(255,250,235,0.95)'; ctx.lineWidth = Math.max(1, u * 0.03); ctx.strokeRect(t.x * u + u * 0.06, t.y * u + u * 0.06, u * 0.88, u * 0.88);
     }
   }
   for (const it of list) it.d();
@@ -833,7 +847,61 @@ function footing(ctx, b, u) {
   ctx.fillStyle = 'rgba(12,16,10,0.12)';
   for (let i = 0; i < 3; i++) ctx.fillRect((b.x + 0.02 + i * 0.06) * u, (b.y + b.h - 0.6 + i * 0.04) * u, (b.w - 0.04 - i * 0.12) * u, (0.74 - i * 0.08) * u);
 }
-function objEntry(ctx, o, x, y, P, u, pl, snow = false) {
+function drawTroughOverlay(ctx, S, bx, by, sp, u, now) {
+  if (!S) return;
+  const hay = S.trough || 0;
+  const outEntry = Object.entries(S.penOut || {}).find(([, n]) => n > 0) || null;
+  R.lastTroughState = { trough: hay, penOut: outEntry ? { id: outEntry[0], n: outEntry[1] } : null };
+  const q = PX.on ? 1 : Math.max(1, Math.round(u / 32));
+  const left = Math.round(bx + sp.ox), top = Math.round(by + sp.oy);
+  const sw = sp.c.width, sh = sp.c.height;
+  // 1. Golden hay-fill mound tucked inside the trough basin when S.trough > 0.
+  if (hay > 0) {
+    const f = Math.min(1, hay / 20);
+    const mw = Math.max(8 * q, Math.round(sw * (0.58 + 0.14 * f)));
+    const mh = Math.max(3 * q, Math.round(sh * (0.18 + 0.14 * f)));
+    const mx = Math.round(bx - mw / 2);
+    const my = Math.round(top + sh * 0.44 - mh);
+    ctx.fillStyle = '#2e2010';
+    ctx.fillRect(mx - q, my - q, mw + 2 * q, mh + 2 * q);
+    ctx.fillStyle = '#c89a38';
+    ctx.fillRect(mx, my, mw, mh);
+    ctx.fillStyle = '#f2d464';
+    ctx.fillRect(mx + q, my, Math.max(2 * q, mw - 2 * q), Math.max(q, mh >> 1));
+    ctx.fillStyle = '#fff2a8';
+    for (let hx = mx + 2 * q; hx < mx + mw - 2 * q; hx += 4 * q) ctx.fillRect(hx, my, 2 * q, q);
+  }
+  // 2. Floating waiting S.penOut product badge above the trough when produce is ready to collect.
+  if (outEntry) {
+    const [prodId] = outEntry;
+    const bob = R.reduced ? 0 : Math.round(Math.sin(now / 360) * (PX.on ? 1.5 : u * 0.04));
+    const icSz = PX.on ? 16 : Math.max(14, Math.round(u * 0.45));
+    const pad = PX.on ? 3 : Math.max(2, Math.round(u * 0.08));
+    const bw = icSz + pad * 2, bh = icSz + pad * 2;
+    const cx = Math.round(bx), cy = Math.round(top - bh / 2 - 4 * q + bob);
+    const rx = Math.round(cx - bw / 2), ry = Math.round(cy - bh / 2);
+    ctx.fillStyle = '#1a1612';
+    ctx.fillRect(rx - q, ry - q, bw + 2 * q, bh + 2 * q);
+    ctx.fillStyle = '#f4c542';
+    ctx.fillRect(rx, ry, bw, bh);
+    ctx.fillStyle = '#fff8dc';
+    ctx.fillRect(rx + q, ry + q, bw - 2 * q, bh - 2 * q);
+    // Pointer tail down toward trough.
+    ctx.fillStyle = '#1a1612';
+    ctx.fillRect(cx - 2 * q, ry + bh + q, 4 * q, 2 * q);
+    ctx.fillStyle = '#f4c542';
+    ctx.fillRect(cx - q, ry + bh, 2 * q, 2 * q);
+    const ic = PA.iconSprite(prodId, icSz) || iconCanvas(prodId, icSz);
+    if (ic) {
+      const iw = Math.min(icSz, ic.width || icSz), ih = Math.min(icSz, ic.height || icSz);
+      const scale = Math.min(icSz / (ic.width || icSz), icSz / (ic.height || icSz));
+      const dw = Math.max(1, Math.round((ic.width || icSz) * scale));
+      const dh = Math.max(1, Math.round((ic.height || icSz) * scale));
+      ctx.drawImage(ic, Math.round(cx - dw / 2), Math.round(cy - dh / 2), dw, dh);
+    }
+  }
+}
+function objEntry(ctx, o, x, y, P, u, pl, snow = false, S = null, now = 0) {
   if (PX.on && (o.t === 'pen' || o.t === 'fence')) return { y: y + 0.95, d: () => pxFence(ctx, x, y, u, P.ch) };
   if (o.t === 'tree') {
     const sp = PA.treeSprite(o.k || 'pine', P.sea, u, x, y);
@@ -848,7 +916,7 @@ function objEntry(ctx, o, x, y, P, u, pl, snow = false) {
     const sp = PA.propSprite(o.t, u, x, y, snow);
     if (sp) {
       const bx = (x + 0.5) * u, by = (y + 0.9) * u;
-      return { y: y + 0.95, sil: o.t === 'tuft' ? null : { c: sp.c, bx, by, ox: sp.ox, oy: sp.oy }, d: () => ctx.drawImage(sp.c, bx + sp.ox, by + sp.oy) };
+      return { y: y + 0.95, sil: o.t === 'tuft' ? null : { c: sp.c, bx, by, ox: sp.ox, oy: sp.oy }, d: () => { ctx.drawImage(sp.c, bx + sp.ox, by + sp.oy); if (o.t === 'trough') drawTroughOverlay(ctx, S, bx, by, sp, u, now); } };
     }
   }
   if (ART.on && ART.pending === 0 && ART.loaded > 0) R.fallback.add(o.t);
@@ -999,13 +1067,44 @@ function drawDoorBeacon(ctx, b, u, now) {
   ctx.fillStyle = '#fff8d0'; star(ctx, s * 0.52);
   ctx.restore();
 }
+// Crisp 9x9 art-px dark-outlined gold ring + bright cream 4-point star badge over ripe produce
+// (grayscale-readable shape, steady under reduced motion, synced with Help "Ripe crops wear a ring badge").
+const RIPE_RING = [
+  '..#####..',
+  '.#GGGGG#.',
+  '#G##W##G#',
+  '#G#WWW#G#',
+  '#GWWWWWG#',
+  '#G#WWW#G#',
+  '#G##W##G#',
+  '.#GGGGG#.',
+  '..#####..',
+];
+function ripeBadgePx(bright) {
+  return cached(`ripeRing|${bright ? 1 : 0}`, 9, 9, (g) => {
+    const pal = { '#': '#1a1612', G: '#f4c542', W: bright ? '#ffffff' : '#fff8c8' };
+    for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
+      const col = pal[RIPE_RING[y][x]];
+      if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); }
+    }
+  });
+}
 function ripeBadge(ctx, x, y, u, now) {
-  // A four-point sparkle over ripe produce (shape + motion, not colour alone); steady under reduced motion.
-  const ph = R.reduced ? 0.8 : 0.55 + 0.45 * Math.sin(now / 260 + x * 1.7 + y), s = u * (0.1 + 0.07 * ph);
-  const cx = (x + 0.8) * u, cy = (y - 0.45) * u;
-  ctx.save(); ctx.translate(cx, cy); ctx.rotate(R.reduced ? 0 : now / 1400);
-  ctx.fillStyle = 'rgba(30,20,8,0.55)'; star(ctx, s * 1.35);
-  ctx.fillStyle = '#fff8d0'; star(ctx, s);
+  if (PX.on) {
+    const bob = R.reduced ? 0 : Math.round(Math.sin(now / 360 + x * 1.7 + y));
+    const bright = R.reduced ? true : Math.sin(now / 280 + x * 2.1 + y) > 0;
+    const sp = ripeBadgePx(bright);
+    ctx.drawImage(sp, Math.round((x + 0.72) * u) - 4, Math.round((y + 0.04) * u) - 4 + bob);
+    return;
+  }
+  const cx = (x + 0.76) * u, cy = (y - 0.34) * u + (R.reduced ? 0 : Math.sin(now / 360 + x * 1.7 + y) * u * 0.04);
+  const r = u * 0.18;
+  ctx.save();
+  ctx.fillStyle = '#1a1612'; ctx.beginPath(); ctx.arc(cx, cy, r * 1.22, 0, 7); ctx.fill();
+  ctx.fillStyle = '#f4c542'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+  ctx.fillStyle = '#2a1e10'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.68, 0, 7); ctx.fill();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = '#fffbe0'; star(ctx, r * 0.62);
   ctx.restore();
 }
 function star(ctx, s) {

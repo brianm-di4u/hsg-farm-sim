@@ -174,17 +174,74 @@ export function propSprite(t, u, x = 0, y = 0, snow = false) {
 }
 
 // ---------- crops, animals, lamps ----------
-// Crop sheets: five growth stages in 128 x 192 cells, bottom-aligned at one scale. Stage -1 (wilted) is the
-// grown plant tinted dry brown.
+// Crop sheets: five growth stages bottom-aligned at one scale.
+// Stage -1 (wilted) uses a grayscale-readable slumped dry-stalk silhouette + crisp dark-outlined 'x' cue (CD-WF2-05).
+const WILT_STALK = [
+  '.............#####....',
+  '............#SSSSS#...',
+  '...........#SSs#SSs#..',
+  '.....#####.#s##.#ss#..',
+  '....#SSSSs#s#....#s#..',
+  '....#ssSSss#.....###..',
+  '.....###ss#...........',
+  '.......#SS#...........',
+  '....####SS####........',
+  '...#SSS#SS#SSs#.......',
+  '...#ss##SS##ss#.......',
+  '....###.#s#.###.......',
+  '........#s#...........',
+  '.......#SS#...........',
+  '......#sSSs#..........',
+  '......######..........',
+];
+const WILT_X = [
+  '.#####.',
+  '#X###X#',
+  '##X#X##',
+  '###C###',
+  '##X#X##',
+  '#X###X#',
+  '.#####.',
+];
+function drawWiltedPx(g, w, h) {
+  const ox = Math.floor((w - WILT_STALK[0].length) / 2);
+  const oy = h - WILT_STALK.length - 2;
+  const pal = { '#': '#1a1612', S: '#ebe0b0', s: '#b8a06a' };
+  for (let y = 0; y < WILT_STALK.length; y++) {
+    const row = WILT_STALK[y];
+    for (let x = 0; x < row.length; x++) {
+      const col = pal[row[x]];
+      if (col) { g.fillStyle = col; g.fillRect(ox + x, oy + y, 1, 1); }
+    }
+  }
+  const bx = Math.min(w - WILT_X[0].length - 1, ox + WILT_STALK[0].length - 5);
+  const by = Math.max(1, oy - 3);
+  const xpal = { '#': '#1a1612', X: '#f06e48', C: '#fff2d8' };
+  for (let y = 0; y < WILT_X.length; y++) {
+    const row = WILT_X[y];
+    for (let x = 0; x < row.length; x++) {
+      const col = xpal[row[x]];
+      if (col) { g.fillStyle = col; g.fillRect(bx + x, by + y, 1, 1); }
+    }
+  }
+}
 export function cropSprite(id, stage, u) {
   const name = 'crop-' + id, im = img(name);
   if (!im) return null;
   const cell = Math.max(0, Math.min(4, stage < 0 ? 3 : stage)), cw = im.naturalWidth / 5, ch = im.naturalHeight;
   const px = isPx(name), w = px ? cw : Math.round(u * 1.08), h = px ? ch : Math.round(w * ch / cw);
-  const c = cached(`crop|${id}|${stage}|${w}`, w, h, (g) => {
+  const c = cached(`crop2|${id}|${stage}|${w}`, w, h, (g) => {
+    if (stage < 0) {
+      if (px) { drawWiltedPx(g, w, h); return; }
+      const sc = Math.max(1, Math.round(w / 28));
+      g.save();
+      g.scale(sc, sc);
+      drawWiltedPx(g, Math.floor(w / sc), Math.floor(h / sc));
+      g.restore();
+      return;
+    }
     g.imageSmoothingQuality = 'high';
     g.drawImage(im, cell * cw, 0, cw, ch, 0, 0, w, h);
-    if (stage < 0) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(120,88,48,0.72)'; g.fillRect(0, 0, w, h); }
   });
   return { c, ox: -Math.floor(w / 2), oy: -h };
 }

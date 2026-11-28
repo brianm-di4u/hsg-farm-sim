@@ -372,7 +372,20 @@ export function cropSprite(id, stage, u) {
     const by = u * 1.3, cx = u / 2;
     const [shape, c1, c2] = CROPS[id].ic;
     ctx.lineWidth = Math.max(1, u * 0.035); ctx.strokeStyle = OUT;
-    if (stage === -1) { ctx.strokeStyle = '#6a5030'; ctx.lineWidth = u * 0.06; ctx.beginPath(); ctx.moveTo(cx, by - u * 0.1); ctx.lineTo(cx - u * 0.1, by - u * 0.55); ctx.moveTo(cx, by - u * 0.3); ctx.lineTo(cx + u * 0.15, by - u * 0.45); ctx.stroke(); return; }
+    if (stage === -1) {
+      // Slumped pale dry-stalk silhouette + dark-outlined 'x' cue (grayscale-readable on wet soil).
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = OUT; ctx.lineWidth = u * 0.12;
+      ctx.beginPath(); ctx.moveTo(cx - u * 0.06, by - u * 0.1); ctx.quadraticCurveTo(cx + u * 0.04, by - u * 0.52, cx + u * 0.24, by - u * 0.28); ctx.stroke();
+      ctx.strokeStyle = '#e8dca8'; ctx.lineWidth = u * 0.06;
+      ctx.beginPath(); ctx.moveTo(cx - u * 0.06, by - u * 0.1); ctx.quadraticCurveTo(cx + u * 0.04, by - u * 0.52, cx + u * 0.24, by - u * 0.28); ctx.stroke();
+      const xx = cx + u * 0.24, xy = by - u * 0.62, xr = u * 0.1;
+      ctx.strokeStyle = OUT; ctx.lineWidth = Math.max(3, u * 0.09);
+      ctx.beginPath(); ctx.moveTo(xx - xr, xy - xr); ctx.lineTo(xx + xr, xy + xr); ctx.moveTo(xx + xr, xy - xr); ctx.lineTo(xx - xr, xy + xr); ctx.stroke();
+      ctx.strokeStyle = '#f06e48'; ctx.lineWidth = Math.max(1.5, u * 0.045);
+      ctx.beginPath(); ctx.moveTo(xx - xr, xy - xr); ctx.lineTo(xx + xr, xy + xr); ctx.moveTo(xx + xr, xy - xr); ctx.lineTo(xx - xr, xy + xr); ctx.stroke();
+      return;
+    }
     if (stage === 0) { for (const ox of [-0.12, 0.1]) ell(ctx, cx + ox * u, by - u * 0.18, u * 0.05, u * 0.04, '#e8d8a8'); return; }
     const leaf = c2;
     const hgt = [0, 0.3, 0.55, 0.8, 0.95][stage];
