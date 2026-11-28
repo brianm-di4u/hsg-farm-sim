@@ -251,6 +251,10 @@ export function drawPerson(ctx, look, face, frame, u) {
   for (const [lx, off] of [[-0.14, step], [0.04, -step]]) { ctx.fillStyle = look.pants; ctx.fillRect(cx + lx * u, by - u * 0.42 + Math.max(0, off), u * 0.12, u * 0.36 - Math.abs(off)); ctx.strokeRect(cx + lx * u, by - u * 0.42 + Math.max(0, off), u * 0.12, u * 0.36 - Math.abs(off)); }
   // body
   ctx.fillStyle = look.shirt; rr(ctx, cx - u * 0.24, by - u * 0.86, u * 0.48, u * 0.5, u * 0.1); ctx.fill(); ctx.stroke();
+  if (look.neckerchief && face !== 'up') {
+    R(ctx, cx - u * 0.12, by - u * 0.86, u * 0.24, u * 0.1, look.neckerchief);
+    R(ctx, cx - u * 0.04, by - u * 0.76, u * 0.08, u * 0.08, look.neckerchief);
+  }
   if (face === 'up' && look.rearAnchor) {
     ctx.fillStyle = look.rearAnchor;
     R(ctx, cx - u * 0.2, by - u * 0.82, u * 0.4, u * 0.14, look.rearAnchor);
@@ -279,14 +283,23 @@ export function drawPerson(ctx, look, face, frame, u) {
     else ell(ctx, cx + ex * u * 1.3, hy + u * 0.02, u * 0.03, u * 0.035, OUT);
     if (look.glasses) { ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = Math.max(1, u * 0.025); if (face === 'down') { ctx.strokeRect(cx - u * 0.14, hy - u * 0.02, u * 0.11, u * 0.08); ctx.strokeRect(cx + u * 0.03, hy - u * 0.02, u * 0.11, u * 0.08); } else ctx.strokeRect(cx + ex * u * 1.3 - u * 0.06, hy - u * 0.02, u * 0.11, u * 0.08); }
   }
+  if (look.ponytail && face === 'down') {
+    R(ctx, cx + u * 0.14, hy + u * 0.08, u * 0.1, u * 0.28, look.hair);
+    if (look.ribbonColor) R(ctx, cx + u * 0.08, hy - u * 0.24, u * 0.14, u * 0.08, look.ribbonColor);
+  }
   hat(ctx, look.hat, cx, hy, u, look);
 }
-function hat(ctx, kind, cx, hy, u) {
+function hat(ctx, kind, cx, hy, u, look = null) {
   ctx.strokeStyle = OUT; ctx.lineWidth = Math.max(1, u * 0.04);
   const C = { brim: '#5a4430', cap: '#2b4c9b', fedora: '#3a3434', bonnet: '#e8dcc8', toque: '#ffffff', scarf: '#a9432c', 'cap-fur': '#6a5038', helmet: '#f2a541' };
   if (kind === 'none' || !kind) return;
-  ctx.fillStyle = C[kind];
-  if (kind === 'brim' || kind === 'fedora') { ell(ctx, cx, hy - u * 0.12, u * 0.33, u * 0.08, C[kind]); ctx.fillStyle = C[kind]; rr(ctx, cx - u * 0.17, hy - u * 0.36, u * 0.34, u * 0.24, u * 0.06); ctx.fill(); ctx.stroke(); if (kind === 'fedora') R(ctx, cx - u * 0.17, hy - u * 0.2, u * 0.34, u * 0.05, '#8a2a2a'); }
+  const col = (look && look.hatColor) || C[kind];
+  ctx.fillStyle = col;
+  if (kind === 'brim' && look && look.hatStyle === 'coachman') {
+    ell(ctx, cx, hy - u * 0.12, u * 0.30, u * 0.07, col); ctx.fillStyle = col;
+    rr(ctx, cx - u * 0.16, hy - u * 0.46, u * 0.32, u * 0.34, u * 0.04); ctx.fill(); ctx.stroke();
+    R(ctx, cx - u * 0.16, hy - u * 0.2, u * 0.32, u * 0.05, '#241a14');
+  } else if (kind === 'brim' || kind === 'fedora') { ell(ctx, cx, hy - u * 0.12, u * 0.33, u * 0.08, col); ctx.fillStyle = col; rr(ctx, cx - u * 0.17, hy - u * 0.36, u * 0.34, u * 0.24, u * 0.06); ctx.fill(); ctx.stroke(); if (kind === 'fedora') R(ctx, cx - u * 0.17, hy - u * 0.2, u * 0.34, u * 0.05, '#8a2a2a'); }
   else if (kind === 'cap' || kind === 'helmet') { ctx.beginPath(); ctx.arc(cx, hy - u * 0.06, u * 0.23, Math.PI, 0); ctx.fill(); ctx.stroke(); ell(ctx, cx + u * 0.12, hy - u * 0.06, u * 0.16, u * 0.05, shade(C[kind], -0.2)); }
   else if (kind === 'bonnet' || kind === 'scarf') { ctx.beginPath(); ctx.arc(cx, hy - u * 0.02, u * 0.26, Math.PI * 0.95, Math.PI * 2.05); ctx.fill(); ctx.stroke(); }
   else if (kind === 'toque') { rr(ctx, cx - u * 0.17, hy - u * 0.5, u * 0.34, u * 0.36, u * 0.12); ctx.fill(); ctx.stroke(); }

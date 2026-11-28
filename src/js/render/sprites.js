@@ -118,6 +118,7 @@ function skinRamp(col) {
 }
 const PX_OUTLINE = '#22160f';
 const PX_OUTLINE_MUTED = '#423730'; // ~22% L softer outline for Layer 3 render-only townsfolk
+export const EYE_INK = '#221610'; // calibrated dark eye ink legible across SKINS[0..4] incl. Hattie & Marcus (W3-S1-03)
 let pxTmp = null;
 // A layer's outline shade: well below its shadow, hue-turned the same way (research/pixel-tradeoffs.md §10: a
 // darkened, hue-matched shade of the adjacent colour, never pure black). Muted L3 townsfolk use softer ~22% L outlines.
@@ -126,12 +127,14 @@ export function outlineOf(col, muted = false) {
   if (muted) return hex(turn(h, 250, 16), Math.min(0.28, s * 0.72), Math.max(0.20, Math.min(0.25, 0.20 + l * 0.06)));
   return hex(turn(h, 250, 20), Math.min(1, s * 1.1 + 0.05), Math.max(0.06, l * 0.34));
 }
-function fillMask(out, img, row, col, color, cw, ch, dx = 1, dy = 1) {
+function fillMask(out, img, row, col, color, cw, ch, dx = 1, dy = 1, y0 = 0, y1 = ch) {
   if (!pxTmp || pxTmp.width !== cw || pxTmp.height !== ch) { pxTmp = document.createElement('canvas'); pxTmp.width = cw; pxTmp.height = ch; }
   const t = pxTmp.getContext('2d');
+  const sy = Math.max(0, y0), sh = Math.max(0, Math.min(ch, y1) - sy);
+  if (!sh) return;
   t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, cw, ch);
-  t.drawImage(img, col * cw, row * ch, cw, ch, 0, 0, cw, ch);
-  if (color) { t.globalCompositeOperation = 'source-in'; t.fillStyle = color; t.fillRect(0, 0, cw, ch); }
+  t.drawImage(img, col * cw, row * ch + sy, cw, sh, 0, sy, cw, sh);
+  if (color) { t.globalCompositeOperation = 'source-in'; t.fillStyle = color; t.fillRect(0, sy, cw, sh); }
   out.drawImage(pxTmp, dx, dy);
 }
 // Pixel atlases from art-src/blender/characters-px.py have 13 cells per direction: idle 0-1, walk 0-5, use 0-4
@@ -169,7 +172,21 @@ export function composePx(imgs, look, skinHex, face, frame, cw, ch, perDir = 7) 
     const oc = tint ? outlineOf(tint, muted) : (muted ? PX_OUTLINE_MUTED : PX_OUTLINE);
     for (let s = 0; s < n; s++) for (const [dx, dy] of [[2, 1], [0, 1], [1, 2], [1, 0]]) fillMask(g, im, row + s, col, oc, cw, ch, dx, dy);
   }
-  for (const [im, row, n, tint] of parts) { const rp = !tint ? null : im === base && row === 0 ? skinRamp(tint) : ramp(tint, muted); for (let s = 0; s < n; s++) fillMask(g, im, row + s, col, rp ? rp[s] : null, cw, ch); }
+  const headCut = Math.round(ch * 0.62);
+  const sk = skinRamp(skinHex);
+  for (const [im, row, n, tint] of parts) {
+    // W3-S1-03 (file://-safe glint & split-eye relief): in perDir=13 atlases, row 12's head region holds
+    // un-cleared white eye-glint clusters and k-means eye smears on chars-dress.png; fill head fixed pixels
+    // back to skin_mid and stamp crisp calibrated #221610 eyes from imgs.trousers row 16, keeping shoes untouched.
+    if (perDir === 13 && im === base && row === 12 && imgs.trousers) {
+      fillMask(g, base, 12, col, sk[1], cw, ch, 1, 1, 0, headCut);
+      fillMask(g, base, 12, col, null, cw, ch, 1, 1, headCut, ch);
+      fillMask(g, imgs.trousers, 16, col, EYE_INK, cw, ch, 1, 1, 0, headCut);
+      continue;
+    }
+    const rp = !tint ? null : im === base && row === 0 ? sk : ramp(tint, muted);
+    for (let s = 0; s < n; s++) fillMask(g, im, row + s, col, rp ? rp[s] : null, cw, ch);
+  }
   // Rear-view midtone contrast anchor (W2-S1-04 / OQ-WF6-01): soft cream shoulder shawl/yoke + tied rear
   // apron sash clipped inside the back silhouette, with hair redrawn over the nape so Ada reads clearly
   // as a dressed figure (zero dark seam cutouts) against dark ridge pines (25-ridge.png).
@@ -206,13 +223,113 @@ export function composePx(imgs, look, skinHex, face, frame, cw, ch, perDir = 7) 
     const hrp = ramp(look.hair || '#3b2a1c', muted);
     for (let s = 0; s < 3; s++) fillMask(g, base, 3 + s, col, hrp[s], cw, ch);
   }
+  // W3-S1-03 silhouette relief: shoulder-draped ponytail + peeking coral ribbon bow (June Vale / Priya),
+  // tall structured coachman hat crown + crimson neckerchief (Amos Thorne vs Caleb Vale's low slouch hat).
+  const cx = Math.floor(cw / 2) + 1;
+  if (look.ponytail) {
+    const hrp = ramp(look.hair || '#3b2a1c', muted);
+    const hoc = outlineOf(look.hair || '#3b2a1c', muted);
+    if (face === 'down') {
+      // Natural curved shoulder-draped ponytail flowing past the right ear onto the shoulder (fixes June's buzz-cut read).
+      g.fillStyle = hoc;
+      g.fillRect(cx + 9, 17, 5, 10);
+      g.fillRect(cx + 8, 26, 6, 10);
+      g.fillRect(cx + 9, 36, 4, 3);
+      g.fillStyle = hrp[0];
+      g.fillRect(cx + 10, 18, 3, 9);
+      g.fillRect(cx + 9, 26, 4, 10);
+      g.fillRect(cx + 10, 36, 2, 2);
+      g.fillStyle = hrp[1];
+      g.fillRect(cx + 10, 19, 2, 8);
+      g.fillRect(cx + 10, 27, 2, 8);
+      g.fillStyle = hrp[2];
+      g.fillRect(cx + 11, 20, 1, 5);
+      g.fillRect(cx + 11, 28, 1, 4);
+    }
+    if (look.ribbonColor) {
+      const rrp = ramp(look.ribbonColor, muted);
+      const roc = outlineOf(look.ribbonColor, muted);
+      if (face === 'down') {
+        // Tapered 2-wing coral bow tucked snugly against the upper-right crown hairline.
+        g.fillStyle = roc;
+        g.fillRect(cx + 4, 11, 8, 4);
+        g.fillRect(cx + 6, 10, 5, 6);
+        g.fillStyle = rrp[1];
+        g.fillRect(cx + 5, 12, 6, 2);
+        g.fillRect(cx + 7, 11, 3, 4);
+        g.fillStyle = rrp[2];
+        g.fillRect(cx + 6, 11, 2, 2);
+        g.fillRect(cx + 9, 12, 2, 1);
+        g.fillStyle = rrp[0];
+        g.fillRect(cx + 8, 13, 2, 2);
+      } else if (face === 'up') {
+        g.fillStyle = roc;
+        g.fillRect(cx - 4, 14, 9, 5);
+        g.fillStyle = rrp[1];
+        g.fillRect(cx - 3, 15, 7, 3);
+        g.fillStyle = rrp[2];
+        g.fillRect(cx - 2, 15, 5, 1);
+      } else {
+        // Profile (left; mirrored for right): coral bow right at the rear ponytail root.
+        g.fillStyle = roc;
+        g.fillRect(cx + 5, 14, 6, 5);
+        g.fillStyle = rrp[1];
+        g.fillRect(cx + 6, 15, 4, 3);
+        g.fillStyle = rrp[2];
+        g.fillRect(cx + 7, 15, 2, 1);
+      }
+    }
+  }
+  if (look.hatStyle === 'coachman') {
+    const hc = look.hatColor || '#4e4238';
+    const crp = ramp(hc, muted);
+    const coc = outlineOf(hc, muted);
+    const hw = face === 'left' || face === 'right' ? 5 : 7;
+    // Tall flat-topped coachman crown (+5 art px taller than Caleb's low wide slouch hat) + leather band.
+    g.fillStyle = coc;
+    g.fillRect(cx - hw - 1, 1, hw * 2 + 2, 11);
+    g.fillStyle = crp[1];
+    g.fillRect(cx - hw, 2, hw * 2, 9);
+    g.fillStyle = crp[2];
+    g.fillRect(cx - hw + 1, 2, Math.max(2, hw * 2 - 4), 3);
+    g.fillStyle = crp[0];
+    g.fillRect(cx + Math.max(1, hw - 3), 2, 3, 9);
+    g.fillStyle = '#241a14';
+    g.fillRect(cx - hw, 9, hw * 2, 2);
+  }
+  if (look.neckerchief && face !== 'up') {
+    const nrp = ramp(look.neckerchief, muted);
+    const noc = outlineOf(look.neckerchief, muted);
+    if (face === 'down') {
+      // Positioned cleanly at collar/upper chest (y=34..40) right beneath Amos's beard.
+      g.fillStyle = noc;
+      g.fillRect(cx - 5, 34, 10, 5);
+      g.fillRect(cx - 3, 39, 6, 2);
+      g.fillStyle = nrp[1];
+      g.fillRect(cx - 4, 35, 8, 3);
+      g.fillRect(cx - 2, 38, 4, 2);
+      g.fillStyle = nrp[2];
+      g.fillRect(cx - 3, 35, 5, 1);
+      g.fillStyle = nrp[0];
+      g.fillRect(cx - 1, 37, 3, 3);
+    } else {
+      g.fillStyle = noc;
+      g.fillRect(cx - 6, 33, 7, 6);
+      g.fillStyle = nrp[1];
+      g.fillRect(cx - 5, 34, 5, 4);
+      g.fillStyle = nrp[2];
+      g.fillRect(cx - 4, 34, 3, 2);
+    }
+  }
   // Headwear sits on the brow: the face window (skin and eyes below the brow line, rows 13-16) is redrawn over the
-  // hat, then beard and glasses over the face again. In profile a bonnet or headscarf wraps round the face and
-  // rightly hides it, so those keep the window to front views.
+  // hat, then beard and glasses over the face again. Using imgs.trousers rows 13-16 guarantees a hole-free face
+  // window (zero white cap bleed through chars-dress glint holes) and redrawing brow hair rows 23-26 keeps eyebrows dark.
   if (perDir === 13 && look.hat && HAT_ROW[look.hat] != null && !((look.hat === 'bonnet' || look.hat === 'scarf') && (face === 'left' || face === 'right'))) {
-    const sk = skinRamp(skinHex);
-    for (let s = 0; s < 3; s++) fillMask(g, base, 13 + s, col, sk[s], cw, ch);
-    fillMask(g, base, 16, col, null, cw, ch);
+    const faceSrc = imgs.trousers || base;
+    const hrp = ramp(look.hair || '#2a1a12', muted);
+    for (let s = 0; s < 3; s++) fillMask(g, base, 3 + s, col, hrp[s], cw, ch, 1, 1, 23, 26);
+    for (let s = 0; s < 3; s++) fillMask(g, faceSrc, 13 + s, col, sk[s], cw, ch);
+    fillMask(g, faceSrc, 16, col, EYE_INK, cw, ch, 1, 1, 0, headCut);
     for (const [im, row, n, tint] of parts) if (row === 24 || row === 27) { const rp = ramp(tint, muted); for (let s = 0; s < n; s++) fillMask(g, im, row + s, col, rp[s], cw, ch); }
   }
   const o = c;

@@ -9,7 +9,8 @@ import { cached, drawGround, drawBuilding, signText, personSprite, animalSprite,
 import { ART, PX, isPx, img as artImg } from './assets.js';
 import { bakeTerrain, terrainReady, drawPool, pattern } from './terrain.js';
 import * as PA from './painted.js';
-import { muteColor, sameHueFamily, outlineOf, colorHsl, HAT_COL } from './sprites.js';
+import { muteColor, sameHueFamily, outlineOf, colorHsl, HAT_COL, EYE_INK } from './sprites.js';
+export { PA, ART, EYE_INK };
 import { noise } from '../sim/rng.js';
 import { pxLabel, pxText, pxTextWidth, PX_FONT_H, pxSmall, pxSmallWidth, PX_SMALL_H, pxSmallLabel } from './pxfont.js';
 
