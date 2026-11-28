@@ -358,7 +358,21 @@ export function draw(gm, ui) {
   }
   for (const [k, id] of Object.entries(S.forage)) {
     const [x, y] = k.split(',').map(Number); if (!inView(x, y)) continue;
-    list.push({ y: y + 0.6, d: () => { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse((x + 0.5) * u, (y + 0.8) * u, u * 0.25, u * 0.08, 0, 0, 7); ctx.fill(); ctx.drawImage(PA.iconSprite(id, Math.round(u * 0.7)) || iconCanvas(id, Math.round(u * 0.7)), (x + 0.15) * u, (y + 0.05) * u); } });
+    list.push({ y: y + 0.6, d: () => {
+      const cx = (x + 0.5) * u, cy = (y + 0.8) * u;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(cx, cy, u * 0.25, u * 0.08, 0, 0, 7); ctx.fill();
+      if (PX.on) {
+        const s = PX.S, rx = Math.round(u * 0.28), ry = Math.round(u * 0.11);
+        const gx = Math.round(cx), gy = Math.round(cy);
+        ctx.fillStyle = 'rgba(244,218,148,0.68)';
+        ctx.fillRect(gx - rx, gy + ry, rx * 2, s);
+        ctx.fillRect(gx - rx + s, gy - ry, rx * 2 - s * 2, s);
+      } else {
+        ctx.strokeStyle = 'rgba(244,218,148,0.55)'; ctx.lineWidth = Math.max(1, u * 0.03);
+        ctx.beginPath(); ctx.ellipse(cx, cy, u * 0.28, u * 0.10, 0, 0, 7); ctx.stroke();
+      }
+      ctx.drawImage(PA.iconSprite(id, Math.round(u * 0.7)) || iconCanvas(id, Math.round(u * 0.7)), (x + 0.15) * u, (y + 0.05) * u);
+    } });
   }
   for (const a of S.animals) list.push({ y: a.y, sh: [a.x, a.y, a.kind === 'hen' ? 0.2 : 0.45], d: () => {
     const sp = PA.animalSprite(a.kind, a.face || 'right', u);
@@ -1285,7 +1299,7 @@ function steamFor(gm, sx0, sy0, sx1, sy1, dt) {
   const add = (x, y, s, life, vy) => ps.push({ x, y, vx: (Math.random() - 0.5) * 0.004, vy, life, max: life, col: '#ffffff', s, steam: true });
   for (const k of Object.keys(gm.world.special)) {
     const [x, y] = k.split(',').map(Number);
-    if (x < sx0 - 1 || x > sx1 + 1 || y < sy0 - 1 || y > sy1 + 3) continue;
+    if (x < sx0 - 1 || x > sx1 + 4 || y < sy0 - 1 || y > sy1 + 3) continue;
     if (gm.world.special[k] === 'cold') continue;
     if (Math.random() < 0.09 * dt * rate) add(x + 0.2 + Math.random() * 0.6, y + 0.2, 0.2 + Math.random() * 0.14, 170, -0.013);
   }

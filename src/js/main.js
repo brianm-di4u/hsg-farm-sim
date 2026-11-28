@@ -220,6 +220,9 @@ function openModal(name, data) {
         const [, chStr, bId] = data.split(':');
         const pl = D.buildingPlaque(+chStr, bId);
         if (pl && pl.facts) sim.readFacts(gm.S, pl.facts);
+      } else if (typeof data === 'string' && data.startsWith('nook:')) {
+        const np = D.nookPlaque(gm.S.ch, data.slice(5));
+        if (np && np.facts) sim.readFacts(gm.S, np.facts);
       }
       break;
     }

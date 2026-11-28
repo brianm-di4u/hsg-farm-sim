@@ -597,3 +597,48 @@ export const BUILDING_PLAQUES = {
   },
 };
 export const buildingPlaque = (ch, bId) => (BUILDING_PLAQUES[ch] && BUILDING_PLAQUES[ch][bId]) || null;
+
+// Chronologically & power-budget safe valley discovery nooks (W2-S5-03 / CD-WF2-07).
+// Every cited fact satisfies fact.year <= CHAPTERS[ch].year (verified by tools/check-facts.mjs).
+export const NOOK_PLAQUES = {
+  coldspring: (ch) => {
+    if (ch < 2) return null;
+    const facts = ch >= 6 ? ['f-cold-spring', 'f-bottling-1871', 'f-cold-ozone'] : ['f-cold-spring', 'f-bottling-1871'];
+    return {
+      title: 'Cold Spring Hollow',
+      note: 'Clear mountain water wells up cold along the north ridge beside the footpath.',
+      facts,
+    };
+  },
+  ballfield: (ch) => (ch === 3 ? {
+    title: 'Spring Training Ballfield',
+    note: 'Visiting ballclubs drilled on this valley diamond and soaked in the thermal baths.',
+    facts: ['f-white-stockings'],
+  } : null),
+  lakeOverlook: (ch) => {
+    if (ch < 4) return null;
+    const facts = ch >= 6 ? ['f-carpenter-dam', 'f-7200', 'f-garvan-210'] : ['f-carpenter-dam', 'f-7200'];
+    return {
+      title: 'Lake Hamilton Overlook',
+      note: ch >= 6
+        ? 'Shoreline docks, public parks, and woodland gardens now ring the reservoir.'
+        : 'Backwater from the Ouachita dams turned the south bottoms into a wide reservoir.',
+      facts,
+    };
+  },
+  upperVent: () => ({
+    title: 'East Upper Thermal Vent',
+    note: 'Steaming mineral water rises directly out of the upper tufa terrace above the Row.',
+    facts: ['f-143', 'f-47-springs'],
+  }),
+  mapleOak: () => ({
+    title: 'Maple-Leaf Oak Clearing',
+    note: 'Quiet north-ridge clearing where rare scalloped oak leaves drift down each autumn.',
+    facts: ['f-maple-leaf-oak'],
+  }),
+};
+export const nookPlaque = (ch, kind) => {
+  const entry = NOOK_PLAQUES[kind];
+  if (!entry) return null;
+  return typeof entry === 'function' ? entry(ch) : entry;
+};

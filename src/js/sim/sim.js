@@ -387,7 +387,7 @@ export function interactAt(gm, x, y) {
   if (o) {
     if (o.t === 'bin') return { bin: true };
     if (o.t === 'trough') return trough(gm);
-    if (o.t === 'sign') return { sign: o.k };
+    if (o.t === 'sign') return { sign: D.nookPlaque(S.ch, o.k) ? `nook:${o.k}` : o.k };
     if (o.t === 'fund') return { fund: true };
     if (o.t === 'chest') return { chest: true };
     if (o.t === 'hut') { toast(gm, S.ch === 1 ? 'Ezra rents this hut. He pays every morning.' : 'An old rental hut.'); return { done: true }; }
@@ -409,7 +409,16 @@ export function interactAt(gm, x, y) {
   if (sp === 'soak') return soak(gm);
   const sel = selected(S);
   if ((sp === 'hotspring' || sp === 'cold') && sel && sel.id === 'emptyjug') return fillJug(gm, sp === 'cold' ? 'coldwater' : 'hotwater');
-  if (sp === 'hotspring' && (!sel || sel.id !== 'jug')) return { sign: 'springs' };
+  if (sp === 'cold' && (!sel || sel.id !== 'jug')) {
+    // Zero-stamina atmospheric crisp-sip toast preserving PRD §9's 70% energy floor (CD-WF2-07).
+    toast(gm, 'You cup a crisp, cold sip from the ridge spring.');
+    if (D.nookPlaque(S.ch, 'coldspring')) return { sign: 'nook:coldspring' };
+    return { done: true };
+  }
+  if (sp === 'hotspring' && (!sel || sel.id !== 'jug')) {
+    if (x === 56 && y === 11) return { sign: 'nook:upperVent' };
+    return { sign: 'springs' };
+  }
   return null;
 }
 const titleCase = (s) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
@@ -1369,18 +1378,43 @@ export function startDay(gm, first) {
       if (S.soil[kk]) S.soil[kk] = 2;
     }
   }
-  // Forage: clear yesterday's, spawn today's on free forest tiles.
+  // Forage: clear yesterday's, spawn today's on free forest/creek/west-woods tiles (keeping total 4..7/day unchanged).
   S.forage = {};
   const fr = stream(S.seed, 'forage', S.ch, S.day);
   const table = D.FORAGE[sea];
   const n = ri(fr, 4, 7);
-  for (let i = 0, tries = 0; i < n && tries < 200; tries++) {
-    const x = ri(fr, 1, 57), y = ri(fr, 1, 6);
+  const canForage = (x, y, allowGrass) => {
+    const gv = ground(gm, x, y);
+    if (allowGrass ? (gv !== G.GRASS && gv !== G.FOREST) : gv !== G.FOREST) return false;
     const k = key(x, y);
-    if (ground(gm, x, y) !== G.FOREST || S.objs[k] || gm.fixed[k] || blocked(gm, x, y)) continue;
+    if (S.forage[k] || S.objs[k] || gm.fixed[k] || S.soil[k] || S.crops[k] || blocked(gm, x, y)) return false;
+    return !blocked(gm, x, y + 1) || !blocked(gm, x, y - 1);
+  };
+  const putForage = (x, y) => {
     let id = pick(fr, table);
     if (id === 'oakleaf' && rnd(fr) > 0.35) id = 'acorn';
-    S.forage[k] = id; i++;
+    S.forage[key(x, y)] = id;
+  };
+  // Redistribute 2 of the existing daily spawns onto creek banks (x=21/24) and west/south farm woods (W2-S5-03).
+  let placed = 0;
+  const edgeZones = [
+    () => [rnd(fr) < 0.65 ? 21 : 24, ri(fr, 7, 31)],
+    () => (rnd(fr) < 0.55 ? [1, ri(fr, 14, 31)] : [ri(fr, 2, 20), ri(fr, 32, 33)]),
+  ];
+  for (let z = 0; z < edgeZones.length && placed < 2 && placed < n; z++) {
+    for (let tries = 0; tries < 80; tries++) {
+      const [x, y] = edgeZones[z]();
+      if (!canForage(x, y, true)) continue;
+      putForage(x, y);
+      placed++;
+      break;
+    }
+  }
+  for (let tries = 0; placed < n && tries < 200; tries++) {
+    const x = ri(fr, 1, 57), y = ri(fr, 1, 6);
+    if (!canForage(x, y, false)) continue;
+    putForage(x, y);
+    placed++;
   }
   // Grass tufts on the farm margins (hay for animals), and stumps regrow into trees.
   const tr = stream(S.seed, 'tufts', S.ch, S.day);

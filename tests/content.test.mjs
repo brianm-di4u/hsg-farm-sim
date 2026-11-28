@@ -112,4 +112,144 @@ export const tests = [
       await t.game('act', 'closeAll');
     },
   },
+  {
+    name: 'W2-S5-03 five valley nooks, redistributed forage, ripples & era-grouped Almanac teasers',
+    viewports: ['desktop'],
+    async run(t) {
+      // 1a) NW Cold Spring (8..9,3): Ch 1 gives zero-stamina crisp-sip toast without anachronistic 1871 facts.
+      await chapter(t, 1, { at: 'coldspring', time: 600 });
+      await t.game('act', 'teleport', 8, 4, 'up');
+      await t.game('act', 'selectItem', 'hoe');
+      await t.game('setState', { energy: 40 });
+      const eCh1 = (await t.state()).energy;
+      t.expect(/Sip from the cold spring/i.test(await t.game('act', 'describe')), 'Ch 1 cold spring prompt shows atmospheric sip');
+      await t.game('act', 'interact');
+      let s = await t.state();
+      t.equal(s.energy, eCh1, 'Ch 1 cold spring sip grants zero stamina (preserves PRD §9 energy floor)');
+      t.equal(s.modal, null, 'Ch 1 cold spring does not open anachronistic 1871 plaque');
+      t.expect(s.toasts.some((m) => /crisp, cold sip/i.test(m)), 'Ch 1 cold spring emits crisp-sip toast');
+      t.expect(!s.almanacIds.includes('f-bottling-1871') && !s.almanacIds.includes('f-cold-ozone'), 'Ch 1 cold spring logs no 1871/2026 facts');
+
+      // 1b) Ch 2 NW Cold Spring: crisp-sip toast (zero stamina) + Cold Spring Hollow plaque (1871 facts, NO f-cold-ozone), and emptyjug still fills!
+      await chapter(t, 2, { at: 'coldspring', time: 600 });
+      await t.game('act', 'teleport', 8, 4, 'up');
+      await t.game('act', 'selectItem', 'hoe');
+      await t.game('setState', { energy: 40 });
+      await t.game('act', 'interact');
+      s = await t.state();
+      t.equal(s.energy, 40, 'Ch 2 cold spring sip grants zero stamina (CD-WF2-07)');
+      t.equal(s.modal, 'sign', 'Ch 2 cold spring opens Cold Spring Hollow modal');
+      t.expect(s.almanacIds.includes('f-cold-spring') && s.almanacIds.includes('f-bottling-1871'), 'Ch 2 cold spring logs f-cold-spring & f-bottling-1871');
+      t.expect(!s.almanacIds.includes('f-cold-ozone'), 'Ch 2 cold spring gates modern f-cold-ozone out');
+      await t.shot('62c-nook-coldspring');
+      await t.game('act', 'closeAll');
+      await t.game('act', 'fill', [['emptyjug', 1]]);
+      await t.game('act', 'selectItem', 'emptyjug');
+      await t.game('act', 'interact');
+      t.expect((await t.state()).inv.some((i) => i.id === 'coldwater'), 'holding emptyjug at Cold Spring still fills coldwater');
+
+      // 1c) Ch 6 NW Cold Spring: includes modern f-cold-ozone.
+      await chapter(t, 6, { at: 'coldspring', time: 600 });
+      await t.game('act', 'teleport', 8, 4, 'up');
+      await t.game('act', 'selectItem', 'hoe');
+      await t.game('act', 'interact');
+      s = await t.state();
+      t.expect(s.almanacIds.includes('f-cold-ozone') && s.almanacIds.includes('f-bottling-1871'), 'Ch 6 cold spring logs f-cold-ozone');
+      await t.game('act', 'closeAll');
+
+      // 2) Ch 3 Spring Training Ballfield marker at (44, 33).
+      await chapter(t, 3, { at: 'ballfield', time: 600 });
+      t.equal(await t.game('act', 'blocked', 44, 34), false, 'Ch 3 tile south of ballfield marker (44,34) is walkable');
+      await t.game('act', 'teleport', 44, 34, 'up');
+      t.expect(/Spring Training Ballfield/i.test(await t.game('act', 'describe')), 'Ch 3 ballfield marker shows Read marker prompt');
+      await t.game('act', 'interact');
+      s = await t.state();
+      t.equal(s.modal, 'sign', 'Ch 3 ballfield marker opens nook modal');
+      t.expect(s.almanacIds.includes('f-white-stockings'), 'Ch 3 ballfield marker logs f-white-stockings');
+      await t.game('act', 'closeAll');
+
+      // 3) Ch 4-6 Lake Hamilton Overlook / Dock post at dry (32, 33) (asserting dry walkable approach & chronology gate).
+      for (const ch of [4, 5, 6]) {
+        await chapter(t, ch, { at: 'lake', time: 600 });
+        t.equal(await t.game('act', 'blocked', 32, 32), false, `Ch ${ch} Lake Overlook approach (32,32) is dry & walkable`);
+        await t.game('act', 'teleport', 32, 32, 'down');
+        t.expect(/Lake Hamilton Overlook/i.test(await t.game('act', 'describe')), `Ch ${ch} Lake Overlook prompt shown`);
+        await t.game('act', 'interact');
+        s = await t.state();
+        t.equal(s.modal, 'sign', `Ch ${ch} Lake Overlook opens nook modal`);
+        t.expect(s.almanacIds.includes('f-carpenter-dam') && s.almanacIds.includes('f-7200'), `Ch ${ch} Lake Overlook logs Carpenter Dam & 7200 acres`);
+        if (ch <= 5) t.expect(!s.almanacIds.includes('f-garvan-210'), `Ch ${ch} Lake Overlook omits 2002 f-garvan-210`);
+        else t.expect(s.almanacIds.includes('f-garvan-210'), 'Ch 6 Lake Overlook includes f-garvan-210');
+        await t.game('act', 'closeAll');
+      }
+
+      // 4) East Upper Thermal Vent (56, 11) & 5) Autumn Maple-Leaf Oak clearing (16, 3).
+      await chapter(t, 1, { at: 'springs', time: 600 });
+      await t.game('act', 'teleport', 55, 11, 'right');
+      await t.game('act', 'selectItem', 'hoe');
+      t.expect(/Inspect upper thermal vent/i.test(await t.game('act', 'describe')), 'East Upper Vent (56,11) shows inspect prompt');
+      await t.game('act', 'interact');
+      s = await t.state();
+      t.equal(s.modal, 'sign', 'East Upper Vent opens nook modal');
+      t.expect(s.almanacIds.includes('f-143') && s.almanacIds.includes('f-47-springs'), 'East Upper Vent logs f-143 & f-47-springs');
+      await t.game('act', 'closeAll');
+
+      t.equal(await t.game('act', 'blocked', 16, 4), false, 'Maple-Leaf Oak clearing approach (16,4) is open');
+      await t.game('act', 'teleport', 16, 4, 'up');
+      t.expect(/Maple-Leaf Oak Clearing/i.test(await t.game('act', 'describe')), 'Maple-Leaf Oak marker shows prompt');
+      await t.game('act', 'interact');
+      s = await t.state();
+      t.equal(s.modal, 'sign', 'Maple-Leaf Oak marker opens nook modal');
+      t.expect(s.almanacIds.includes('f-maple-leaf-oak'), 'Maple-Leaf Oak marker logs f-maple-leaf-oak');
+      await t.game('act', 'closeAll');
+
+      // 6) Redistributed creek/west-woods forage (keeping total strictly 4..7/day) & water-ripple hotspots.
+      let edgeHits = 0;
+      for (const d of [1, 2, 3, 4]) {
+        await chapter(t, 1, { day: d, at: 'creek', time: 600 });
+        s = await t.state();
+        t.expect(s.forage.length >= 4 && s.forage.length <= 7, `Day ${d} forage total ${s.forage.length} stays within 4..7`);
+        for (const f of s.forage) {
+          const [fx, fy] = f.k.split(',').map(Number);
+          const inField = fx >= 2 && fx <= 20 && fy >= 15 && fy <= 31;
+          t.equal(inField, false, `Day ${d} forage (${fx},${fy}) stays outside farm FIELD`);
+          if (fy >= 7) edgeHits++;
+        }
+        t.expect(s.ripples.length >= 2, `Day ${d} spawns >=2 deterministic water-ripple hotspots (${s.ripples.length})`);
+      }
+      t.expect(edgeHits >= 4, `redistributed creek/west-woods forage spawns present across days (${edgeHits})`);
+
+      // 7) Era-grouped Journal -> Almanac with location-tagged '?' teasers covering all 84 facts.
+      await chapter(t, 1, { at: 'springs', time: 600 });
+      await t.game('act', 'teleport', 55, 11, 'right');
+      await t.game('act', 'selectItem', 'hoe');
+      await t.game('act', 'interact');
+      await t.game('act', 'closeAll');
+      await t.game('scene', 'journal');
+      await t.page.click('[data-act="jtab"][data-arg="almanac"]');
+      await t.page.waitForSelector('.alm-group');
+      const alm = await t.page.evaluate(() => {
+        const groups = [...document.querySelectorAll('.alm-group')];
+        const facts = document.querySelectorAll('.alm-group .fact').length;
+        const teasers = [...document.querySelectorAll('.alm-group .alm-teaser')];
+        return {
+          totalFactsInData: FACTS.facts.length,
+          groupCount: groups.length,
+          openCh1: groups[0]?.hasAttribute('open'),
+          facts,
+          teaserCount: teasers.length,
+          sampleTeaser: teasers[0]?.textContent || '',
+          allTeasersTagged: teasers.every((el) => el.textContent.includes('?') && el.textContent.includes('Undiscovered ·') && !el.textContent.includes('Valley landmark')),
+        };
+      });
+      t.equal(alm.groupCount, 6, 'Almanac renders all 6 era chapter groups');
+      t.equal(alm.openCh1, true, 'Current chapter group opens by default');
+      t.expect(alm.facts >= 2, `Discovered facts rendered with sources (${alm.facts})`);
+      t.equal(alm.facts + alm.teaserCount, alm.totalFactsInData, `Facts (${alm.facts}) + teasers (${alm.teaserCount}) cover all ${alm.totalFactsInData} facts`);
+      t.equal(alm.allTeasersTagged, true, `Every teaser is location-tagged with '?': ${alm.sampleTeaser}`);
+      await t.shot('62d-almanac-grouped');
+      await t.checkLayout();
+      await t.game('act', 'closeAll');
+    },
+  },
 ];

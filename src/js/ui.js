@@ -129,6 +129,10 @@ export function describeTargetAction(gm) {
       const label = { wagon: 'Inspect farm wagon', modelA: 'Inspect Model A truck', tractor: 'Inspect farm tractor', greenhouse: 'Inspect greenhouse' }[o.k] || 'Inspect yard gear';
       return { action: 'talk', text: label };
     }
+    if (o.t === 'sign') {
+      const np = D.nookPlaque(S.ch, o.k);
+      if (np) return { action: 'talk', text: `Read marker: ${np.title}` };
+    }
     const m = { bin: 'Ship items', trough: 'Feed and collect', sign: 'Read the sign', fund: 'Restoration fund', chest: 'Open chest' }[o.t];
     if (m) return { action: 'talk', text: m };
   }
@@ -143,7 +147,9 @@ export function describeTargetAction(gm) {
   if (sel && sel.id === 'jug' && (sim.isWater(g) || g === 6)) return { action: 'use', text: 'Refill watering jug' };
   if (sp === 'hotspring' || sp === 'cold') {
     if (sel && sel.id === 'emptyjug') return { action: 'use', text: 'Fill the jug' };
-    return { action: 'talk', text: sp === 'hotspring' ? 'Read about the springs' : 'Cold spring (fill empty jugs)' };
+    if (sp === 'cold') return { action: 'talk', text: D.nookPlaque(S.ch, 'coldspring') ? 'Sip & read Cold Spring' : 'Sip from the cold spring' };
+    if (t.x === 56 && t.y === 11) return { action: 'talk', text: 'Inspect upper thermal vent' };
+    return { action: 'talk', text: 'Read about the springs' };
   }
   if (sel) {
     const def = D.ITEMS[sel.id];
@@ -516,9 +522,22 @@ export function journalScreen(gm, tab = 'goals') {
       <div class="vmap-legend small"><span class="vmap-key"><i style="background:#e03a3a;border-color:#fff"></i> You</span><span class="vmap-key"><i style="background:#f4c542"></i> Shop / Mill</span><span class="vmap-key"><i style="background:#f4c542"></i> ! Request</span><span class="vmap-key"><i style="background:#7ee88a"></i> ✓ Ready</span></div>
       <div class="vmap-npcs small muted">${npcRows}</div>`;
   } else {
-    const ids = S.almanac;
-    body = ids.length ? ids.map((id) => factHtml(id)).join('') : '<p class="muted">Facts you read on history cards and signs collect here.</p>';
-    body = `<p class="small muted">${ids.length} of ${FACT.size} facts collected.</p>` + body;
+    const owned = new Set(S.almanac);
+    const groups = almanacAtlas();
+    const sections = [];
+    for (let ch = 1; ch <= 6; ch++) {
+      const entries = groups[ch] || [];
+      if (!entries.length) continue;
+      const found = entries.filter((e) => owned.has(e.id)).length;
+      const open = ch === S.ch || found > 0;
+      const Cg = D.CHAPTERS[ch];
+      const ordered = [...entries.filter((e) => owned.has(e.id)), ...entries.filter((e) => !owned.has(e.id))];
+      const rows = ordered.map((e) => (owned.has(e.id)
+        ? factHtml(e.id)
+        : `<div class="alm-teaser"><span class="tag">?</span><span>Undiscovered · ${esc(e.hint)}</span></div>`)).join('');
+      sections.push(`<details class="alm-group" data-ch="${ch}"${open ? ' open' : ''}><summary><span>Chapter ${ch}: ${esc(Cg.title)} (${Cg.year})</span><span class="small muted">${found}/${entries.length}</span></summary>${rows}</details>`);
+    }
+    body = `<p class="small muted">${S.almanac.length} of ${FACT.size} facts collected. Explore plaques, valley nooks, and neighbors to fill each era.</p>${sections.join('')}`;
   }
   show(`<div class="panel">${head('Journal')}<div class="tabs">${tabs}</div>${body}</div>`);
   if (tab === 'map') {
@@ -547,6 +566,59 @@ function portrait(ctx, id, w, h, u) {
 const num = (t, cls) => (PX.on ? `<img class="${cls} pxnum" alt="" src="${pxTextSVG(String(t))}">` : `<span class="${cls}">${t}</span>`);
 function icon(id, cls = '') { return PA.iconHtml(id, cls) || `<img alt="" class="${cls}" src="${iconURL(id)}"${cls === 'big' ? ' width="40" height="40"' : ''}>`; }
 const giftName = (g) => (g.startsWith('kind:') ? 'any ' + g.slice(5) : D.itemName(g).toLowerCase());
+let _almanacAtlas = null;
+function almanacAtlas() {
+  if (_almanacAtlas) return _almanacAtlas;
+  const best = new Map(); // id -> { ch, prio, hint }
+  const put = (id, ch, prio, hint) => {
+    if (!FACT.has(id)) return;
+    const cur = best.get(id);
+    if (!cur || ch < cur.ch || (ch === cur.ch && prio < cur.prio)) best.set(id, { ch, prio, hint });
+  };
+  // Priority 1: valley discovery nooks & signs.
+  for (let ch = 1; ch <= 6; ch++) {
+    for (const [nk, label] of [
+      ['coldspring', 'NW Cold Spring Hollow'],
+      ['ballfield', 'Spring Training Ballfield marker'],
+      ['lakeOverlook', 'Lake Hamilton Overlook'],
+      ['upperVent', 'East Upper Thermal Vent'],
+      ['mapleOak', 'North Ridge · Maple-Leaf Oak clearing'],
+    ]) {
+      const np = D.nookPlaque(ch, nk);
+      if (np) for (const id of np.facts) put(id, ch, 1, label);
+    }
+    for (const id of D.springFactsFor(ch)) put(id, ch, 1, 'Hot Springs slope sign');
+  }
+  for (const id of ['c-archaeology', 'f-novaculite-quarries', 'f-razor-stone']) put(id, 1, 1, 'North Ridge · Heritage Quarry sign');
+  // Priority 2: Bathhouse Row & historic town plaques.
+  for (let ch = 2; ch <= 6; ch++) {
+    for (const pl of Object.values(D.BUILDING_PLAQUES[ch] || {})) {
+      for (const id of pl.facts) put(id, ch, 2, `${pl.title} plaque`);
+    }
+  }
+  // Priority 3: quests & neighbors.
+  for (const q of D.QUESTS) for (const id of q.facts || []) put(id, q.ch, 3, `Quest · ${q.title}`);
+  for (const p of Object.values(D.PEOPLE)) {
+    for (const b of p.lines || []) {
+      if (b.fact) put(b.fact, p.ch, 3, `Talk to ${p.name}`);
+      if (b.ref) put(b.ref, p.ch, 3, `Talk to ${p.name}`);
+    }
+  }
+  // Priority 4: chapter intro & closing cards.
+  for (let ch = 1; ch <= 6; ch++) {
+    const c = D.CHAPTERS[ch];
+    for (const id of c.introFacts || []) put(id, ch, 4, `Chapter ${ch} intro card`);
+    for (const id of c.closing || []) put(id, ch, 4, `Chapter ${ch} closing card`);
+  }
+  const groups = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+  for (const f of FACTS.facts) {
+    const m = best.get(f.id) || { ch: 1, hint: 'Valley landmark' };
+    groups[m.ch].push({ id: f.id, hint: m.hint });
+  }
+  _almanacAtlas = groups;
+  return groups;
+}
+
 export function factHtml(id) {
   const f = FACT.get(id);
   if (!f) return '';
@@ -634,6 +706,16 @@ export function signScreen(kind, gm) {
         <p class="muted small">Historic Plaque · Chapter ${pCh} (${D.CHAPTERS[pCh].year})</p>
         <p class="small">${esc(pl.note)}</p>
         ${pl.facts.map(factHtml).join('')}</div>`);
+      return;
+    }
+  }
+  if (typeof kind === 'string' && kind.startsWith('nook:')) {
+    const np = D.nookPlaque(ch, kind.slice(5));
+    if (np) {
+      show(`<div class="panel" style="max-width:34rem">${head(np.title)}
+        <p class="muted small">Valley Landmark · Chapter ${ch} (${D.CHAPTERS[ch].year})</p>
+        <p class="small">${esc(np.note)}</p>
+        ${np.facts.map(factHtml).join('')}</div>`);
       return;
     }
   }

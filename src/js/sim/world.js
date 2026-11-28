@@ -187,12 +187,15 @@ export function buildWorld(seed, ch, opts = {}) {
     { x: 43, y: 5, t: 'sign', k: 'quarry' },
     { x: 21, y: 12, t: 'sign', k: 'bridgehead' },
     { x: 38, y: 12, t: 'sign', k: 'ridgeTrail' },
+    { x: 16, y: 3, t: 'sign', k: 'mapleOak' },
     { x: BIN.x, y: BIN.y, t: 'bin' },
   ];
   if (ch >= 2) {
     fixed.push({ x: TROUGH.x, y: TROUGH.y, t: 'trough' });
     fixed.push({ x: 36, y: 26, t: 'sign', k: 'southSpur' });
   }
+  if (ch === 3) fixed.push({ x: 44, y: 33, t: 'sign', k: 'ballfield' });
+  if (ch >= 4) fixed.push({ x: 32, y: 33, t: 'sign', k: 'lakeOverlook' });
   // Invariant: every fixed signpost sits on dry, unblocked ground outside buildings.
   for (const f of fixed) {
     if (f.t !== 'sign') continue;
@@ -238,7 +241,12 @@ export function naturalObjects(world, seed, ch, keepFarm) {
   const { g, W: w } = world;
   const occupied = new Set();
   for (const b of world.buildings) for (let y = b.y - 1; y <= b.y + b.h; y++) for (let x = b.x - 1; x <= b.x + b.w; x++) occupied.add(x + ',' + y);
-  for (const f of world.fixed) occupied.add(f.x + ',' + f.y);
+  for (const f of world.fixed) {
+    occupied.add(f.x + ',' + f.y);
+    if (f.t === 'sign') occupied.add(f.x + ',' + (f.y + 1));
+  }
+  // Keep the Maple-Leaf Oak clearing (14..18, 2..4) open around its marker at (16,3).
+  for (let y = 2; y <= 4; y++) for (let x = 15; x <= 17; x++) occupied.add(x + ',' + y);
   for (const p of Object.values(world.places)) { occupied.add(p.x + ',' + p.y); occupied.add(p.x + ',' + (p.y - 1)); }
   const free = (x, y) => !occupied.has(x + ',' + y) && (g[y * w + x] === G.GRASS || g[y * w + x] === G.FOREST);
   const inFarm = (x, y) => x <= 21 && y >= 7 && y <= 33;
