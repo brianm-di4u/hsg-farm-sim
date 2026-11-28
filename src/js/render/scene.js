@@ -389,9 +389,11 @@ export function draw(gm, ui) {
     // building, and each bush a variant of its own (propSprite's strip cell), so the street never mirrors itself.
     const hb = (((b.x * 7 + b.y * 13) % 4) + 4) % 4;
     const corners = hb === 0 ? [b.x + 0.35] : hb === 1 ? [b.x + b.w - 0.35] : hb === 2 ? [b.x + 0.35, b.x + b.w - 0.85] : [b.x + 0.85, b.x + b.w - 0.35];
-    if (sp && S.ch >= 3 && b.id !== 'farmhouse' && b.w === 5 && !(PX.on && (sea === 'wi' || S.weather === 'snow'))) for (const fx of corners) {
-      const bs = PA.propSprite('bush', u * 0.8, Math.round(fx), b.y);
-      R.lastVariety.bushes.push({ id: b.id, x: fx, cell: (PA.variantIndex('bush', Math.round(fx), b.y) || {}).i ?? null });
+    if (sp && S.ch >= 3 && b.id !== 'farmhouse' && b.w === 5 && !(PX.on && (sea === 'wi' || S.weather === 'snow'))) for (const [ci, fx] of corners.entries()) {
+      // Variant key: neighbouring keys for the two corners, so a pair never repeats one cell (the strip's N is 2-3).
+      const vx = b.x + ci;
+      const bs = PA.propSprite('bush', u * 0.8, vx, b.y);
+      R.lastVariety.bushes.push({ id: b.id, x: fx, cell: (PA.variantIndex('bush', vx, b.y) || {}).i ?? null });
       if (bs) list.push({ y: b.y + b.h + 0.01, d: () => ctx.drawImage(bs.c, fx * u + bs.ox, (b.y + b.h - 0.02) * u + bs.oy) });
     }
   }
