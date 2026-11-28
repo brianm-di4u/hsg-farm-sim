@@ -625,6 +625,14 @@ export function lineTiles(S, x, y, n = 3) {
   const [dx, dy] = DIR[S.player.face];
   return Array.from({ length: n }, (_, i) => [x + dx * i, y + dy * i]);
 }
+// W2-S1-12: a hoe press here would only answer "Till inside your field": bare grass outside FIELD with
+// nothing else to use or talk to on the tile (the target bracket shows an amber x there).
+export function hoeMisfire(gm, x, y) {
+  const S = gm.S, k = key(x, y);
+  if (inField(x, y) || ground(gm, x, y) !== G.GRASS) return false;
+  if (S.objs[k] || S.crops[k] || S.forage[k] || gm.fixed[k] || gm.world.special[k] || npcAt(gm, x, y)) return false;
+  return !(x >= 0 && y >= 0 && x < W && y < H && gm.bmap[y * W + x] >= 0);
+}
 export function canTill(gm, x, y) {
   const S = gm.S;
   if (!inField(x, y)) return false;

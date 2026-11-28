@@ -103,7 +103,10 @@ export function hotbar(gm) {
   if (last.hot === sig) return;
   last.hot = sig;
   const cap = D.JUG_CAP[D.CHAPTERS[S.ch].tier] || 20;
-  qs('#hotbar').innerHTML = S.inv.slice(0, sim.HOTBAR).map((it, i) => `<button class="slot${i === S.sel ? ' sel' : ''}" data-act="hot" data-arg="${i}" aria-label="Slot ${i + 1}: ${it ? esc(D.itemName(it.id, S)) + (it.n > 1 ? ' ×' + it.n : '') : 'empty'}${i === S.sel ? ' (selected)' : ''}">
+  // W2-S1-12: a compact nameplate above the hotbar names the selected item (the slot's aria-label already says it).
+  const selIt = S.inv[S.sel];
+  const plate = selIt && S.sel < sim.HOTBAR ? `<span id="hot-name" class="hot-name" aria-hidden="true">${esc(D.itemName(selIt.id, S))}</span>` : '';
+  qs('#hotbar').innerHTML = plate + S.inv.slice(0, sim.HOTBAR).map((it, i) => `<button class="slot${i === S.sel ? ' sel' : ''}" data-act="hot" data-arg="${i}" aria-label="Slot ${i + 1}: ${it ? esc(D.itemName(it.id, S)) + (it.n > 1 ? ' ×' + it.n : '') : 'empty'}${i === S.sel ? ' (selected)' : ''}">
       ${num(i + 1, 'k')}${it ? `${icon(D.itemIconId(it.id, S))}${it.n > 1 ? `${num(it.n, 'n')}` : ''}` : ''}
       ${it && it.id === 'jug' ? `<span class="jug"><i style="width:${Math.round(S.jug / cap * 100)}%"></i></span>` : ''}</button>`).join('');
 }

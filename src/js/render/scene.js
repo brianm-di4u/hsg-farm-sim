@@ -488,6 +488,7 @@ export function draw(gm, ui) {
   list.sort((a, b) => a.y - b.y);
   // Target highlight under the dynamic layer's top (3-tile preview for Ch 5-6 Garden Tiller over FIELD).
   R.lastTargetTiles = [];
+  R.lastMisfireX = null;
   if (ui.showTarget) {
     const t = ui.targetOverride || sim.target(gm);
     const sel = sim.selected(S);
@@ -498,9 +499,13 @@ export function draw(gm, ui) {
       : isBrassJug
         ? sim.lineTiles(S, t.x, t.y, 2).filter(([tx, ty], i) => i === 0 || !!S.soil[sim.key(tx, ty)])
         : [[t.x, t.y]];
-    R.lastTargetTiles = targetTiles.map(([tx, ty]) => ({ x: tx, y: ty, canTill: isTiller ? sim.canTill(gm, tx, ty) : null }));
+    // W2-S1-12: with the hoe out, bare grass outside the field gets an amber bracket and an x (a press there only
+    // answers "Till inside your field"), so the first Day-1 press is never a silent miss.
+    const misfire = !ui.targetOverride && !isTiller && sel && sel.id === 'hoe' && sim.hoeMisfire(gm, t.x, t.y);
+    R.lastTargetTiles = targetTiles.map(([tx, ty]) => ({ x: tx, y: ty, canTill: isTiller ? sim.canTill(gm, tx, ty) : null, misfire }));
+    if (misfire) R.lastMisfireX = [t.x, t.y];
     for (const [tx, ty] of targetTiles) {
-      const dim = isTiller && !sim.canTill(gm, tx, ty);
+      const dim = misfire || (isTiller && !sim.canTill(gm, tx, ty));
       const inner = dim ? 'rgba(224,158,72,0.88)' : 'rgba(255,250,235,0.95)';
       if (PX.on) { // corner brackets on whole pixels: light inner line, dark outer line
         const x0 = tx * u, y0 = ty * u, L = Math.max(3, u >> 2), q = PX.S;
@@ -518,6 +523,7 @@ export function draw(gm, ui) {
     }
   }
   for (const it of list) it.d();
+  if (R.lastMisfireX) drawMisfireX(ctx, R.lastMisfireX[0], R.lastMisfireX[1], u);
   // X-ray: a player hidden behind a building shows through as a faint copy (the Stardew / SNES convention).
   if (R.playerHidden && R.playerSprite) { const p0 = R.playerSprite; seeThrough(ctx, p0.c, p0.x, p0.y); }
   R.playerHidden = false;
@@ -1189,6 +1195,26 @@ function tileOverlay(ctx, v, x, y, u, P, at) {
 function drawObj(ctx, o, x, y, P, u) {
   if (o.t === 'tree') ctx.drawImage(treeSprite(o.k || 'pine', P, u), (x - 0.2) * u, (y - 1.2) * u);
   else ctx.drawImage(objSprite(o, P, u), x * u, (y - 0.5) * u);
+}
+// W2-S1-12: the amber x in an invalid hoe target (SEMANTIC_ACCENTS.warning 'amber-x-bracket'): a 5x5 art-px
+// diagonal cross with a dark 1 px outline, drawn above the dynamic layer so the player never hides it.
+function drawMisfireX(ctx, tx, ty, u) {
+  if (PX.on) {
+    const q = PX.S, X = tx * u + Math.floor(u / 2 / q) * q, Y = ty * u + Math.floor(u / 2 / q) * q;
+    ctx.fillStyle = '#1a1612';
+    for (let i = -3; i <= 3; i++) { ctx.fillRect(X + i * q - q, Y + i * q, 3 * q, q); ctx.fillRect(X - i * q - q, Y + i * q, 3 * q, q); }
+    ctx.fillStyle = 'rgb(224,158,72)';
+    for (let i = -2; i <= 2; i++) { ctx.fillRect(X + i * q, Y + i * q, q, q); ctx.fillRect(X - i * q, Y + i * q, q, q); }
+    return;
+  }
+  const cx = (tx + 0.5) * u, cy = (ty + 0.5) * u, r = u * 0.14;
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const [col, w] of [['rgba(20,16,12,0.85)', Math.max(3, u * 0.1)], ['rgb(224,158,72)', Math.max(1.5, u * 0.05)]]) {
+    ctx.strokeStyle = col; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r); ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy + r); ctx.stroke();
+  }
+  ctx.restore();
 }
 function drawDoorBeacon(ctx, b, u, now) {
   const cx = (b.x + b.w / 2) * u;
