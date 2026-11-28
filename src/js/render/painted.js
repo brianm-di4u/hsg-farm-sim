@@ -111,8 +111,19 @@ export function treeSprite(kind, sea, u, x = 0, y = 0) {
 const PROP_IMG = { hut: 'bld-hut', stand: 'icon-stand', chest: 'icon-chest', sprinkler: 'icon-sprinkler', drip: 'icon-drip', fence: 'icon-fence', fund: 'icon-crate' };
 const PROP = { hut: 1.7, stand: 1.4, chest: 0.85, sprinkler: 0.7, drip: 0.75, fence: 1.0, fund: 0.85, rock: 0.95, outcrop: 1.05, crystal: 0.78, tuft: 0.85, bin: 1.0, trough: 1.5, sign: 1.0, campfire: 1.05, bush: 1.0 };
 export function propSprite(t, u, x = 0, y = 0, snow = false) {
-  const w0 = PROP[t], name = PROP_IMG[t] || t;
+  const w0 = PROP[t], name = (t === 'hut' && img('prop-hut')) ? 'prop-hut' : (PROP_IMG[t] || t);
   if (!w0 || !img(name)) return null;
+  if (t === 'hut' && isPx(name)) {
+    const im = img(name);
+    if (im.naturalWidth > 2 * u) {
+      // Align placed 1x1 rental hut within <=2 tiles (<=62px at T=32) until WF-3 ships dedicated prop-hut.png,
+      // leaving 5-tile bld-hut.png intact for Ch 1 town buildings (CD-WF3-05).
+      const w = Math.min(2 * u - 2, Math.round(1.9 * u));
+      const h = Math.max(1, Math.round(w * im.naturalHeight / im.naturalWidth));
+      const c = cached(`hut-px|${name}|${w}x${h}`, w, h, (g) => { g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h); });
+      return { c, ox: -Math.floor(w / 2), oy: -h };
+    }
+  }
   const [w, h] = size(name, w0 * u * (t === 'rock' || t === 'tuft' ? 0.9 + ((x * 7 + y * 3) % 5) / 20 : 1));
   const flip = !['sign', 'bin', 'hut', 'stand', 'chest', 'fund'].includes(t) && (x + y) % 2 === 1;
   if (t === 'fund' && img('icon-coin')) { // the restoration-fund box: a crate with a coin on its lid

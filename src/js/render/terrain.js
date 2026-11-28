@@ -159,15 +159,11 @@ export function bakeTerrain(ctx, world, tx0, ty0, size, u, P, opts = {}) {
   else fieldRows(ctx, u, P);
   decals(ctx, world, tx0, ty0, size, u, P);
 
-  // 2. Forest floor and the ridge-top rock.
+  // 2. Forest floor, stepped grassy ridge embankment along y=6, and the ridge-top rock.
   const forest = R((x, y) => (at(x, y) === G.FOREST || at(x, y) === G.QUARRY ? 1 : 0), 0.7, 3);
   stroke(forest.edge, shade(P.forest, -0.25), u * 0.2, 0.18);
   fillTex(forest.fill, 'tex-forest', P.forest, winter ? 0.45 : 0.28);
-  // The ridge stands above the valley: a rocky lip with a shadowed face along its foot.
-  const ridge = R((x, y) => (y <= 6 && at(x, y) === G.FOREST ? 1 : 0), 0.7, 3);
-  ctx.save(); ctx.translate(0, u * 0.22); stroke(ridge.edge, 'rgba(30,22,14,0.5)', u * 0.42); ctx.restore();
-  ctx.save(); ctx.translate(0, u * 0.1); stroke(ridge.edge, '#6e5e48', u * 0.26, 0.9); ctx.restore();
-  stroke(ridge.edge, '#a89a80', u * 0.07, 0.8);
+  ridgeEmbankment(ctx, world, tx0, ty0, size, u, P);
   const rock = R((x, y) => (at(x, y) === G.ROCK ? 1 : 0), 0.6, 5);
   fillTex(rock.fill, 'tex-rock');
   stroke(rock.edge, '#3a3630', u * 0.06, 0.5);
@@ -241,6 +237,78 @@ export function bakeTerrain(ctx, world, tx0, ty0, size, u, P, opts = {}) {
   }
   // 9. Ch 1 non-blocking rustic wooden stakes marking FIELD corners and the (4,14) garden-gate entry.
   if (ch === 1) fieldStakes(ctx, u, !!opts.snow);
+}
+
+// Walkable stepped grassy embankment along the north ridge edge (y=6 -> y=7): preserves the north-ridge
+// elevation cue (G04-P07) as two soft grassy turf terraces instead of a sheer stone cliff face, with clean
+// unobstructed openings at the x=1 Cold Spring spur, Gulpha Creek (x=22..23), and the Ridge Trailhead
+// (x=33 in Ch 1; x=33..37 / x=37 in Ch 2-6).
+export function isRidgeOpening(world, x) {
+  if (x < 0 || x >= W) return true;
+  if (x === 1) return true; // Cold Spring spur opening west of farmhouse
+  const v6 = world.g[6 * W + x];
+  if (v6 !== G.FOREST) return true; // creek, Ch 1 x=33 trail, Ch 2-6 x=33..37 trailhead
+  const v7 = world.g[7 * W + x];
+  if (v7 === G.PATH || v7 === G.DIRT || v7 === G.STREET) return true;
+  return false;
+}
+function ridgeEmbankment(ctx, world, tx0, ty0, size, u, P) {
+  if (ty0 > 8 || ty0 + size < 5) return;
+  const q = PX.on ? PX.S : Math.max(1, Math.round(u / 16));
+  const xStart = Math.max(0, (tx0 - 1) * u);
+  const xEnd = Math.min(W * u, (tx0 + size + 1) * u);
+  const snap = (v) => (PX.on ? Math.round(v / q) * q : Math.round(v));
+  const toeShade = shade(P.grass, -0.30);
+  const lowerTurf = mix(P.grass, P.forest, 0.42);
+  const lowerLip = shade(P.grass, 0.16);
+  const upperTurf = mix(P.forest, P.grass, 0.36);
+  const upperLip = shade(P.grass, 0.22);
+  const bladeDark = shade(P.grass, -0.40);
+  const bladeHi = shade(P.grass, 0.26);
+  ctx.save();
+  for (let px = snap(xStart); px < xEnd; px += q) {
+    const wx = (px + q * 0.5) / u;
+    const tx = Math.floor(wx);
+    if (isRidgeOpening(world, tx)) continue;
+    // Taper gently at the shoulders of trail/creek openings so entries read wide and inviting.
+    let taper = 1;
+    const fx = wx - tx;
+    if (isRidgeOpening(world, tx - 1) && fx < 0.35) taper = Math.min(taper, fx / 0.35);
+    if (isRidgeOpening(world, tx + 1) && fx > 0.65) taper = Math.min(taper, (1 - fx) / 0.35);
+    if (taper <= 0.15) continue;
+    const cy = snap((6.94 + (vnoise(wx * 0.55, 6.9, 3) - 0.5) * 0.26) * u);
+    const hScale = 0.45 + 0.55 * taper;
+    const toeH = Math.max(q, snap(u * 0.12 * hScale));
+    const lowH = Math.max(q, snap(u * 0.14 * hScale));
+    const upH = Math.max(q, snap(u * 0.13 * hScale));
+    const lipH = q;
+    // Soft grassy toe shadow (replaces sheer dark cliff shadow).
+    ctx.globalAlpha = 0.34 * taper;
+    ctx.fillStyle = toeShade;
+    ctx.fillRect(px, cy + lowH, q, toeH);
+    // Lower grassy terrace riser + sun-caught turf lip.
+    ctx.globalAlpha = 0.72 * taper;
+    ctx.fillStyle = lowerTurf;
+    ctx.fillRect(px, cy, q, lowH);
+    ctx.globalAlpha = 0.52 * taper;
+    ctx.fillStyle = lowerLip;
+    ctx.fillRect(px, cy, q, lipH);
+    // Upper grassy terrace riser + ridge shoulder lip.
+    ctx.globalAlpha = 0.62 * taper;
+    ctx.fillStyle = upperTurf;
+    ctx.fillRect(px, cy - upH, q, upH);
+    ctx.globalAlpha = 0.48 * taper;
+    ctx.fillStyle = upperLip;
+    ctx.fillRect(px, cy - upH - lipH, q, lipH);
+    // Subtle deterministic turf grass tufts along the terrace steps (no stone texture).
+    const h = ih(Math.round(px / q), 7, 19);
+    if (taper > 0.6 && h < 0.24) {
+      ctx.globalAlpha = 0.58 * taper;
+      ctx.fillStyle = h < 0.12 ? bladeDark : bladeHi;
+      ctx.fillRect(px, cy - (h < 0.12 ? 0 : upH) - q, q, 2 * q);
+    }
+  }
+  ctx.restore();
 }
 
 // Yellow centre lines and edge dashes on 1955 asphalt.

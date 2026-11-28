@@ -654,6 +654,7 @@ function place(gm, x, y, id) {
   if (id === 'stand') { if (!(onFarm(x, y) || (y >= 12 && y <= 14 && x <= 22))) { toast(gm, 'Put the stand on your land, by the road.'); return { none: true }; } }
   else if (!onFarm(x, y)) { toast(gm, 'Build on your own land (west of the creek).'); return { none: true }; }
   if (g !== G.GRASS && g !== G.PATH && g !== G.DIRT) { toast(gm, 'Not on that ground.'); return { none: true }; }
+  if ((id === 'hut' || id === 'stand') && blocked(gm, x, y + 1)) { toast(gm, 'Leave the tile in front clear.'); return { none: true }; }
   removeItem(S, id, 1);
   S.objs[k] = { t: id, placed: true };
   if (S.soil[k] && id !== 'sprinkler' && id !== 'drip') delete S.soil[k];

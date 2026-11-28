@@ -148,11 +148,26 @@ export function buildWorld(seed, ch, opts = {}) {
     street: { x: 37, y: 17 }, springs: { x: 52, y: 11 }, soak: { x: 54, y: 17 }, coldspring: { x: 8, y: 4 },
     ridge: { x: 30, y: 4 }, quarry: { x: 42, y: 5 }, creek: { x: 21, y: 18 }, farmGate: { x: 21, y: 13 },
     trail: { x: 33, y: 6 }, promenade: { x: 47, y: 14 }, trough: { x: TROUGH.x, y: TROUGH.y + 1 },
-    lake: hasLake ? { x: 30, y: 33 } : { x: 21, y: 36 }, ballfield: { x: 44, y: 35 }, fund: { x: 36, y: 13 },
+    lake: hasLake ? { x: 34, y: 33 } : { x: 21, y: 36 }, fund: { x: 36, y: 13 },
     stand: { x: 19, y: 14 }, market: places.market || { x: 41, y: 20 },
   });
+  if (ch === 3) places.ballfield = { x: 44, y: 35 };
   if (ch === 6) places.lake = { x: 31, y: 37 };
   if (ch === 1) places.tradeCamp = places.tradeCamp || { x: 28, y: 20 };
+  // Invariant: every standing point in world.places must sit on dry, unblocked ground outside buildings.
+  for (const [name, p] of Object.entries(places)) {
+    if (p.x < 0 || p.x >= W || p.y < 0 || p.y >= H) {
+      throw new Error(`world.places.${name} (${p.x},${p.y}) out of bounds in ch ${ch}`);
+    }
+    if (groundBlocks(g[p.y * W + p.x])) {
+      throw new Error(`world.places.${name} (${p.x},${p.y}) sits on blocking ground (${g[p.y * W + p.x]}) in ch ${ch}`);
+    }
+    for (const b of buildings) {
+      if (p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h) {
+        throw new Error(`world.places.${name} (${p.x},${p.y}) overlaps building ${b.id} in ch ${ch}`);
+      }
+    }
+  }
   // Signs and fixed objects (not saved; rebuilt with the map).
   const fixed = [
     { x: 51, y: 12, t: 'sign', k: 'springs' },

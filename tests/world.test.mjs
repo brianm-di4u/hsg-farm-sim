@@ -276,4 +276,178 @@ export const tests = [
       await t.game('act', 'clock', null);
     },
   },
+  {
+    name: 'truthful shoreline, stepped ridge berm, and placed-hut geometry',
+    viewports: ['desktop'],
+    async run(t) {
+      const waitArt = () => t.page.waitForFunction(() => { const s = window.__game.getState(); return s.artPending === 0 && s.artLoaded > 0; }, null, { timeout: 15000 });
+
+      // 1. Every world.places entry across all 6 chapters sits on dry, unblocked ground outside buildings;
+      // Ch 4-5 places.lake sits on verified dry G.SAND clear of y=32 rail with fishable lake water immediately south.
+      for (const ch of [1, 2, 3, 4, 5, 6]) {
+        await chapter(t, ch, { at: 'town', time: 600 });
+        const check = await t.page.evaluate(() => {
+          const gm = window.__vovApp.gm, g = gm.world.g, bmap = gm.bmap, lake = gm.world.lake;
+          const BLOCKING = new Set([4, 5, 6, 9, 10]);
+          const bad = [];
+          for (const [name, p] of Object.entries(gm.world.places)) {
+            const idx = p.y * 60 + p.x;
+            if (p.x < 0 || p.x >= 60 || p.y < 0 || p.y >= 44 || BLOCKING.has(g[idx]) || bmap[idx] >= 0) {
+              bad.push({ name, p, g: g[idx], bi: bmap[idx] });
+            }
+          }
+          const lp = gm.world.places.lake;
+          return {
+            bad,
+            lake: lp,
+            lakeGround: g[lp.y * 60 + lp.x],
+            lakeMask: lake[lp.y * 60 + lp.x],
+            lakeBlocked: window.__game.act('blocked', lp.x, lp.y),
+            southGround: lp.y + 1 < 44 ? g[(lp.y + 1) * 60 + lp.x] : -1,
+            southLake: lp.y + 1 < 44 ? lake[(lp.y + 1) * 60 + lp.x] : 0,
+            railRow32: g[32 * 60 + lp.x],
+          };
+        });
+        t.equal(check.bad.length, 0, `Ch ${ch}: all world.places sit on dry unblocked ground outside buildings (${JSON.stringify(check.bad)})`);
+        if (ch === 4 || ch === 5) {
+          t.equal(check.lakeGround, 11, `Ch ${ch}: places.lake (${check.lake.x},${check.lake.y}) sits on dry G.SAND`);
+          t.equal(check.lakeMask, 0, `Ch ${ch}: places.lake is outside lakeMask water`);
+          t.equal(check.lakeBlocked, false, `Ch ${ch}: places.lake is walkable`);
+          t.equal(check.lake.y, 33, `Ch ${ch}: places.lake sits on y=33 clear of y=32 rail`);
+          t.equal(check.southGround, 4, `Ch ${ch}: tile south of places.lake is G.WATER`);
+          t.equal(check.southLake, 1, `Ch ${ch}: tile south of places.lake is fishable lake water`);
+        }
+      }
+      await chapter(t, 4, { at: 'lake', time: 600 });
+      await waitArt();
+      await t.waitFrames(3);
+      const footGround = await t.page.evaluate(() => {
+        const gm = window.__vovApp.gm, R = window.__vovScene.R, u = R.u;
+        const lp = gm.world.places.lake;
+        const cx = Math.floor(lp.x / 16), cy = Math.floor(lp.y / 16);
+        let chunk = null;
+        for (const [k, c] of R.chunks.entries()) if (k.includes(`|${cx},${cy}|`)) { chunk = c; break; }
+        const lx = Math.round(((lp.x - cx * 16) + 0.5) * u);
+        const ly = Math.round(((lp.y - cy * 16) + 0.5) * u);
+        const d = chunk.getContext('2d', { willReadFrequently: true }).getImageData(lx - 4, ly - 2, 9, 5).data;
+        let warmDry = 0, blueWater = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i] > d[i + 2] + 20) warmDry++;
+          if (d[i + 2] > d[i] + 15) blueWater++;
+        }
+        return { warmDry, blueWater, n: d.length / 4 };
+      });
+      t.expect(footGround.warmDry >= footGround.n * 0.7 && footGround.blueWater === 0, `Ch 4 places.lake renders 100% dry clay under player boots (${JSON.stringify(footGround)})`);
+      await t.shot('74b-ch4-lake-dry-shore');
+
+      // 2. Stepped grassy ridge embankment along y=6 replaces sheer stone cliff (#6e5e48 / #a89a80)
+      // and leaves clean openings at x=1 (Cold Spring spur) and x=37 (Ch 2-6 Ridge Trailhead).
+      await chapter(t, 6, { at: 'farmDoor', time: 600 });
+      await waitArt();
+      await t.game('act', 'teleport', 5, 8, 'up');
+      await t.waitFrames(2);
+      await t.shot('25d-ridge-coldspring-open');
+      await t.game('act', 'teleport', 37, 9, 'up');
+      await t.waitFrames(2);
+      await t.shot('25e-ridge-trailhead-open');
+      const berm = await t.page.evaluate(() => {
+        const R = window.__vovScene.R, u = R.u;
+        const getChunk = (cx, cy) => {
+          for (const [k, c] of R.chunks.entries()) if (k.includes(`|${cx},${cy}|`)) return c;
+          return null;
+        };
+        const sampleCol = (c, lx, y0, y1) => {
+          const ctx = c.getContext('2d', { willReadFrequently: true });
+          const d = ctx.getImageData(lx, y0, 1, y1 - y0).data;
+          let cliffPx = 0, greenPx = 0, lumMin = 255, lumMax = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            const dc1 = Math.abs(r - 0x6e) + Math.abs(g - 0x5e) + Math.abs(b - 0x48);
+            const dc2 = Math.abs(r - 0xa8) + Math.abs(g - 0x9a) + Math.abs(b - 0x80);
+            if (dc1 <= 12 || dc2 <= 12) cliffPx++;
+            if (g >= r && g >= b) greenPx++;
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            if (lum < lumMin) lumMin = lum;
+            if (lum > lumMax) lumMax = lum;
+          }
+          return { cliffPx, greenPx, n: y1 - y0, lumSpan: Math.round(lumMax - lumMin) };
+        };
+        const cFarm = getChunk(0, 0);
+        const cTown = getChunk(2, 0);
+        const y0 = Math.round(6.6 * u), y1 = Math.round(7.35 * u);
+        // Closed ridge columns x=10..13 inside chunk (0,0).
+        let closedCliff = 0, closedGreen = 0, closedN = 0, closedSpan = 0;
+        for (let tx = 10; tx <= 13; tx++) {
+          const s = sampleCol(cFarm, Math.round((tx + 0.5) * u), y0, y1);
+          closedCliff += s.cliffPx; closedGreen += s.greenPx; closedN += s.n; closedSpan += s.lumSpan;
+        }
+        // Cold Spring opening at x=1 inside chunk (0,0): should have zero cliff pixels.
+        const openCold = sampleCol(cFarm, Math.round(1.5 * u), y0, y1);
+        // Ridge Trailhead opening at x=37 (local x=5 inside chunk (2,0)): path/dirt runs cleanly through y=6..7.
+        const openTrail = sampleCol(cTown, Math.round((37 - 32 + 0.5) * u), y0, y1);
+        // Closed town ridge at x=40 (local x=8 inside chunk (2,0)): zero cliff pixels, grassy steps present.
+        const closedTown = sampleCol(cTown, Math.round((40 - 32 + 0.5) * u), y0, y1);
+        // Verify opening x=37 has uniform dirt/path color across y=6.7..7.2 (no green berm bar crossing the trail).
+        const trailCtx = cTown.getContext('2d', { willReadFrequently: true });
+        const td = trailCtx.getImageData(Math.round((37 - 32 + 0.5) * u), Math.round(6.7 * u), 1, Math.round(0.5 * u)).data;
+        let trailGreenBar = 0;
+        for (let i = 0; i < td.length; i += 4) if (td[i + 1] > td[i] + 8 && td[i + 1] > td[i + 2] + 8) trailGreenBar++;
+        return { closedCliff, closedGreen, closedN, avgClosedSpan: Math.round(closedSpan / 4), openCold, openTrail, closedTown, trailGreenBar };
+      });
+      t.equal(berm.closedCliff, 0, 'no sheer stone cliff RGB (#6e5e48 / #a89a80) along closed farm ridge');
+      t.equal(berm.closedTown.cliffPx, 0, 'no sheer stone cliff RGB along closed town ridge');
+      t.expect(berm.closedGreen / berm.closedN >= 0.65, `closed ridge embankment reads as grassy green (${berm.closedGreen}/${berm.closedN})`);
+      t.expect(berm.avgClosedSpan >= 12, `stepped grassy embankment preserves north-ridge elevation cue (lumSpan=${berm.avgClosedSpan})`);
+      t.equal(berm.openCold.cliffPx, 0, 'x=1 Cold Spring spur opening has zero cliff stroke');
+      t.equal(berm.openTrail.cliffPx, 0, 'x=37 Ridge Trailhead opening has zero cliff stroke');
+      t.equal(berm.trailGreenBar, 0, 'x=37 Ridge Trailhead opening has no grassy embankment bar crossing the trail');
+
+      // 3. place() enforces !blocked(gm, x, y+1) for hut and stand, and placed hut sprite aligns within <=2 tiles.
+      await chapter(t, 1, { at: 'farmDoor', time: 600 });
+      await waitArt();
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'hut', n: 1 }] });
+      // (8,11) has BIN blocking (8,12) directly in front: place() must refuse cleanly without consuming hut.
+      await t.game('act', 'teleport', 8, 10, 'down');
+      await t.game('act', 'selectItem', 'hut');
+      await t.game('act', 'use');
+      let s = await t.state();
+      t.equal(await t.game('act', 'objAt', 8, 11), null, 'hut placement refused when (x, y+1) is blocked by BIN');
+      t.equal(s.inv.find((i) => i.id === 'hut')?.n, 1, 'refused hut placement does not consume the item');
+      t.expect(s.toasts.some((m) => /in front/i.test(m)), 'refused hut placement emits clear front-tile toast');
+
+      // Place hut at (18,10) where (18,11) is clear; verify <=2-tile sprite width while 5-tile town bld-hut stays intact.
+      await t.game('act', 'teleport', 18, 9, 'down');
+      await t.game('act', 'selectItem', 'hut');
+      await t.game('act', 'use');
+      t.equal((await t.game('act', 'objAt', 18, 10))?.t, 'hut', 'hut places cleanly when (x, y+1) is open');
+      t.equal(await t.game('act', 'blocked', 18, 10), true, 'placed hut tile blocks movement');
+      t.equal(await t.game('act', 'blocked', 18, 11), false, 'front tile (18,11) stays open');
+      const hutMeta = await t.page.evaluate(() => {
+        const ps = window.__vovScene.propSize('hut');
+        const gm = window.__vovApp.gm;
+        const townHut = gm.world.buildings.find((b) => b.id === 'ezraHome');
+        return { ps, townHutW: townHut ? townHut.w : 0 };
+      });
+      t.expect(hutMeta.ps && hutMeta.ps.tilesW <= 2, `placed hut sprite aligns within <=2 tiles (${JSON.stringify(hutMeta.ps)})`);
+      t.equal(hutMeta.townHutW, 5, 'Ch 1 town ezraHome keeps its 5-tile building footprint');
+      await t.game('act', 'closeAll');
+      await t.game('act', 'teleport', 18, 11, 'up');
+      await t.waitFrames(2);
+      await t.shot('63b-hut-aligned');
+
+      // Ch 5 roadside stand also enforces !blocked(gm, x, y+1).
+      await chapter(t, 5, { at: 'farmDoor', time: 600 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'stand', n: 1 }] });
+      await t.game('act', 'teleport', 8, 10, 'down');
+      await t.game('act', 'selectItem', 'stand');
+      await t.game('act', 'use');
+      s = await t.state();
+      t.equal(await t.game('act', 'objAt', 8, 11), null, 'stand placement refused when (x, y+1) is blocked by BIN');
+      t.equal(s.inv.find((i) => i.id === 'stand')?.n, 1, 'refused stand placement does not consume the item');
+      await t.game('act', 'teleport', 19, 15, 'up');
+      await t.game('act', 'selectItem', 'stand');
+      await t.game('act', 'use');
+      t.equal((await t.game('act', 'objAt', 19, 14))?.t, 'stand', 'stand places cleanly at (19,14) when (19,15) is clear');
+    },
+  },
 ];

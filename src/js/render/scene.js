@@ -210,6 +210,10 @@ function pixelCamera(cx, cy, p, followX, followY) {
   return R.cam;
 }
 export const snapCamera = (gm) => { R.camInit = false; camera(gm); };
+export function propSize(t, u = R.u) {
+  const sp = PA.propSprite(t, u);
+  return sp ? { w: sp.c.width, h: sp.c.height, tilesW: +(sp.c.width / u).toFixed(3), tilesH: +(sp.c.height / u).toFixed(3) } : null;
+}
 export function screenToTile(sx, sy) { return { x: Math.floor(R.cam.x + sx / R.ts), y: Math.floor(R.cam.y + sy / R.ts) }; }
 export function tileToScreen(x, y) { return { x: (x - R.cam.x) * R.ts, y: (y - R.cam.y) * R.ts }; }
 
