@@ -41,7 +41,27 @@ export function attach(S) {
   S.standStock = Array.isArray(S.standStock) ? S.standStock : [];
   S.stats = S.stats || { shipped: 0, earned: 0, caught: 0, harvested: 0 };
   if (!Object.keys(S.ripples).length) spawnRipples(gm, S.ripplePeriod);
+  unstickPlayer(gm);
   return gm;
+}
+
+// Wave 2 made some walkable tiles solid (the yard centerpieces, the crossroads signposts). A save written
+// while the player stood on one would load with the player frozen, so on load move them to the nearest
+// tile they fit on. A player who already fits is left exactly where they were.
+export function unstickPlayer(gm) {
+  const p = gm.S.player;
+  if (playerFits(gm, p.x, p.y)) return false;
+  const tx = Math.floor(p.x), ty = Math.floor(p.y - 0.1);
+  for (let r = 1; r < Math.max(W, H); r++) {
+    let best = null, bd = Infinity;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const x = tx + dx, y = ty + dy, d = dx * dx + dy * dy;
+      if (d < bd && playerFits(gm, x + 0.5, y + 0.9)) { bd = d; best = { x, y }; }
+    }
+    if (best) { p.x = best.x + 0.5; p.y = best.y + 0.9; p.moving = false; gm.S.autoPath = null; return true; }
+  }
+  return false;
 }
 
 export function rebuildWorld(gm) {
@@ -282,6 +302,12 @@ export function tick(gm, input = {}) {
   animalTick(gm);
 }
 
+// The player's feet box: all four corners must stand on unblocked tiles.
+const PLAYER_HW = 0.28, PLAYER_TOP = 0.2;
+function playerFits(gm, x, y) {
+  return !blocked(gm, Math.floor(x - PLAYER_HW), Math.floor(y - PLAYER_TOP)) && !blocked(gm, Math.floor(x + PLAYER_HW), Math.floor(y - PLAYER_TOP))
+    && !blocked(gm, Math.floor(x - PLAYER_HW), Math.floor(y - 0.01)) && !blocked(gm, Math.floor(x + PLAYER_HW), Math.floor(y - 0.01));
+}
 function movePlayer(gm, input) {
   const S = gm.S, p = S.player;
   let mx = input.mx || 0, my = input.my || 0;
@@ -301,11 +327,8 @@ function movePlayer(gm, input) {
   if (Math.abs(mx) > Math.abs(my) + 0.01) p.face = mx > 0 ? 'right' : 'left';
   else if (my) p.face = my > 0 ? 'down' : 'up';
   else p.face = mx > 0 ? 'right' : 'left';
-  const hw = 0.28, top = 0.2;
-  const free = (x, y) => !blocked(gm, Math.floor(x - hw), Math.floor(y - top)) && !blocked(gm, Math.floor(x + hw), Math.floor(y - top))
-    && !blocked(gm, Math.floor(x - hw), Math.floor(y - 0.01)) && !blocked(gm, Math.floor(x + hw), Math.floor(y - 0.01));
-  if (free(p.x + vx, p.y)) p.x += vx;
-  if (free(p.x, p.y + vy)) p.y += vy;
+  if (playerFits(gm, p.x + vx, p.y)) p.x += vx;
+  if (playerFits(gm, p.x, p.y + vy)) p.y += vy;
   p.x = Math.max(0.3, Math.min(W - 0.3, p.x)); p.y = Math.max(1.2, Math.min(H - 0.01, p.y));
   p.moving = true; p.walk = (p.walk + 1) % 10000;
 }
