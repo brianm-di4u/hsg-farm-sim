@@ -93,7 +93,18 @@ export function enterChapter(gm, ch, opts = {}) {
     S.npcs[id] = { pts: 0, talkDay: -1, giftDay: -1, x: at.x + 0.5, y: at.y + 0.9, path: null, place: p.sched[0][1], hidden: true, face: 'down' };
   }
   for (const q of D.QUESTS) if (q.ch === ch) S.quests[q.id] = { done: false };
-  S.player.x = 4.5; S.player.y = 13.9; S.player.face = 'down';
+  if (ch === 1) {
+    // DIS-03: clear the Day-1 facing tile (4,15) and pre-till a compact 3x2 starter plot (3..5,16..17).
+    delete S.objs[key(4, 15)];
+    for (let y = 16; y <= 17; y++) for (let x = 3; x <= 5; x++) {
+      const k2 = key(x, y);
+      delete S.objs[k2];
+      S.soil[k2] = 1;
+    }
+    S.player.x = 4.5; S.player.y = 14.9; S.player.face = 'down';
+  } else {
+    S.player.x = 4.5; S.player.y = 13.9; S.player.face = 'down';
+  }
   startDay(gm, true);
   emit(gm, 'chapter', { ch });
 }
@@ -521,7 +532,7 @@ function lineTiles(S, x, y) {
   const [dx, dy] = DIR[S.player.face];
   return [0, 1, 2].map((i) => [x + dx * i, y + dy * i]);
 }
-function canTill(gm, x, y) {
+export function canTill(gm, x, y) {
   const S = gm.S;
   if (!inField(x, y)) return false;
   if (ground(gm, x, y) !== G.GRASS) return false;
@@ -832,6 +843,95 @@ export function toBin(gm, slot, n) {
   it.n -= k; if (!it.n) S.inv[slot] = null;
   sound(gm, 'drop');
   return true;
+}
+export function binQuestNeeds(S) {
+  const named = {};
+  const kinds = {};
+  let variety = 0;
+  for (const q of D.QUESTS) {
+    if (q.ch !== S.ch || !S.quests[q.id] || S.quests[q.id].done) continue;
+    if (q.type === 'deliver' && q.items) {
+      for (const [it, k] of Object.entries(q.items)) {
+        if (it.startsWith('kind:')) { const kd = it.slice(5); kinds[kd] = (kinds[kd] || 0) + k; }
+        else named[it] = (named[it] || 0) + k;
+      }
+    } else if (q.type === 'variety') {
+      variety = Math.max(variety, q.n);
+    }
+  }
+  return { named, kinds, variety };
+}
+export function isDeliveryQuestItem(S, itemId) {
+  const def = D.ITEMS[itemId];
+  if (!def) return false;
+  const need = binQuestNeeds(S);
+  if (need.named[itemId] > 0) return true;
+  if (need.kinds[def.kind] > 0) return true;
+  if (need.variety > 0 && def.kind === 'crop') return true;
+  return false;
+}
+export function shipProduce(gm, keepQuest = false) {
+  const S = gm.S;
+  if (!keepQuest) {
+    let shipped = 0;
+    S.inv.forEach((it, i) => {
+      if (it && ['crop', 'fish', 'forage'].includes(D.ITEMS[it.id].kind)) {
+        const n = it.n;
+        if (toBin(gm, i)) shipped += n;
+      }
+    });
+    return { shipped, kept: 0 };
+  }
+  const need = binQuestNeeds(S);
+  const remNamed = { ...need.named };
+  const remKinds = { ...need.kinds };
+  let remVariety = need.variety;
+  const varietyKept = new Set();
+  const keepSlot = new Array(S.inv.length).fill(0);
+  // 1. Reserve exact named delivery items first.
+  S.inv.forEach((it, i) => {
+    if (!it || !['crop', 'fish', 'forage'].includes(D.ITEMS[it.id].kind)) return;
+    const want = remNamed[it.id] || 0;
+    if (want > 0) {
+      const k = Math.min(want, it.n);
+      keepSlot[i] += k;
+      remNamed[it.id] -= k;
+    }
+  });
+  // 2. Reserve 1 each of distinct crops for variety quests.
+  if (remVariety > 0) {
+    S.inv.forEach((it, i) => {
+      if (!it || remVariety <= 0) return;
+      const def = D.ITEMS[it.id];
+      if (def.kind !== 'crop' || varietyKept.has(it.id)) return;
+      const avail = it.n - keepSlot[i];
+      if (avail > 0) {
+        keepSlot[i] += 1;
+        varietyKept.add(it.id);
+        remVariety--;
+      }
+    });
+  }
+  // 3. Reserve wildcard kind:* counts from remaining produce.
+  S.inv.forEach((it, i) => {
+    if (!it || !['crop', 'fish', 'forage'].includes(D.ITEMS[it.id].kind)) return;
+    const kd = D.ITEMS[it.id].kind;
+    const want = remKinds[kd] || 0;
+    const avail = it.n - keepSlot[i];
+    if (want > 0 && avail > 0) {
+      const k = Math.min(want, avail);
+      keepSlot[i] += k;
+      remKinds[kd] -= k;
+    }
+  });
+  let shipped = 0, kept = 0;
+  S.inv.forEach((it, i) => {
+    if (!it || !['crop', 'fish', 'forage'].includes(D.ITEMS[it.id].kind)) return;
+    const amt = it.n - keepSlot[i];
+    kept += keepSlot[i];
+    if (amt > 0 && toBin(gm, i, amt)) shipped += amt;
+  });
+  return { shipped, kept };
 }
 export function fromBin(gm, i) {
   const S = gm.S, e = S.bin[i];
@@ -1271,7 +1371,7 @@ export function startDay(gm, first) {
   for (let i = 0, tries = 0; i < 3 && tries < 60; tries++) {
     const x = ri(tr, 2, 21), y = ri(tr, 14, 33);
     const k = key(x, y);
-    if (ground(gm, x, y) !== G.GRASS || S.objs[k] || S.soil[k] || S.crops[k] || blocked(gm, x, y) || (x === 4 && y < 15)) continue;
+    if (ground(gm, x, y) !== G.GRASS || S.objs[k] || S.soil[k] || S.crops[k] || blocked(gm, x, y) || (x === 4 && y < 15) || (first && x === 4 && y === 15)) continue;
     S.objs[k] = { t: 'tuft' }; i++;
   }
   for (const [k, o] of Object.entries(S.objs)) if (o.t === 'stump' && S.totalDays - (o.since || 0) >= 7) S.objs[k] = { t: 'tree', k: 'pine', hp: 3 };

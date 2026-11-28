@@ -90,7 +90,7 @@ export function buildWorld(seed, ch, opts = {}) {
   // Roads.
   const road = ch === 1 ? G.PATH : G.STREET;
   for (let x = 4; x <= 21; x++) set(x, 13, G.PATH);
-  for (let y = 12; y <= 13; y++) set(4, y, G.PATH);
+  for (let y = 12; y <= 14; y++) set(4, y, G.PATH);
   for (const x of CREEK) { set(x, 13, G.BRIDGE); set(x, 27, G.BRIDGE); }
   set(21, 27, G.PATH); set(20, 27, G.PATH);
   for (let x = 24; x <= 50; x++) { set(x, 13, road); if (ch > 1) set(x, 14, road); }
@@ -158,7 +158,7 @@ export function buildWorld(seed, ch, opts = {}) {
   // 1886 keeps oil lantern posts: Hot Springs' first iron gas street lamps are recorded by 1897 (research/visual-eras.md).
   const lampKind = ['', 'fire', 'lantern', 'lantern', 'neon', 'sodium', 'led'][ch];
   // The trade camp's fire burns beside the path, clear of where people stand.
-  if (ch === 1) { lamps.push({ x: 26.4, y: 21.2, k: 'fire' }, { x: 5.5, y: 14.2, k: 'fire' }); }
+  if (ch === 1) { lamps.push({ x: 26.4, y: 21.2, k: 'fire' }, { x: 6.5, y: 14.2, k: 'fire' }); }
   else {
     for (const b of buildings) if (b.place || b.label) lamps.push({ x: b.front.x + 0.5, y: b.front.y - 0.3, k: lampKind, door: true });
     if (ch >= 3) for (const x of [27, 33, 41, 47]) for (const y of [14.9, 21.9]) lamps.push({ x: x + 0.5, y, k: lampKind, post: true });

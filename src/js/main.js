@@ -17,7 +17,7 @@ const DEFAULT_KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], lef
 const app = {
   gm: null, settings: null, storageOK: true, saveMode: 'story', saveReadOnly: false, saveReadOnlyReason: null, newerSaveVersion: null, lastWrittenSave: null,
   paused: false, hidden: false, seed: null, toastLog: [], held: new Set(), queue: [], modalQueue: [],
-  ui: { scene: 'title', modal: null, data: null, invTab: 'items', invPick: null, shopTab: 'buy', jTab: 'goals', rebinding: null },
+  ui: { scene: 'title', modal: null, data: null, invTab: 'items', invPick: null, shopTab: 'buy', jTab: 'goals', keepQuest: false, rebinding: null },
   fx: { wipe: null, animAt: null }, pad: { x: 0, y: 0 }, loadMs: 0, lastRenderTitle: false, dirty: true,
 };
 window.__vovApp = app;
@@ -198,7 +198,7 @@ function openModal(name, data) {
     case 'inventory': ui.inventoryScreen(gm, app.ui.invTab, app.ui.invPick); break;
     case 'journal': ui.journalScreen(gm, app.ui.jTab); break;
     case 'shop': ui.shopScreen(gm, app.ui.shopTab); break;
-    case 'bin': ui.binScreen(gm); break;
+    case 'bin': ui.binScreen(gm, app.ui.keepQuest); break;
     case 'chest': ui.chestScreen(gm); break;
     case 'settings': ui.settingsScreen(app.ui.rebinding); break;
     case 'help': ui.helpScreen(); break;
@@ -542,7 +542,8 @@ function onClick(e) {
     case 'sell': { const [id, n] = arg.split('|'); sim.sell(gm, id, +n); drainEvents(); refreshModal(); break; }
     case 'ship': sim.toBin(gm, +arg); drainEvents(); refreshModal(); break;
     case 'unship': sim.fromBin(gm, +arg); refreshModal(); break;
-    case 'shipall': gm.S.inv.forEach((it, i) => { if (it && ['crop', 'fish', 'forage'].includes(D.ITEMS[it.id].kind)) sim.toBin(gm, i); }); drainEvents(); refreshModal(); break;
+    case 'keepquest': app.ui.keepQuest = !app.ui.keepQuest; refreshModal(); break;
+    case 'shipall': { const r = sim.shipProduce(gm, app.ui.keepQuest); drainEvents(); if (r.kept > 0) ui.toast(`Kept ${r.kept} delivery-quest item${r.kept > 1 ? 's' : ''} in your pack.`); refreshModal(); break; }
     case 'cslot': { const it = gm.S.chest[+arg]; if (it) { const left = sim.addItem(gm.S, it.id, it.n); if (left) it.n = left; else gm.S.chest[+arg] = null; } refreshModal(); break; }
     case 'pslot': { const it = gm.S.inv[+arg]; if (it && D.ITEMS[it.id].kind !== 'tool') { const j = gm.S.chest.findIndex((c) => !c || (c.id === it.id && c.n + it.n <= 99)); if (j >= 0) { if (gm.S.chest[j]) gm.S.chest[j].n += it.n; else gm.S.chest[j] = { ...it }; gm.S.inv[+arg] = null; } } refreshModal(); break; }
     case 'jtab': app.ui.jTab = arg; refreshModal(); break;
@@ -625,8 +626,8 @@ function render() {
   scene.draw(gm, { showTarget: !app.ui.modal && app.ui.scene === 'game' });
   ui.hud(gm);
   const pr = document.getElementById('prompt');
-  const txt = app.ui.modal ? '' : ui.describeTarget(gm);
-  if (txt) { const key = touchWanted() ? (/^Talk|bed|Shop|Ship|Read|Feed|fund|Open|Soak|Grind/.test(txt) ? 'B' : 'A') : ui.keyName(app.settings.keys[/^Talk|bed|Shop|Ship|Read|Feed|fund|Open|Soak|Grind/.test(txt) ? 'talk' : 'use'][0]); const s = `${key}: ${txt}`; if (pr.textContent !== s) pr.textContent = s; pr.hidden = false; }
+  const actDesc = app.ui.modal ? { action: 'use', text: '' } : ui.describeTargetAction(gm);
+  if (actDesc.text) { const key = touchWanted() ? (actDesc.action === 'talk' ? 'B' : 'A') : ui.keyName(app.settings.keys[actDesc.action][0]); const s = `${key}: ${actDesc.text}`; if (pr.textContent !== s) pr.textContent = s; pr.hidden = false; }
   else pr.hidden = true;
   app.dirty = false;
 }

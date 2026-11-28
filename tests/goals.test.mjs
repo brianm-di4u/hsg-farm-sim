@@ -390,4 +390,96 @@ export const tests = [
       t.equal(s.money, 145, 'Ch 6 coldwater scales by sqrt(3.2) to $25');
     },
   },
+  {
+    name: 'chapter starts, NPC residence homes, Day-1 spawn & farm verbs, and bin quest-item guard',
+    viewports: ['desktop'],
+    async run(t) {
+      // 1. Ch 1 Day-1 arrival on (4,14) garden gate facing cleared tillable (4,15) above 3x2 starter plot + farm verbs.
+      await t.seed(7);
+      await t.game('newGame', { seed: 7, paused: true });
+      let s = await t.state();
+      t.equal(s.player.tx, 4, 'Ada spawns at x=4');
+      t.equal(s.player.ty, 14, 'Ada spawns on (4,14) garden gate');
+      t.equal(s.player.face, 'down', 'Ada faces south into FIELD');
+      t.equal(s.target.x + ',' + s.target.y, '4,15', 'Frame-1 target is (4,15) inside FIELD');
+      for (let y = 16; y <= 17; y++) for (let x = 3; x <= 5; x++) {
+        t.equal(s.soil[`${x},${y}`], 1, `compact 3x2 starter plot (${x},${y}) is pre-tilled`);
+      }
+      t.equal(await t.game('act', 'describe'), 'Till soil', 'describeTarget surfaces Till soil verb on Frame 1');
+      await t.game('act', 'use');
+      s = await t.state();
+      t.equal(s.soil['4,15'], 1, 'Frame-1 Space/use immediately tills (4,15)');
+      t.expect(!s.toasts.some((x) => /Till inside your field/i.test(x)), 'no Day-1 spawn refusal toast');
+      await t.game('act', 'selectItem', 'seed:radish');
+      t.equal(await t.game('act', 'describe'), 'Plant washita radish', 'describeTarget surfaces Plant verb');
+      await t.game('act', 'use');
+      await t.game('act', 'selectItem', 'jug');
+      t.equal(await t.game('act', 'describe'), 'Water soil', 'describeTarget surfaces Water verb');
+      await t.game('act', 'use');
+      s = await t.state();
+      t.equal(s.soil['4,15'], 2, 'Frame-1 plot watered cleanly');
+
+      // 2. Ch 4 and Ch 5 starter kits are Spring-plantable on Day 1.
+      await chapter(t, 4);
+      s = await t.state();
+      t.equal(s.inv.find((i) => i.id === 'seed:peanut')?.n, 6, 'Ch 4 kit includes 6 peanut seeds');
+      t.equal(s.inv.find((i) => i.id === 'seed:collards')?.n, 6, 'Ch 4 kit includes 6 collard seeds');
+      t.expect(!s.inv.some((i) => i.id === 'seed:sweetpotato' || i.id === 'seed:pepper'), 'Ch 4 kit drops Summer/Fall-only seeds');
+      await t.game('act', 'teleport', 6, 15, 'down');
+      await t.game('act', 'select', 0); await t.game('act', 'use');
+      await t.game('act', 'selectItem', 'seed:peanut'); await t.game('act', 'use');
+      await t.game('act', 'teleport', 7, 15, 'down');
+      await t.game('act', 'select', 0); await t.game('act', 'use');
+      await t.game('act', 'selectItem', 'seed:collards'); await t.game('act', 'use');
+      s = await t.state();
+      t.expect(s.crops.some((c) => c.id === 'peanut') && s.crops.some((c) => c.id === 'collards'), 'both Ch 4 starter crops plant on Spring Day 1');
+
+      await chapter(t, 5);
+      s = await t.state();
+      t.equal(s.inv.find((i) => i.id === 'seed:sweetcorn')?.n, 8, 'Ch 5 kit includes 8 sweet corn seeds');
+      t.equal(s.inv.find((i) => i.id === 'seed:peanut')?.n, 6, 'Ch 5 kit includes 6 peanut seeds');
+      t.expect(!s.inv.some((i) => i.id === 'seed:okra'), 'Ch 5 kit drops Summer-only okra');
+
+      // 3. NPC residence homes: Sal stays visible at club 19:00-00:59 (e.g. 22:30 and 00:30), then goes to salHome at 01:00+.
+      await chapter(t, 4, { at: 'town', time: 1140 });
+      await t.game('step', 700);
+      await t.game('setState', { time: 1350 }); // 22:30
+      await t.game('step', 30);
+      s = await t.state();
+      let sal = s.npcs.find((n) => n.id === 'sal');
+      t.equal(sal.place, 'club', 'Sal is at the club at 22:30');
+      t.equal(sal.hidden, false, 'Sal remains visible at club at 22:30 (not hidden as home)');
+      await t.game('setState', { time: 1470 }); // 00:30
+      await t.game('step', 30);
+      s = await t.state();
+      sal = s.npcs.find((n) => n.id === 'sal');
+      t.equal(sal.place, 'club', 'Sal is still at the club at 00:30');
+      t.equal(sal.hidden, false, 'Sal remains visible at club at 00:30');
+      const june = s.npcs.find((n) => n.id === 'june');
+      t.equal(june.place, 'juneHome', 'June sleeps at juneHome (not radio workplace)');
+
+      await chapter(t, 6, { at: 'town', time: 360 });
+      s = await t.state();
+      t.equal(s.npcs.find((n) => n.id === 'priya').place, 'priyaHome', 'Priya starts at priyaHome');
+      t.equal(s.npcs.find((n) => n.id === 'marcus').place, 'marcusHome', 'Marcus starts at marcusHome');
+
+      // 4. Shipping bin Quest badge and Keep delivery-quest items toggle protect c1-trade corn while shipping surplus & non-quest crops.
+      await chapter(t, 1);
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'radish', n: 4 }, { id: 'corn', n: 12 }] });
+      await t.game('act', 'goto', 'bin', 'up');
+      await t.game('act', 'interact');
+      const binHtml = await t.page.innerHTML('#screen');
+      t.expect(/Corn ×12\s*<span class="tag">Quest<\/span>/.test(binHtml), 'bin tags delivery-quest Corn with Quest badge');
+      t.expect(!/Washita radish ×4\s*<span class="tag">Quest<\/span>/.test(binHtml), 'bin does not tag non-delivery Radish as Quest');
+      await click(t, 'keepquest');
+      t.equal(await t.page.getAttribute('[data-act="keepquest"]', 'aria-pressed'), 'true', 'Keep delivery-quest items toggle turns on');
+      await click(t, 'shipall');
+      s = await t.state();
+      t.expect(!s.inv.some((i) => i.id === 'radish'), 'non-quest radishes ship when Keep toggle is on');
+      t.equal(s.inv.find((i) => i.id === 'corn')?.n, 10, 'exact 10 corn needed for c1-trade stay in pack');
+      t.equal(s.bin.find((b) => b.id === 'corn')?.n, 2, 'only the 2 surplus corn ship');
+      await click(t, 'keepquest'); // reset toggle
+      await t.game('act', 'closeAll');
+    },
+  },
 ];

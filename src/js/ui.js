@@ -106,34 +106,71 @@ export function hotbar(gm) {
 export function resetHud() { for (const k of Object.keys(last)) delete last[k]; }
 
 // ---------- prompt ----------
-export function describeTarget(gm) {
+export function describeTargetAction(gm) {
   const S = gm.S;
-  if (S.fishing) return S.fishing.phase === 'bite' ? 'Bite! Use now to reel in' : 'Waiting for a bite… (Use reels in early)';
+  if (S.fishing) return { action: 'use', text: S.fishing.phase === 'bite' ? 'Bite! Use now to reel in' : 'Waiting for a bite… (Use reels in early)' };
   const t = sim.target(gm);
   const npc = sim.npcAt(gm, t.x, t.y);
-  if (npc) return `Talk to ${D.PEOPLE[npc].name.split(' ')[0]}`;
-  const bi = gm.bmap[t.y * 60 + t.x];
-  if (t.x >= 0 && t.y >= 0 && bi >= 0) {
+  if (npc) return { action: 'talk', text: `Talk to ${D.PEOPLE[npc].name.split(' ')[0]}` };
+  const bi = t.x >= 0 && t.y >= 0 && t.x < 60 && t.y < 44 ? gm.bmap[t.y * 60 + t.x] : -1;
+  if (bi >= 0) {
     const b = gm.world.buildings[bi];
-    if (b.id === 'farmhouse') return 'Go to bed';
-    if (b.place === 'store' || b.place === 'tradeCamp') return sim.shopOpen(S) ? `Shop: ${D.SHOPS[S.ch].name}` : 'Shop (closed now)';
-    if (b.place === 'mill' && S.ch === 2) return 'Grind corn at the mill';
+    if (b.id === 'farmhouse') return { action: 'talk', text: 'Go to bed' };
+    if (b.place === 'store' || b.place === 'tradeCamp') return { action: 'talk', text: sim.shopOpen(S) ? `Shop: ${D.SHOPS[S.ch].name}` : 'Shop (closed now)' };
+    if (b.place === 'mill' && S.ch === 2) return { action: 'talk', text: 'Grind corn at the mill' };
   }
   const o = sim.objAt(gm, t.x, t.y);
   if (o) {
     const m = { bin: 'Ship items', trough: 'Feed and collect', sign: 'Read the sign', fund: 'Restoration fund', chest: 'Open chest' }[o.t];
-    if (m) return m;
+    if (m) return { action: 'talk', text: m };
   }
   const sp = gm.world.special[t.x + ',' + t.y];
-  if (sp === 'soak') return 'Soak in the hot pool';
+  if (sp === 'soak') return { action: 'talk', text: 'Soak in the hot pool' };
   const k = t.x + ',' + t.y;
   const c = S.crops[k];
-  if (c && sim.isRipe(c)) return `Harvest ${D.CROPS[c.id].name.toLowerCase()}`;
-  if (S.forage[k]) return `Pick up ${D.itemName(S.forage[k]).toLowerCase()}`;
-  if (sp === 'hotspring' || sp === 'cold') { const sel = sim.selected(S); return sel && sel.id === 'emptyjug' ? 'Fill the jug' : sp === 'hotspring' ? 'Read about the springs' : 'Cold spring (fill empty jugs)'; }
+  if (c && sim.isRipe(c)) return { action: 'use', text: `Harvest ${D.CROPS[c.id].name.toLowerCase()}` };
+  if (S.forage[k]) return { action: 'use', text: `Pick up ${D.itemName(S.forage[k]).toLowerCase()}` };
   const sel = sim.selected(S);
-  if (sel && sel.id === 'rod' && sim.isWater(sim.ground(gm, t.x, t.y)) && !sp) return sim.isRipple(S, t.x, t.y) ? 'Fish the ripples' : 'Cast line';
-  return '';
+  const g = sim.ground(gm, t.x, t.y);
+  if (sel && sel.id === 'jug' && (sim.isWater(g) || g === 6)) return { action: 'use', text: 'Refill watering jug' };
+  if (sp === 'hotspring' || sp === 'cold') {
+    if (sel && sel.id === 'emptyjug') return { action: 'use', text: 'Fill the jug' };
+    return { action: 'talk', text: sp === 'hotspring' ? 'Read about the springs' : 'Cold spring (fill empty jugs)' };
+  }
+  if (sel) {
+    const def = D.ITEMS[sel.id];
+    if (sel.id === 'hoe') {
+      const can = S.ch >= 5
+        ? [[0, 0], [1, 0], [2, 0]].some(([i]) => {
+            const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[S.player.face];
+            return sim.canTill(gm, t.x + d[0] * i, t.y + d[1] * i);
+          })
+        : sim.canTill(gm, t.x, t.y);
+      if (can) return { action: 'use', text: 'Till soil' };
+    } else if (sel.id === 'jug') {
+      if (S.soil[k] && S.soil[k] < 2) return { action: 'use', text: S.jug > 0 ? 'Water soil' : 'Jug empty (fill at creek)' };
+    } else if (sel.id === 'axe') {
+      if (o && (o.t === 'tree' || o.t === 'stump') && o.k !== 'magnolia') return { action: 'use', text: 'Chop' };
+      if (o && o.placed && o.t !== 'hut' && o.t !== 'stand') return { action: 'use', text: 'Pick up' };
+    } else if (sel.id === 'pick') {
+      if (o && ['rock', 'outcrop', 'crystal'].includes(o.t)) return { action: 'use', text: 'Mine' };
+      if (o && o.placed && o.t !== 'hut' && o.t !== 'stand') return { action: 'use', text: 'Pick up' };
+    } else if (sel.id === 'scythe') {
+      if (c && c.dead) return { action: 'use', text: 'Clear wilted crop' };
+      if (o && o.t === 'tuft') return { action: 'use', text: 'Scythe grass' };
+    } else if (sel.id === 'rod' && sim.isWater(g) && !sp) {
+      return { action: 'use', text: sim.isRipple(S, t.x, t.y) ? 'Fish the ripples' : 'Cast line' };
+    } else if (def && def.kind === 'seed' && S.soil[k] && !c) {
+      return { action: 'use', text: `Plant ${D.CROPS[def.crop].name.toLowerCase()}` };
+    } else if (def && def.kind === 'placeable' && !sim.blocked(gm, t.x, t.y) && !c && !o && !S.forage[k]) {
+      return { action: 'use', text: `Place ${def.name.toLowerCase()}` };
+    }
+  }
+  if (c && c.dead) return { action: 'use', text: 'Clear wilted crop' };
+  return { action: 'use', text: '' };
+}
+export function describeTarget(gm) {
+  return describeTargetAction(gm).text;
 }
 
 // ---------- toasts ----------
@@ -278,14 +315,17 @@ function itemDetail(gm, it) {
 const kindLabel = (k) => ({ tool: 'Tool', seed: 'Seeds', crop: 'Crop', forage: 'Foraged', fish: 'Fish', product: 'Farm product', material: 'Material', craft: 'Crafted good', food: 'Food', placeable: 'Place on your land' }[k] || k);
 
 // ---------- shipping bin ----------
-export function binScreen(gm) {
+export function binScreen(gm, keepQuest = false) {
   const S = gm.S;
   const sellable = S.inv.map((it, i) => ({ it, i })).filter(({ it }) => it && D.ITEMS[it.id].kind !== 'tool' && D.sellPrice(it.id, S.ch));
   const total = S.bin.reduce((a, e) => a + D.sellPrice(e.id, S.ch) * e.n, 0);
   show(`<div class="panel">${head('Shipping bin')}
     <p class="small muted">Items in the bin are sold overnight. Click an item to ship the whole stack; click a shipped item to take it back.</p>
-    <div class="row spread"><h3>Your pack</h3><button class="btn sm" data-act="shipall">Ship all crops, fish and forage</button></div>
-    <ul class="list">${sellable.map(({ it, i }) => `<li class="li">${icon(it.id)}<div class="grow">${esc(D.itemName(it.id))} ×${it.n}</div><span class="price">${money(D.sellPrice(it.id, S.ch))} each</span><button class="btn sm" data-act="ship" data-arg="${i}">Ship</button></li>`).join('') || '<li class="muted">Nothing to ship.</li>'}</ul>
+    <div class="row spread"><h3>Your pack</h3><div class="row"><button class="tab ${keepQuest ? 'on' : ''}" data-act="keepquest" aria-pressed="${keepQuest ? 'true' : 'false'}">${keepQuest ? '✓ ' : ''}Keep delivery-quest items</button><button class="btn sm" data-act="shipall">Ship produce</button></div></div>
+    <ul class="list">${sellable.map(({ it, i }) => {
+      const qTag = sim.isDeliveryQuestItem(S, it.id) ? ' <span class="tag">Quest</span>' : '';
+      return `<li class="li">${icon(it.id)}<div class="grow">${esc(D.itemName(it.id))} ×${it.n}${qTag}</div><span class="price">${money(D.sellPrice(it.id, S.ch))} each</span><button class="btn sm" data-act="ship" data-arg="${i}">Ship</button></li>`;
+    }).join('') || '<li class="muted">Nothing to ship.</li>'}</ul>
     <h3>In the bin · ${money(total)} tonight</h3>
     <ul class="list">${S.bin.map((e, i) => `<li class="li">${icon(e.id)}<div class="grow">${esc(D.itemName(e.id))} ×${e.n}</div><span class="price">${money(D.sellPrice(e.id, S.ch) * e.n)}</span><button class="btn sm" data-act="unship" data-arg="${i}">Take back</button></li>`).join('') || '<li class="muted">Empty.</li>'}</ul>
   </div>`);
