@@ -3,8 +3,8 @@
 import { W, H, G, FIELD } from '../sim/world.js';
 import * as sim from '../sim/sim.js';
 import { PEOPLE, CHAPTERS, QUESTS, ITEMS } from '../sim/data.js';
-import { palette, LIGHT, NIGHT, SIGN_FONT, rgba, mix, shade, CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE } from './palette.js';
-export { CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE };
+import { palette, LIGHT, NIGHT, SIGN_FONT, rgba, mix, shade, CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE, STYLE_FENCE } from './palette.js';
+export { CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE, STYLE_FENCE };
 import { cached, drawGround, drawBuilding, signText, personSprite, animalSprite, treeSprite, objSprite, cropSprite, soilSprite, iconCanvas, clearArt } from './art.js';
 import { ART, PX, isPx, img as artImg } from './assets.js';
 import { bakeTerrain, terrainReady, drawPool, pattern } from './terrain.js';

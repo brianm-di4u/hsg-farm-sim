@@ -495,4 +495,81 @@ export const tests = [
       t.expect(mono.wilted.span >= 120 && mono.wilted.bright >= 10 && mono.wilted.dark >= 10, `wilted crop slumped stalk+x separates cleanly in grayscale (span=${mono.wilted.span}, bright=${mono.wilted.bright}, dark=${mono.wilted.dark})`);
     },
   },
+  {
+    name: 'W2-S2-02 narrow 4-pillar mood board, single-dialect pixel fonts, and pixel wipe banner',
+    viewports: ['desktop', 'mobile'],
+    async run(t) {
+      await chapter(t, 1, { at: 'farmDoor', time: 600 });
+      await waitArt(t);
+      const fence = await t.page.evaluate(() => {
+        const sf = window.__vovScene.STYLE_FENCE;
+        const perEra = [];
+        for (let ch = 1; ch <= 6; ch++) {
+          window.__game.scene({ era: ch, at: 'town', time: 600 });
+          window.__game.scene('journal');
+          const h2 = document.querySelector('.panel h2');
+          const p = document.querySelector('.panel p');
+          const b = document.querySelector('#h-quest b');
+          const strong = document.querySelector('.panel b, .panel strong');
+          const csH2 = h2 ? getComputedStyle(h2) : null;
+          const csP = p ? getComputedStyle(p) : null;
+          const csB = b ? getComputedStyle(b) : null;
+          const csStrong = strong ? getComputedStyle(strong) : null;
+          perEra.push({
+            ch,
+            h2Font: csH2?.fontFamily || '',
+            h2Weight: csH2?.fontWeight || '',
+            pFont: csP?.fontFamily || '',
+            pWeight: csP?.fontWeight || '',
+            hqBFont: csB?.fontFamily || '',
+            hqBWeight: csB?.fontWeight || '',
+            strongFont: csStrong?.fontFamily || '',
+            strongWeight: csStrong?.fontWeight || '',
+          });
+          window.__game.act('closeAll');
+        }
+        return {
+          pillars: sf?.moodPillars?.length ?? 0,
+          retained: sf?.retainedPixelFonts || [],
+          retired: sf?.retiredDisplayFonts || [],
+          banned: sf?.bannedInPixelMode || [],
+          perEra,
+        };
+      });
+      t.equal(fence.pillars, 4, 'STYLE_FENCE locks all 4 Narrow Mood Board pillars');
+      t.equal(fence.retained.join(','), 'Vapors Pixel,DotGothic16,Pixelify Sans,Silkscreen,Jersey 10', 'retains exact 5 crisp bundled pixel fonts (CD-WF0-03)');
+      t.equal(fence.retired.join(','), 'Jacquard 12,Jacquarda Bastarda 9,Micro 5', 'records all 3 retired illegible pixel display faces');
+      t.expect(fence.banned.includes('non-pixel-wipe-banner') && fence.banned.includes('blackletter-micro5-headings'), 'bans smooth wipe banner and blackletter/Micro 5 headings in Pixel mode');
+
+      for (const e of fence.perEra) {
+        t.expect(!/Jacquard|Micro 5/i.test(e.h2Font), `Ch ${e.ch} modal h2 excludes blackletter & Micro 5 (${e.h2Font})`);
+        t.expect(/Pixelify Sans|Silkscreen|Jersey 10/i.test(e.h2Font), `Ch ${e.ch} modal h2 uses a crisp retained pixel display face (${e.h2Font})`);
+        t.equal(e.pWeight, '400', `Ch ${e.ch} body text stays 400 with zero Vapors Pixel faux-bold (${e.pFont})`);
+        t.expect(/Silkscreen/i.test(e.hqBFont) && e.hqBWeight === '700', `Ch ${e.ch} #h-quest b uses bundled Silkscreen 700 (${e.hqBFont} ${e.hqBWeight})`);
+        if (e.strongFont) {
+          t.expect(/Pixelify Sans/i.test(e.strongFont) && e.strongWeight === '700', `Ch ${e.ch} bold emphasis uses bundled Pixelify Sans 700 (${e.strongFont} ${e.strongWeight})`);
+        }
+      }
+
+      // Trigger era wipe (Ch 1 -> Ch 2) at deterministic 900ms and verify stepped pixel banner (no Georgia) + intact vista panoramas.
+      await chapter(t, 1, { at: 'farmDoor', time: 600 });
+      await waitArt(t);
+      await t.game('act', 'completeGoals');
+      await t.game('act', 'sleep', true);
+      await t.game('act', 'cardNext');
+      await t.game('act', 'cardNext');
+      await t.game('act', 'animAt', 900);
+      await t.shot('35b-wipe-pixel', { wait: false });
+      const wipeInfo = await t.page.evaluate(() => ({
+        banner: window.__vovScene.R.lastWipeBanner || null,
+        wipeVisible: !document.getElementById('wipe').hidden,
+      }));
+      t.equal(wipeInfo.wipeVisible, true, 'era wipe canvas renders visibly at 900ms');
+      t.expect(wipeInfo.banner && wipeInfo.banner.mode === 'pixel', `era wipe runs in Pixel mode (${JSON.stringify(wipeInfo.banner)})`);
+      t.expect(/Silkscreen/i.test(wipeInfo.banner.font) && !/Georgia/i.test(wipeInfo.banner.font), `Pixel wipe year banner uses Silkscreen, never Georgia (${wipeInfo.banner.font})`);
+      t.expect(/Vapors Pixel/i.test(wipeInfo.banner.subFont), `Pixel wipe subtitle uses Vapors Pixel (${wipeInfo.banner.subFont})`);
+      t.expect(/1807/.test(wipeInfo.banner.yearText) && /1871/.test(wipeInfo.banner.yearText), `Pixel wipe displays 1807 -> 1871 (${wipeInfo.banner.yearText})`);
+      await t.game('act', 'endWipe');
+    },
+  },
 ];

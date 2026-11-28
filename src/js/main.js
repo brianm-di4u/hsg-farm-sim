@@ -7,7 +7,7 @@ import * as scene from './render/scene.js';
 import * as ui from './ui.js';
 import { play, unlock, setVolume, suspend as suspendAudio, resume as resumeAudio, contextState as audioContextState, audioState, audioList, audioRender } from './audio.js';
 import { artCacheSize, clearArt } from './render/art.js';
-import { FONT_FAMILIES } from './render/palette.js';
+import { FONT_FAMILIES, PIXEL_FONT_LOADS, UI_THEME } from './render/palette.js';
 import { ART, want, allNames } from './render/assets.js';
 import * as PA from './render/painted.js';
 import { terrainReady } from './render/terrain.js';
@@ -294,9 +294,57 @@ function drawWipe(now) {
   const gr = mg.createLinearGradient(x - band, 0, x + band, 0); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
   mg.globalCompositeOperation = 'destination-in'; mg.fillStyle = gr; mg.fillRect(0, 0, w.m.width, w.m.height);
   ctx.drawImage(w.m, 0, 0);
-  ctx.fillStyle = 'rgba(16,14,12,0.7)'; ctx.fillRect(0, w.c.height - 70 * scene.R.dpr, w.c.width, 70 * scene.R.dpr);
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = `bold ${Math.round(26 * scene.R.dpr)}px Georgia, serif`;
-  ctx.fillText(`${D.CHAPTERS[w.from].year}  →  ${D.CHAPTERS[w.to].year}`, w.c.width / 2, w.c.height - 26 * scene.R.dpr);
+  const yearText = `${D.CHAPTERS[w.from].year}  →  ${D.CHAPTERS[w.to].year}`;
+  const titleText = `Chapter ${w.to} · ${D.CHAPTERS[w.to].title}`;
+  if (scene.R.pixel) {
+    // Stepped target-era pixel strip in bundled Silkscreen + Vapors Pixel (W2-S2-02 / CD-WF2-03, preserving vista-1..6).
+    const th = UI_THEME[w.to] || UI_THEME[3];
+    const q = Math.max(1, Math.round(2 * scene.R.dpr));
+    const bh = 40 * q;
+    const bx = Math.min(20 * q, Math.round(w.c.width * 0.04));
+    const bw = Math.max(40 * q, w.c.width - bx * 2);
+    const by = Math.max(4 * q, w.c.height - bh - 6 * q);
+    ctx.imageSmoothingEnabled = false;
+    // Outer notched pixel ink border
+    ctx.fillStyle = '#120e0a';
+    ctx.fillRect(bx + q, by, bw - 2 * q, bh);
+    ctx.fillRect(bx, by + q, bw, bh - 2 * q);
+    // Era-colored frame with crisp top-left highlight & bottom-right bevel
+    ctx.fillStyle = th.border;
+    ctx.fillRect(bx + q, by + q, bw - 2 * q, bh - 2 * q);
+    ctx.fillStyle = 'rgba(255,255,255,0.32)';
+    ctx.fillRect(bx + q, by + q, bw - 2 * q, q);
+    ctx.fillRect(bx + q, by + q, q, bh - 2 * q);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(bx + q, by + bh - 2 * q, bw - 2 * q, q);
+    ctx.fillRect(bx + bw - 2 * q, by + q, q, bh - 2 * q);
+    // Inner era panel fill + top accent hairline
+    ctx.fillStyle = th.bg;
+    ctx.fillRect(bx + 3 * q, by + 3 * q, bw - 6 * q, bh - 6 * q);
+    ctx.fillStyle = th.accent;
+    ctx.fillRect(bx + 4 * q, by + 4 * q, bw - 8 * q, q);
+    // Exact integer multiples of Silkscreen & Vapors Pixel's 8-px bitmap grids (desktop 16/8px @2x = 32/16 CSS px; mobile 24/16px @1x).
+    const yearPx = q === 1 ? 16 : (w.c.width < 420 ? 24 : 32);
+    const subPx = 8 * q;
+    const yearFont = `700 ${yearPx}px Silkscreen, DotGothic16, sans-serif`;
+    const subFont = `400 ${subPx}px "Vapors Pixel", DotGothic16, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const cx = Math.round(w.c.width / 2);
+    ctx.fillStyle = th.fg;
+    ctx.font = yearFont;
+    ctx.fillText(yearText, cx, Math.round(by + 16 * q));
+    ctx.fillStyle = th.muted;
+    ctx.font = subFont;
+    ctx.fillText(titleText, cx, Math.round(by + 30 * q));
+    ctx.textBaseline = 'alphabetic';
+    scene.R.lastWipeBanner = { mode: 'pixel', font: yearFont, subFont, from: w.from, to: w.to, yearText, titleText };
+  } else {
+    ctx.fillStyle = 'rgba(16,14,12,0.7)'; ctx.fillRect(0, w.c.height - 70 * scene.R.dpr, w.c.width, 70 * scene.R.dpr);
+    const font = `bold ${Math.round(26 * scene.R.dpr)}px Georgia, serif`;
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = font;
+    ctx.fillText(yearText, w.c.width / 2, w.c.height - 26 * scene.R.dpr);
+    scene.R.lastWipeBanner = { mode: 'simple', font, subFont: null, from: w.from, to: w.to, yearText, titleText };
+  }
   if (p >= 1 && app.fx.animAt == null) { const done = w.done; app.fx.wipe = null; w.c.hidden = true; done(); }
 }
 
@@ -805,7 +853,11 @@ function wantAll() { if (!app.wantedAll) { app.wantedAll = true; setTimeout(() =
 function boot() {
   if (document.fonts && document.fonts.load) {
     app.fontsReady = false;
-    Promise.all(FONT_FAMILIES.map((f) => document.fonts.load(`700 20px "${f}"`).catch(() => null))).then(() => { app.fontsReady = true; clearArt(); app.lastRenderTitle = false; app.dirty = true; });
+    const loads = [
+      ...FONT_FAMILIES.map((f) => document.fonts.load(`700 20px "${f}"`).catch(() => null)),
+      ...PIXEL_FONT_LOADS.map(([wt, f]) => document.fonts.load(`${wt} 16px "${f}"`).catch(() => null)),
+    ];
+    Promise.all(loads).then(() => { app.fontsReady = true; clearArt(); app.lastRenderTitle = false; app.dirty = true; });
   }
   app.storageOK = probeStorage();
   app.settings = loadSettings();

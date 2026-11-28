@@ -60,18 +60,24 @@ export function palette(ch, sea) {
 
 // UI theme per chapter: panel background, text, accent (accent text), muted text, border.
 export const UI_THEME = {
-  1: { bg: '#1F3324', fg: '#EDEAE2', accent: '#C99A92', accentFg: '#1F3324', muted: '#BFC7B0', border: '#5C7A3A', font: 'var(--font-body-serif)', display: 'var(--disp-frontier)' },
-  2: { bg: '#EFE8DA', fg: '#2A2420', accent: '#8E3B2B', accentFg: '#FFFFFF', muted: '#5A4330', border: '#A58A64', font: 'var(--font-body-serif)', display: 'var(--disp-frontier)' },
-  3: { bg: '#F2EFE8', fg: '#1F2A24', accent: '#A9432C', accentFg: '#FFFFFF', muted: '#5A4C38', border: '#D9A23A', font: 'var(--font-body-serif)', display: 'var(--disp-victorian)' },
-  4: { bg: '#1F1C2E', fg: '#D8CFBD', accent: '#D4AF37', accentFg: '#14121F', muted: '#A8A3AE', border: '#D4AF37', font: 'var(--font-body-sans)', display: 'var(--disp-deco)' },
-  5: { bg: '#FFF6E0', fg: '#222222', accent: '#1F7F78', accentFg: '#FFFFFF', muted: '#34424A', border: '#3FBFB5', font: 'var(--font-body-sans)', display: 'var(--disp-mid)' },
-  6: { bg: '#183F63', fg: '#F6F3EC', accent: '#F2A541', accentFg: '#183F63', muted: '#C3D3DF', border: '#4C8FA8', font: 'var(--font-body-sans)', display: 'var(--disp-modern)' },
+  1: { bg: '#1F3324', fg: '#EDEAE2', accent: '#C99A92', accentFg: '#1F3324', muted: '#BFC7B0', border: '#5C7A3A', font: 'var(--font-body-serif)', display: 'var(--disp-frontier)', displayWeight: 700 },
+  2: { bg: '#EFE8DA', fg: '#2A2420', accent: '#8E3B2B', accentFg: '#FFFFFF', muted: '#5A4330', border: '#A58A64', font: 'var(--font-body-serif)', display: 'var(--disp-frontier)', displayWeight: 700 },
+  3: { bg: '#F2EFE8', fg: '#1F2A24', accent: '#A9432C', accentFg: '#FFFFFF', muted: '#5A4C38', border: '#D9A23A', font: 'var(--font-body-serif)', display: 'var(--disp-victorian)', displayWeight: 700 },
+  4: { bg: '#1F1C2E', fg: '#D8CFBD', accent: '#D4AF37', accentFg: '#14121F', muted: '#A8A3AE', border: '#D4AF37', font: 'var(--font-body-sans)', display: 'var(--disp-deco)', displayWeight: 700 },
+  5: { bg: '#FFF6E0', fg: '#222222', accent: '#1F7F78', accentFg: '#FFFFFF', muted: '#34424A', border: '#3FBFB5', font: 'var(--font-body-sans)', display: 'var(--disp-mid)', displayWeight: 400 },
+  6: { bg: '#183F63', fg: '#F6F3EC', accent: '#F2A541', accentFg: '#183F63', muted: '#C3D3DF', border: '#4C8FA8', font: 'var(--font-body-sans)', display: 'var(--disp-modern)', displayWeight: 700 },
 };
 
 // Night tint and light color per chapter's light source.
 // Canvas sign faces per chapter (loaded from assets/fonts.css).
 export const SIGN_FONT = { 1: '"IM Fell English", Georgia, serif', 2: '"IM Fell English", Georgia, serif', 3: '"Playfair Display", Georgia, serif', 4: '"Josefin Sans", "Century Gothic", sans-serif', 5: 'Righteous, "Arial Black", sans-serif', 6: 'Outfit, system-ui, sans-serif' };
 export const FONT_FAMILIES = ['IM Fell English', 'Playfair Display', 'Josefin Sans', 'Righteous', 'Outfit', 'Alegreya', 'Nunito Sans', 'DotGothic16'];
+export const PIXEL_FONT_LOADS = [
+  ['400', 'Vapors Pixel'], ['400', 'DotGothic16'],
+  ['400', 'Pixelify Sans'], ['700', 'Pixelify Sans'],
+  ['400', 'Silkscreen'], ['700', 'Silkscreen'],
+  ['400', 'Jersey 10'],
+];
 
 export const LIGHT = {
   fire: { col: '#ffb060', r: 3.2 }, lantern: { col: '#ffc070', r: 2.6 }, gas: { col: '#ffe0a0', r: 2.6 },
@@ -180,5 +186,29 @@ export const SILHOUETTE_GATE = Object.freeze({
     aveSouth: Object.freeze([36, 26]),
     coldSpring: Object.freeze([8, 3]),
     mauriceFund: Object.freeze([36, 12]),
+  }),
+});
+
+// WF-2 Narrow 4-Pillar Mood Board & Single-Dialect T=32 Pixel Style Fence (W2-S2-02, CD-WF2-03, W5-S2-01).
+export const STYLE_FENCE = Object.freeze({
+  gridTilePx: 32,
+  moodPillars: Object.freeze([
+    'Hard-edged 16-bit postcard pixel craft (T=32, flat hue-shifted clusters, selective 1-px outlines, 4x4 Bayer lighting)',
+    'Six-epoch Hot Springs materiality (1807 pine/log -> 1871 board-and-batten -> 1886 brick/brass -> 1931 stucco/Deco neon -> 1955 Kodachrome -> 2026 lake/restored brick)',
+    'Checkerboard Areas of Rest (calm muted terrain/facades letting foreground gameplay pop)',
+    'Protected vista-1..6 panoramas and six era-material 9-slice UI borders (CD-WF6-04)',
+  ]),
+  retainedPixelFonts: Object.freeze(['Vapors Pixel', 'DotGothic16', 'Pixelify Sans', 'Silkscreen', 'Jersey 10']),
+  retiredDisplayFonts: Object.freeze(['Jacquard 12', 'Jacquarda Bastarda 9', 'Micro 5']),
+  bannedInPixelMode: Object.freeze([
+    'smooth-radial-gradient',
+    'untextured-vector-overlay',
+    'non-pixel-wipe-banner',
+    'blackletter-micro5-headings',
+    'vapors-pixel-faux-bold',
+  ]),
+  handoffs: Object.freeze({
+    wf3Kits: 'WF-3 W6-S4-03 / W3-S2-04 (T=32 Ch 1-2 thermal pools, bridges, docks, rails)',
+    wf3FontDrop: 'WF-3 W3-S4-02 / WF-5 W5-S2-01 (drop 9 Simple-only + 3 retired WOFF2 fonts & update check-file-url.mjs)',
   }),
 });

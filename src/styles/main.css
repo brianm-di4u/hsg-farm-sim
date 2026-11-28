@@ -243,8 +243,9 @@ body.hc .toast { background: #000; }
   --font-body-serif: "Vapors Pixel", DotGothic16, system-ui, sans-serif; --font-body-sans: "Vapors Pixel", DotGothic16, system-ui, sans-serif;
   --font-serif-victorian: "Vapors Pixel", DotGothic16, system-ui, sans-serif; --font-sans: "Vapors Pixel", DotGothic16, system-ui, sans-serif;
   --px-fs: 16px; --px-lh: 20px; /* set per text scale by scene.updateUiFont() */
-  --disp-frontier: "Jacquard 12", "Pixelify Sans", serif; --disp-victorian: "Jacquarda Bastarda 9", "Pixelify Sans", serif;
-  --disp-deco: "Silkscreen", "Pixelify Sans", sans-serif; --disp-mid: "Jersey 10", "Pixelify Sans", sans-serif; --disp-modern: "Micro 5", "Pixelify Sans", sans-serif;
+  /* Single-dialect T=32 Pixel display faces (W2-S2-02 / W5-S2-01, zero new downloads per CD-WF0-03). */
+  --disp-frontier: "Pixelify Sans", "Vapors Pixel", sans-serif; --disp-victorian: "Pixelify Sans", Silkscreen, sans-serif;
+  --disp-deco: Silkscreen, "Pixelify Sans", sans-serif; --disp-mid: "Jersey 10", "Pixelify Sans", sans-serif; --disp-modern: "Pixelify Sans", Silkscreen, sans-serif;
   --r: 0px;
 }
 :root.px.px-scale-fallback {
@@ -267,11 +268,15 @@ body.hc .toast { background: #000; }
 /* Pixel fonts are crisp only at whole multiples of their pixel unit (the root size, set by scene.js per device
    pixel ratio): body text at 1rem, titles at 2rem, nothing in between. */
 .px #app, .px #app * { font-size: var(--px-fs) !important; font-weight: 400 !important; line-height: var(--px-lh) !important; }
+/* Keep single-weight Vapors Pixel body text strictly 400 (no faux-bold smear per CD-WF5-03), while restoring
+   crisp bundled 700 bold hierarchy on emphasis and display headings via Pixelify Sans / Silkscreen. */
+.px #app b, .px #app strong { font-family: "Pixelify Sans", DotGothic16, sans-serif; font-weight: 700 !important; }
 /* Text size and line height come from scene.updateUiFont(): stepped monotonic tiers with clamped headings. */
 .px #app h1, .px #app .title-logo, .px #app .h-big { font-size: min(calc(2 * var(--px-fs)), 48px) !important; line-height: min(calc(2 * var(--px-lh)), 56px) !important; }
-/* Era display faces only at title size (2rem); small headings, the date and money use Silkscreen (8 px grid: crisp
-   at 16 px) or the body face, so they stay legible. */
-.px .h-quest b, .px .panel h3 { font-family: Silkscreen, DotGothic16, sans-serif; letter-spacing: 0; }
+/* Era display faces only at title size; small headings and kickers use Silkscreen so they stay crisp. */
+.px #app .h-quest b { font-family: Silkscreen, DotGothic16, sans-serif; font-weight: 700 !important; letter-spacing: 0; }
+.px .panel h3 { font-family: Silkscreen, DotGothic16, sans-serif; letter-spacing: 0; }
+.px #app .panel h2 { font-weight: var(--ui-display-weight, 700) !important; }
 .px button, .px input, .px select, .px textarea { font-family: var(--font-body-sans); } /* form controls don't inherit fonts */
 /* The title wordmark in the game's own pixel face, clamped so 125%/150% never overflows the viewport. */
 .px #app .title-wrap h1 { font-family: "Vapors Pixel", DotGothic16, sans-serif; font-size: clamp(2rem, calc(3 * var(--px-fs)), 56px) !important; line-height: clamp(2.25rem, calc(3 * var(--px-lh)), 64px) !important; text-shadow: 4px 4px 0 #5a3418; }

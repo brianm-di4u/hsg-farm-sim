@@ -23,7 +23,7 @@ export function applyTheme(ch) {
   const t = UI_THEME[ch] || UI_THEME[3];
   const r = document.documentElement.style;
   r.setProperty('--ui-bg', t.bg); r.setProperty('--ui-fg', t.fg); r.setProperty('--ui-accent', t.accent);
-  r.setProperty('--ui-accent-fg', t.accentFg); r.setProperty('--ui-muted', t.muted); r.setProperty('--ui-border', t.border); r.setProperty('--ui-font', t.font); r.setProperty('--ui-display', t.display || t.font);
+  r.setProperty('--ui-accent-fg', t.accentFg); r.setProperty('--ui-muted', t.muted); r.setProperty('--ui-border', t.border); r.setProperty('--ui-font', t.font); r.setProperty('--ui-display', t.display || t.font); r.setProperty('--ui-display-weight', String(t.displayWeight || 700));
   if (PX.on) { r.setProperty('--px-frame', `url("${pxFrame(t, ch)}")`); r.setProperty('--px-well', `url("${pxWell(t)}")`); }
 }
 // Pixel style frames: 9-slice SVGs drawn on a 2-CSS-px grid (an integer multiple of the world's art pixel), with
