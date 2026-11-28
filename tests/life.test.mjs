@@ -1,4 +1,4 @@
-import { chapter, click } from './helpers.mjs';
+import { chapter, click, freeField } from './helpers.mjs';
 
 const npc = (s, id) => s.npcs.find((n) => n.id === id);
 
@@ -631,6 +631,76 @@ export const tests = [
       t.expect(/3♥ favor received:.*Firewood/i.test(peopleTxt) && /3♥ favor:.*10% off at the Trade camp/i.test(peopleTxt), 'Journal -> People shows 3-heart favor states');
       await t.checkLayout();
       await t.game('act', 'closeAll');
+    },
+  },
+  {
+    name: 'W1-S4-03 soft-failure recovery: wilted crops give hay, 01:00 warning, named carrier and unfed-pen alert',
+    viewports: ['desktop'],
+    async run(t) {
+      const tools = [{ id: 'hoe' }, { id: 'jug' }, { id: 'axe' }, { id: 'pick' }, { id: 'scythe' }, { id: 'rod' }];
+      // 1. Scything a wilted crop keeps the tilled soil and bundles 1 hay.
+      await chapter(t, 1);
+      const [f] = await freeField(t, 3, 17);
+      const fk = f.x + ',' + f.y;
+      await t.game('setState', { inv: tools, crops: [{ x: f.x, y: f.y, id: 'radish', age: 1, dead: true }] });
+      await t.game('act', 'teleport', f.x, f.y - 1, 'down');
+      await t.game('act', 'selectItem', 'scythe');
+      t.equal(await t.game('act', 'describe'), 'Clear wilted crop', 'scythe prompt on a wilted crop');
+      await t.game('act', 'use');
+      let s = await t.state();
+      t.expect(!s.crops.some((c) => c.x === f.x && c.y === f.y), 'wilted crop cleared');
+      t.equal(s.soil[fk], 1, 'tilled soil stays after clearing');
+      t.equal(s.inv.find((i) => i.id === 'hay')?.n, 1, 'clearing a wilted crop yields 1 hay');
+      // Full pack: the crop still clears, nothing the player holds is lost, and the toast says why no hay came.
+      const fillers = ['radish', 'beans', 'squash', 'wheat', 'potato', 'cabbage', 'tomato', 'strawberry', 'sweetpotato', 'pepper', 'peanut', 'collards', 'sweetcorn', 'okra', 'watermelon', 'heirloom', 'hops', 'blueberry'];
+      const full = [...tools, ...fillers.map((id) => ({ id, n: 1 }))];
+      await t.game('setState', { inv: full, crops: [{ x: f.x, y: f.y, id: 'radish', age: 1, dead: true }] });
+      await t.game('act', 'selectItem', 'scythe');
+      await t.game('act', 'use');
+      s = await t.state();
+      t.expect(!s.crops.some((c) => c.x === f.x && c.y === f.y), 'full pack: wilted crop still clears');
+      t.equal(s.inv.length, 24, 'full pack: every held stack kept');
+      t.expect(!s.inv.some((i) => i.id === 'hay'), 'full pack: no hay forced into the pack');
+      t.expect(s.toasts.some((x) => /mulch/.test(x)), 'full pack: toast explains the stalks stay as mulch');
+
+      // 2. 01:00 urgent warning, then a 02:00 collapse names the closest-friend neighbor and the soak recovery.
+      await chapter(t, 1);
+      await t.game('setState', { time: 1499 });
+      await t.game('step', 20);
+      s = await t.state();
+      t.equal(s.clock, '01:00', 'clock reached 01:00');
+      t.expect(s.toasts.some((x) => /01:00/.test(x) && /bed/.test(x)), '01:00 urgent bedtime toast');
+      await t.game('setState', { npcs: { ezra: { pts: 30 } }, time: 1558, money: 500 });
+      await t.game('step', 40);
+      s = await t.state();
+      t.expect(s.summary.passOut, 'collapse recorded');
+      t.equal(s.summary.carrier, 'Ezra', 'closest-friend neighbor carried the player home');
+      t.equal(s.energy, 60, 'still wakes at 60% energy (no new groggy rule)');
+      await t.game('scene', 'summary');
+      let txt = await t.page.textContent('#screen');
+      t.expect(/Ezra, your neighbor, found you and carried you home/.test(txt), 'summary names Ezra as the carrier');
+      t.expect(/hot soak at the springs restores \+30 energy/.test(txt), 'summary points to the +30 hot soak');
+      await t.shot('20c-collapse-carrier');
+      await t.checkLayout();
+      await t.game('act', 'closeAll');
+
+      // 3. Unfed livestock are called out on the morning summary; fed ones are not.
+      await chapter(t, 2, { at: 'trough', money: 3000 });
+      await t.game('act', 'buy', 'animal', 2);
+      await t.game('setState', { trough: 0 });
+      await t.game('act', 'sleepSkip');
+      s = await t.state();
+      t.equal(s.summary.unfed, 2, 'two cows went unfed');
+      await t.game('scene', 'summary');
+      txt = await t.page.textContent('#screen');
+      t.expect(/2 milk cows went unfed overnight/.test(txt) && /trough/.test(txt), 'summary alerts the unfed pen');
+      await t.shot('20d-unfed-pen');
+      await t.checkLayout();
+      await t.game('act', 'closeAll');
+      await t.game('setState', { trough: 2 });
+      await t.game('act', 'sleepSkip');
+      s = await t.state();
+      t.equal(s.summary.unfed, 0, 'fed cows raise no alert');
     },
   },
 ];

@@ -33,8 +33,10 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   per frame with interpolation-free drawing (movement is smooth enough at 60 Hz). `pause()` stops ticks;
   `step(n)` runs `n` ticks synchronously (tests, balance).
 - **Clock:** one game minute = 15 ticks (0.25 s). A day runs 06:00 → 02:00 (1,200 game minutes,
-  5 real minutes). At 02:00 the player collapses: wakes at 06:00 at home, loses 10% of cash (max $100) and
-  starts at 60% energy. Menus, dialogue and cards stop the clock.
+  5 real minutes). A warning toast fires at 01:00. At 02:00 the player collapses: the chapter neighbor with the
+  most friendship points carries them home (named on the morning summary), they wake at 06:00, lose 10% of
+  cash (max $100) and start at 60% energy; the summary notes that a hot soak restores +30. Menus, dialogue
+  and cards stop the clock.
 - **Calendar:** 4 seasons × 7 days = a 28-day year. Spring, Summer, Fall, Winter. Each chapter starts on
   Spring 1 of its story year; the year label advances every 28 days.
 - **Weather** is rolled each morning from the day's RNG stream: rain (crops watered automatically), clear,
@@ -82,7 +84,7 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
 - **Tools** (energy cost, base): hoe 2 (till), watering jug 1 (holds 12, 20 from Chapter 3, refill at
   water; Chapters 3–4 offer one permanent **Brass-spout watering jug** shop upgrade that waters up to 2 tiles
   ahead in one pour for 2 energy), axe 3 (tree → wood ×3 over 3 hits, stump → wood ×1), pick 3 (rock → stone,
-  outcrop → novaculite, crystal node → quartz), scythe 1 (grass tufts → hay, clears dead crops), rod 4 per cast.
+  outcrop → novaculite, crystal node → quartz), scythe 1 (grass tufts → hay; clearing a wilted crop leaves the tilled soil and gives 1 hay), rod 4 per cast.
   A crafted **whetstone** makes axe, hoe and pick cost 1 less (minimum 1) for the rest of the save. Era tools:
   Chapter 5 upgrades slot 1 into the **Garden tiller** (dedicated icon/label, tills up to 3 tiles in a row with
   staggered multi-tile dirt FX: 2 energy for 1 tile, 3 for 2–3 tiles; 1 / 2 with a whetstone), Chapter 6 adds the
@@ -121,6 +123,7 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
 - **Livestock (lite):** Chapters 2–6 add one animal type (cow, cow, goat, hen, hen). A pen holds up to 4.
   Each morning an animal that was fed (feed in the trough: hay from the scythe or bought feed) produces its
   product (milk, goat milk, egg) next to the trough; petting (Use) once a day grants a 50% double-yield chance.
+  Animals that went unfed are counted on the morning summary with a reminder to fill the trough.
   On an era turn, retiring livestock pass to a neighbor with a 75% estate settlement payout. Animals are bought
   from the chapter's shop. No slaughter.
 

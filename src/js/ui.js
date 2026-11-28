@@ -820,13 +820,14 @@ export function summaryScreen(gm, sum) {
   const S = gm.S;
   show(`<div class="panel" style="max-width:30rem" role="dialog" aria-label="Morning summary">
     <div class="card-era">Good morning</div><h2>${esc(sim.dateLabel(S))}</h2>
-    ${sum.passOut ? `<p><b>You collapsed after 2:00.</b> Someone carried you home. You lost ${money(sum.lost)} and woke tired.</p>` : ''}
+    ${sum.passOut ? `<p><b>You collapsed after 2:00.</b> ${sum.carrier ? `${esc(sum.carrier)}, your neighbor, found you and carried you home.` : 'Someone carried you home.'} You lost ${money(sum.lost)} and woke tired (60% energy). A hot soak at the springs restores +30 energy${sim.soakFee(S) ? ` (${money(sim.soakFee(S))})` : ''}.</p>` : ''}
+    ${sum.unfed ? `<p><span class="tag">Hungry pen</span> ${sum.unfed} ${esc(String(sum.animal || 'animal').toLowerCase())}${sum.unfed > 1 ? 's' : ''} went unfed overnight and gave nothing. Put hay or feed in the trough.</p>` : ''}
     <h3>Shipped yesterday (${esc(sum.date)})</h3>
     <ul class="list">${sum.shipped.map((e) => `<li class="li">${icon(e.id)}<div class="grow">${esc(D.itemName(e.id))} ×${e.n}</div><span class="price">${money(e.total)}</span></li>`).join('') || '<li class="muted">Nothing shipped.</li>'}</ul>
     ${sum.rent ? `<p>Rent and stand cash box: <b>${money(sum.rent)}</b></p>` : ''}
     ${sum.standSales ? `<p>Roadside stand sales (+25%): <b>${money(sum.standSales)}</b> (${(sum.standSold || []).map((e) => `${esc(D.itemName(e.id))} ×${e.n}`).join(', ')})</p>` : ''}
     <p>Earned: <b>${money(sum.total + sum.rent + (sum.standSales || 0))}</b> · Cash: <b>${money(S.money)}</b></p>
-    ${sum.wilted ? `<p>${sum.wilted} out-of-season crop${sum.wilted > 1 ? 's' : ''} wilted with the change of season. Clear them with the scythe.</p>` : ''}
+    ${sum.wilted ? `<p>${sum.wilted} out-of-season crop${sum.wilted > 1 ? 's' : ''} wilted with the change of season. Clear them with the scythe for hay; the tilled soil stays.</p>` : ''}
     <p>Weather today: ${WX[S.weather]}${S.weather === 'rain' ? ' (crops are watered)' : S.weather === 'snow' ? ' (crops are watered by the snowmelt)' : ''}.</p>
     <div class="row" style="justify-content:flex-end"><button class="btn primary" data-act="cardnext" data-focus>Start the day</button></div></div>`);
 }

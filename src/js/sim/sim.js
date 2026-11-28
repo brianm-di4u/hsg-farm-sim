@@ -262,6 +262,7 @@ export function target(gm) {
 }
 
 // ---------- the tick ----------
+export const LATE_WARN = D.DAY_END - 60; // 01:00, one game hour before the 02:00 collapse
 // input: { mx, my } movement in -1..1. Modal UI stops the clock (the caller just doesn't tick).
 export function tick(gm, input = {}) {
   const S = gm.S;
@@ -270,6 +271,7 @@ export function tick(gm, input = {}) {
   if (S.tick >= D.TICKS_PER_MIN) {
     S.tick = 0; S.time++;
     if (S.time >= D.DAY_END) { sleep(gm, { passOut: true }); return; }
+    if (S.time === LATE_WARN) toast(gm, 'It\'s 01:00. Head home to bed before 02:00, or you\'ll collapse.', 'warn');
     const rp = S.time >= 720 ? 1 : 0;
     if (rp !== S.ripplePeriod) spawnRipples(gm, rp);
     visitCheck(gm);
@@ -669,7 +671,15 @@ function harvest(gm, x, y) {
   checkQuests(gm);
   return { done: true };
 }
-function clearDead(gm, x, y) { delete gm.S.crops[key(x, y)]; sound(gm, 'swish'); return { done: true }; }
+// Clearing a wilted crop leaves the tilled soil in place and bundles the dry stalks into 1 hay for the trough.
+// With a full pack the crop still clears (nothing the player holds is lost) and the toast says why no hay came.
+function clearDead(gm, x, y) {
+  const S = gm.S;
+  delete S.crops[key(x, y)]; sound(gm, 'swish');
+  if (canFit(S, [['hay', 1]])) { addItem(S, 'hay', 1); emit(gm, 'pop', { x, y, item: 'hay', n: 1 }); }
+  else toast(gm, 'Pack is full, so the dry stalks stay on the field as mulch.', 'warn');
+  return { done: true };
+}
 function pickForage(gm, x, y) {
   const S = gm.S, k = key(x, y), id = S.forage[k];
   if (!canFit(S, [[id, 1]])) return packFull(gm);
@@ -813,7 +823,7 @@ function fishTick(gm) {
     if (f.empty) {
       S.energy = Math.min(S.maxEnergy, S.energy + 2);
       S.fishing = null;
-      toast(gm, 'Nothing is biting. (+2 energy back)');
+      toast(gm, 'Nothing is biting. Fish feed where the water ripples. (+2 energy back)');
       return;
     }
     f.phase = 'bite'; sound(gm, 'bite'); emit(gm, 'bite');
@@ -1453,7 +1463,13 @@ export const goalsDone = (S) => goalsFor(S.ch).every((q) => S.quests[q.id] && S.
 // ---------- days ----------
 export function sleep(gm, opts = {}) {
   const S = gm.S;
-  const sum = { date: dateLabel(S), shipped: [], total: 0, rent: 0, standSold: [], standSales: 0, wilted: 0, passOut: !!opts.passOut, lost: 0 };
+  const sum = { date: dateLabel(S), shipped: [], total: 0, rent: 0, standSold: [], standSales: 0, wilted: 0, passOut: !!opts.passOut, lost: 0, carrier: null, unfed: 0, animal: null };
+  // A 02:00 collapse names the era neighbor who carried the player home: the closest friend this chapter.
+  if (opts.passOut) {
+    let best = null;
+    for (const [id, n] of Object.entries(S.npcs || {})) if (D.PEOPLE[id] && (!best || (n.pts || 0) > best.pts)) best = { id, pts: n.pts || 0 };
+    if (best) sum.carrier = D.PEOPLE[best.id].name.split(' ')[0];
+  }
   // Shipping.
   for (const e of S.bin) {
     const p = D.sellPrice(e.id, S.ch);
@@ -1499,8 +1515,9 @@ export function sleep(gm, opts = {}) {
       S.trough--;
       const prod = D.ANIMALS[a.kind].product;
       S.penOut[prod] = (S.penOut[prod] || 0) + (a.petDay >= 0 && a.petDay >= S.day - 1 && chance(S, 0.5) ? 2 : 1);
-    }
+    } else sum.unfed++;
   }
+  if (sum.unfed) sum.animal = D.ANIMALS[S.animals[0].kind].name;
   S.day++; S.totalDays++;
   const newSea = season(S);
   if (S.day % D.DAYS_PER_SEASON === 0) {
