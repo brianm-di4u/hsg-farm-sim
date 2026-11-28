@@ -50,7 +50,7 @@ export function rebuildWorld(gm) {
   gm.navVersion++;
 }
 
-const emptyCstats = () => ({ planted: 0, shipped: {}, shippedKind: {}, crafted: {}, placed: {}, collected: {}, caught: {}, donated: 0, visited: {} });
+const emptyCstats = () => ({ planted: 0, shipped: {}, shippedKind: {}, crafted: {}, placed: {}, collected: {}, caught: {}, donated: 0, visited: {}, midpoint: false, homestretch: false, fundStage: 0 });
 
 export function enterChapter(gm, ch, opts = {}) {
   const S = gm.S;
@@ -848,11 +848,25 @@ export function craft(gm, id) {
   checkQuests(gm);
   return true;
 }
+export function fundMilestone(donated) {
+  let hit = null;
+  for (const m of D.FUND_MILESTONES) if (donated >= m.at) hit = m;
+  return hit;
+}
 export function donate(gm, amt) {
   const S = gm.S;
   if (S.money < amt) { toast(gm, 'Not enough money.', 'warn'); return false; }
+  const before = S.cstats.donated;
   S.money -= amt; S.cstats.donated += amt;
+  const after = S.cstats.donated;
   toast(gm, `Donated $${amt} to the restoration fund.`, 'good'); sound(gm, 'coin');
+  let reached = null;
+  for (const m of D.FUND_MILESTONES) if (before < m.at && after >= m.at) reached = m;
+  if (reached) {
+    S.cstats.fundStage = Math.max(S.cstats.fundStage || 0, reached.at);
+    emit(gm, 'fundMilestone', { at: reached.at, label: reached.label });
+    toast(gm, `Restoration fund ${reached.label}: ${reached.note}`, 'quest');
+  }
   checkQuests(gm);
   return true;
 }
@@ -881,9 +895,27 @@ export function talk(gm, id) {
     }
   }
   if (n.talkDay !== S.day) { n.talkDay = S.day; addPts(gm, id, 3); }
+  // Reactive Chapter 6 Restoration Fund progress reactions ($500 / $1,000 / $2,000).
+  if (S.ch === 6) {
+    const fm = fundMilestone(S.cstats?.donated || 0);
+    const react = fm && D.FUND_REACTIONS[id] && D.FUND_REACTIONS[id][fm.at];
+    if (react && fm.at > (n.fundReacted || 0)) {
+      n.fundReacted = fm.at;
+      out.lines.push(react);
+      out.fundStage = fm.at;
+    }
+  }
+  // Reactive 3/5-goal chapter midpoint dialogue across all chapter neighbors.
+  const midReady = chapterMidpoint(S);
+  if (midReady && p.mid && !n.midTalked) {
+    n.midTalked = true;
+    out.lines.push(p.mid);
+    out.midpoint = true;
+  }
   const h = hearts(n.pts);
   const sea = season(S);
   const cands = p.lines.filter((l) => l.h <= h && (!l.s || l.s === sea));
+  if (midReady && p.mid && n.midTalked && !out.midpoint) cands.push({ h: 0, t: p.mid });
   if (cands.length) {
     const best = cands.filter((l) => l.h === Math.max(...cands.map((c) => c.h)));
     const pool = (S.day + hash(id) % 3) % 2 === 0 ? best : cands;
@@ -941,6 +973,13 @@ export function give(gm, id, itemId) {
 }
 
 // ---------- quests ----------
+const deliverItemLabel = (it) => (it.startsWith('kind:') ? it.slice(5).replace(/^./, (c) => c.toUpperCase()) : D.itemName(it));
+export function questProgressItems(gm, q) {
+  if (!q || q.type !== 'deliver') return null;
+  const e = Object.entries(q.items);
+  if (e.length <= 1) return null;
+  return e.map(([it, k]) => ({ id: it, name: deliverItemLabel(it), have: Math.min(k, count(gm.S, it)), need: k }));
+}
 export function questProgress(gm, q) {
   const S = gm.S, cs = S.cstats;
   switch (q.type) {
@@ -959,12 +998,22 @@ export function questProgress(gm, q) {
       if (q.npc === '*') { const c = Object.values(S.npcs).filter((n) => hearts(n.pts) >= q.n).length; return [c, q.count]; }
       return [hearts((S.npcs[q.npc] || { pts: 0 }).pts), q.n];
     }
-    case 'deliver': { const e = Object.entries(q.items); return [e.reduce((a, [it, k]) => a + Math.min(k, count(S, it)), 0), e.reduce((a, [, k]) => a + k, 0)]; }
+    case 'deliver': {
+      const e = Object.entries(q.items);
+      const items = e.length > 1 ? e.map(([it, k]) => ({ id: it, name: deliverItemLabel(it), have: Math.min(k, count(S, it)), need: k })) : null;
+      const have = items ? items.reduce((a, x) => a + x.have, 0) : e.reduce((a, [it, k]) => a + Math.min(k, count(S, it)), 0);
+      const need = items ? items.reduce((a, x) => a + x.need, 0) : e.reduce((a, [, k]) => a + k, 0);
+      return items ? [have, need, items] : [have, need];
+    }
     case 'variety': { const ids = new Set(S.inv.filter((it) => it && D.ITEMS[it.id].kind === 'crop').map((it) => it.id)); return [Math.min(q.n, ids.size), q.n]; }
   }
   return [0, 1];
 }
-export function progressText(gm, q) { const [a, b] = questProgress(gm, q); return `(${Math.min(a, b).toLocaleString('en-US')}/${b.toLocaleString('en-US')})`; }
+export function progressText(gm, q) {
+  const [a, b, items] = questProgress(gm, q);
+  if (items && items.length > 1) return `(${items.map((x) => `${x.name} ${x.have}/${x.need}`).join(' · ')})`;
+  return `(${Math.min(a, b).toLocaleString('en-US')}/${b.toLocaleString('en-US')})`;
+}
 export function checkQuests(gm) {
   const S = gm.S;
   for (const q of D.QUESTS) {
@@ -982,9 +1031,24 @@ function completeQuest(gm, q) {
   toast(gm, `${q.goal ? 'Goal' : 'Quest'} complete: ${q.title}${q.reward.money ? ` (+$${q.reward.money})` : ''}`, 'quest');
   sound(gm, 'quest');
   if (q.facts && q.facts.length) emit(gm, 'card', { title: q.title, facts: q.facts });
-  if (goalsDone(S)) emit(gm, 'goals', { ch: S.ch });
+  if (q.goal) {
+    const goals = goalsFor(S.ch);
+    const done = goalsDoneCount(S);
+    if (done >= 3 && !S.cstats.midpoint) {
+      S.cstats.midpoint = true;
+      emit(gm, 'midpoint', { ch: S.ch, done, total: goals.length });
+      if (done < goals.length) toast(gm, `Chapter ${S.ch} midpoint (${done}/${goals.length} goals): neighbors across the valley are taking notice!`, 'quest');
+    }
+    if (done === goals.length - 1 && !S.cstats.homestretch) {
+      S.cstats.homestretch = true;
+      toast(gm, '1 goal left to turn the era!', 'quest');
+    }
+  }
+  if (goalsDone(S) && !S.finished) emit(gm, 'goals', { ch: S.ch });
 }
 export const goalsFor = (ch) => D.QUESTS.filter((q) => q.ch === ch && q.goal);
+export const goalsDoneCount = (S) => goalsFor(S.ch).filter((q) => S.quests[q.id] && S.quests[q.id].done).length;
+export const chapterMidpoint = (S) => goalsDoneCount(S) >= 3;
 export const goalsDone = (S) => goalsFor(S.ch).every((q) => S.quests[q.id] && S.quests[q.id].done);
 
 // ---------- days ----------

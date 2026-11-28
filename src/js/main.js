@@ -508,7 +508,7 @@ function onClick(e) {
   const act = el.dataset.act, arg = el.dataset.arg;
   const gm = app.gm;
   switch (act) {
-    case 'open': openModal(arg); break;
+    case 'open': if (arg === 'journal' && el.dataset.tab) app.ui.jTab = el.dataset.tab; openModal(arg); break;
     case 'close': closeModal(); break;
     case 'cardnext': cardNext(); break;
     case 'continue': continueGame(false); break;
@@ -646,7 +646,7 @@ function compact() {
     objs: Object.keys(S.objs).length, objAt: null, forage: Object.entries(S.forage).map(([k, id]) => ({ k, id })), bin: S.bin,
     npcs: Object.entries(S.npcs).map(([id, n]) => ({ id, x: +n.x.toFixed(2), y: +n.y.toFixed(2), tx: Math.floor(n.x), ty: Math.floor(n.y - 0.1), place: n.place, hidden: n.hidden, pts: n.pts, hearts: sim.hearts(n.pts) })),
     quests: Object.entries(S.quests).map(([id, st]) => ({ id, done: st.done, goal: !!sim.QUEST[id].goal, progress: sim.questProgress(gm, sim.QUEST[id]) })),
-    goalsDone: sim.goalsDone(S), canTurn: sim.goalsDone(S), fishing: S.fishing ? { ...S.fishing } : null, ripples: Object.entries(S.ripples || {}).map(([k, water]) => { const [x, y] = k.split(',').map(Number); return { x, y, water }; }), animals: S.animals.length, trough: S.trough, penOut: S.penOut,
+    goalsDone: sim.goalsDone(S), goalsDoneCount: sim.goalsDoneCount(S), midpoint: sim.chapterMidpoint(S), fundStage: sim.fundMilestone(S.cstats?.donated || 0)?.at || 0, doorBeacon: sim.goalsDone(S) && !S.finished, canTurn: sim.goalsDone(S), fishing: S.fishing ? { ...S.fishing } : null, ripples: Object.entries(S.ripples || {}).map(([k, water]) => { const [x, y] = k.split(',').map(Number); return { x, y, water }; }), animals: S.animals.length, trough: S.trough, penOut: S.penOut,
     almanac: S.almanac.length, almanacIds: S.almanac, chapterEarned: S.chapterEarned, houseStyle: S.houseStyle, flags: S.flags, summary: S.summary, finished: S.finished,
     places: gm.world.places, buildings: gm.world.buildings.map((b) => ({ id: b.id, type: b.type, x: b.x, y: b.y, w: b.w, h: b.h, front: b.front, label: b.label })),
     chunkBakes: scene.R.chunkBakes, bakeMs: +(scene.R.bakeMs || 0).toFixed(1), bakeLog: (scene.R.bakeLog || []).slice(), crispLog: (scene.R.crispLog || []).slice(), artLoaded: ART.loaded, artPending: ART.pending, artFailed: ART.failed.slice(), artTotal: allNames().length, vectorFallback: [...scene.R.fallback],

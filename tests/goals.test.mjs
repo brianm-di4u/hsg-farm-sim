@@ -146,4 +146,172 @@ export const tests = [
       t.equal(s.ch, 3, 'chapter select starts chapter 3');
     },
   },
+  {
+    name: 'chapter pacing: midpoint dialogue, homestretch pin, multi-item HUD, fund reactions, clickable #h-quest, and door beacon',
+    async run(t) {
+      // 1. Multi-item delivery per-item counts in questProgress() and #h-quest HUD (Ch 6 Thermal Brew).
+      await chapter(t, 6, { at: 'fund', time: 700, money: 3000 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'hops', n: 4 }, { id: 'wheat', n: 6 }] });
+      let s = await t.state();
+      const brew = goal(s, 'c6-brew');
+      t.equal(brew.progress[0], 10, 'c6-brew total have is 10');
+      t.equal(brew.progress[1], 20, 'c6-brew total need is 20');
+      t.equal(brew.progress[2], [
+        { id: 'hops', name: 'Hops', have: 4, need: 10 },
+        { id: 'wheat', name: 'Wheat', have: 6, need: 10 },
+      ], 'c6-brew questProgress exposes per-item counts');
+      const hqBrew = await t.page.textContent('#h-quest');
+      t.expect(/Thermal brew\s*\(Hops 4\/10 · Wheat 6\/10\)/.test(hqBrew), `HUD shows per-item counts for Thermal brew (${hqBrew.trim()})`);
+      t.expect(!/Thermal brew\s*\(10\/20\)/.test(hqBrew), 'HUD no longer collapses Thermal brew to opaque (10/20)');
+
+      // 2. Clickable #h-quest opens Journal -> Goals even after leaving Journal on Almanac.
+      await t.game('scene', 'journal');
+      await click(t, 'jtab', 'almanac');
+      await t.game('act', 'closeAll');
+      const hqMeta = await t.page.evaluate(() => {
+        const el = document.getElementById('h-quest');
+        const r = el.getBoundingClientRect();
+        return { tag: el.tagName, w: Math.round(r.width), h: Math.round(r.height) };
+      });
+      t.equal(hqMeta.tag, 'BUTTON', '#h-quest is a semantic button');
+      if (t.viewport === 'mobile') t.expect(hqMeta.h >= 44, `mobile #h-quest touch target >= 44px (${hqMeta.w}x${hqMeta.h})`);
+      await t.page.click('#h-quest');
+      await t.waitFrames(2);
+      s = await t.state();
+      t.equal(s.modal, 'journal', 'clicking #h-quest opens Journal');
+      t.expect(await t.page.$('[data-act="jtab"][data-arg="goals"].on'), '#h-quest opens Journal on the Goals tab');
+      const jGoalsTxt = await t.page.textContent('#screen');
+      t.expect(/Hops 4\/10/.test(jGoalsTxt) && /Wheat 6\/10/.test(jGoalsTxt), 'Journal Goals displays per-item counts');
+      await t.checkLayout();
+      await t.game('act', 'closeAll');
+
+      // 3. Ch 6 Restoration Fund progress reactions ($500 / $1,000 / $2,000) in modal, toasts, and neighbor dialogue.
+      await t.game('act', 'goto', 'fund', 'up');
+      await t.game('act', 'interact');
+      t.equal((await t.state()).modal, 'fund', 'fund modal opens');
+      await click(t, 'donate', '500');
+      s = await t.state();
+      t.equal(s.fundStage, 500, 'fund stage reaches $500');
+      t.expect(s.toasts.some((x) => /Restoration fund \$500/i.test(x)), '$500 fund reaction toast fires');
+      t.expect(/Latest update \(\$500\)/.test(await t.page.textContent('#screen')), 'fund modal shows $500 reaction');
+      await t.game('act', 'closeAll');
+      const r500 = await t.game('act', 'talk', 'priya');
+      t.equal(r500.fundStage, 500, 'Priya reacts to $500 fund milestone');
+      t.expect(/\$500/.test(r500.lines[0]), `Priya $500 line shown (${r500.lines[0]})`);
+      await t.game('act', 'closeAll');
+
+      await t.game('act', 'goto', 'fund', 'up');
+      await t.game('act', 'interact');
+      await click(t, 'donate', '500');
+      s = await t.state();
+      t.equal(s.fundStage, 1000, 'fund stage reaches $1,000');
+      t.expect(s.toasts.some((x) => /Restoration fund \$1,000/i.test(x)), '$1,000 fund reaction toast fires');
+      await t.game('act', 'closeAll');
+      const r1000 = await t.game('act', 'talk', 'priya');
+      t.equal(r1000.fundStage, 1000, 'Priya reacts to $1,000 fund milestone');
+      await t.game('act', 'closeAll');
+
+      await t.game('act', 'goto', 'fund', 'up');
+      await t.game('act', 'interact');
+      await click(t, 'donate', '1000');
+      s = await t.state();
+      t.equal(s.fundStage, 2000, 'fund stage reaches $2,000');
+      t.expect(goal(s, 'c6-fund').done, 'Restoration fund goal completes at $2,000');
+      t.expect(s.toasts.some((x) => /Restoration fund \$2,000/i.test(x)), '$2,000 fund reaction toast fires');
+      await t.shot('67b-fund-milestones');
+      await t.checkLayout();
+      await t.game('act', 'closeAll');
+      const r2000 = await t.game('act', 'talk', 'marcus');
+      t.equal(r2000.fundStage, 2000, 'Marcus reacts to $2,000 fund milestone');
+      await t.game('act', 'closeAll');
+
+      // 4. 3/5-goal midpoint milestone unlocks reactive neighbor dialogue across all 3 chapter NPCs.
+      await chapter(t, 1, { at: 'farmDoor', time: 600 });
+      await t.game('setState', {
+        quests: { 'c1-plant': { done: true }, 'c1-whet': { done: true } },
+        cstats: { shippedKind: { crop: 49 } },
+        inv: [{ id: 'hoe' }, { id: 'corn', n: 11 }, { id: 'squash', n: 2 }, { id: 'bream', n: 3 }, { id: 'wood', n: 50 }, { id: 'stone', n: 20 }],
+      });
+      s = await t.state();
+      t.equal(s.midpoint, false, 'not yet at midpoint with 2/5 goals');
+      const preMid = await t.game('act', 'talk', 'josiah');
+      t.expect(!preMid.midpoint, 'Josiah does not trigger midpoint dialogue at 2/5 goals');
+      await t.game('act', 'closeAll');
+
+      // Complete 3rd goal (c1-ship) via real sale so completeQuest() fires midpoint milestone.
+      await t.game('act', 'sell', 'corn', 1);
+      s = await t.state();
+      t.equal(s.goalsDoneCount, 3, '3/5 goals complete');
+      t.equal(s.midpoint, true, 'chapter midpoint unlocked at 3/5 goals');
+      t.expect(s.toasts.some((x) => /midpoint/i.test(x)), 'midpoint milestone toast fires at 3/5 goals');
+      for (const id of ['josiah', 'margaux', 'ezra']) {
+        const d = await t.game('act', 'talk', id);
+        t.equal(d.midpoint, true, `${id} delivers reactive midpoint dialogue at 3/5 goals`);
+        await t.game('act', 'closeAll');
+      }
+
+      // 5. 4/5-goal homestretch pin ('1 goal left to turn the era') with per-item breakdown on final goal.
+      await t.game('act', 'craft', 'hut');
+      await t.game('act', 'teleport', 18, 9, 'down');
+      await t.game('act', 'selectItem', 'hut');
+      await t.game('act', 'use');
+      await t.game('act', 'closeAll');
+      s = await t.state();
+      t.equal(s.goalsDoneCount, 4, '4/5 goals complete');
+      const hs = await t.page.evaluate(() => {
+        const el = document.getElementById('h-quest');
+        return { text: el.textContent, cls: el.className };
+      });
+      t.expect(/\bhomestretch\b/.test(hs.cls), '#h-quest carries .homestretch at 4/5 goals');
+      t.expect(/1 goal left to turn the era/i.test(hs.text), `HUD shows homestretch pin (${hs.text.trim()})`);
+      t.expect(/Corn 10\/10/.test(hs.text) && /Squash 2\/4/.test(hs.text) && /Fish 3\/5/.test(hs.text), 'homestretch pin shows multi-item counts for final delivery goal');
+      await t.checkLayout();
+      await t.shot('67c-homestretch-hud');
+
+      // 6. Subtle golden farmhouse-door beacon renders ONLY when goalsDone(S) && !S.finished.
+      const countDoorGold = () => t.page.evaluate(() => {
+        const gm = window.__vovApp.gm;
+        const R = window.__vovScene.R;
+        const fh = gm.world.buildings.find((b) => b.id === 'farmhouse');
+        const bx = Math.round((fh.x + fh.w / 2 - R.cam.x) * R.u);
+        const by = Math.round((fh.door.y - 0.18 - R.cam.y) * R.u);
+        const rad = Math.max(8, Math.round(R.u * 0.4));
+        const x0 = Math.max(0, bx - rad), y0 = Math.max(0, by - rad);
+        const w = Math.min(R.canvas.width - x0, rad * 2), h = Math.min(R.canvas.height - y0, rad * 2);
+        const d = R.ctx.getImageData(x0, y0, w, h).data;
+        let gold = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i] >= 230 && d[i + 1] >= 185 && d[i + 2] <= 220 && (d[i] - d[i + 2]) >= 40) gold++;
+        }
+        return gold;
+      });
+      await t.game('act', 'goto', 'farmDoor', 'down');
+      await t.game('act', 'clock', 1000);
+      await t.game('act', 'render');
+      s = await t.state();
+      t.equal(s.doorBeacon, false, 'doorBeacon is false at 4/5 goals');
+      const goldBefore = await countDoorGold();
+
+      await t.game('act', 'completeGoals');
+      await t.game('act', 'render');
+      s = await t.state();
+      t.equal(s.doorBeacon, true, 'doorBeacon is true when goalsDone && !finished');
+      t.expect(await t.page.$('#h-quest.goals-ready'), '#h-quest carries .goals-ready at 5/5 goals');
+      const goldWithBeacon = await countDoorGold();
+      t.expect(goldWithBeacon > goldBefore + 10, `golden farmhouse-door beacon draws visible golden pixels (${goldBefore} -> ${goldWithBeacon})`);
+      await t.shot('67d-door-beacon');
+
+      // After finishing Ch 6 (Free Play), beacon turns off and HUD shows Free play.
+      await chapter(t, 6, { at: 'farmDoor', time: 600 });
+      await t.game('act', 'completeGoals');
+      await t.game('setState', { finished: true });
+      await t.game('act', 'clock', 1000);
+      await t.game('act', 'render');
+      s = await t.state();
+      t.equal(s.doorBeacon, false, 'doorBeacon is off in Ch 6 Free Play (S.finished)');
+      const freeTxt = await t.page.textContent('#h-quest');
+      t.expect(/Free play/i.test(freeTxt) && !/Sleep to turn/i.test(freeTxt), `Ch 6 Free Play HUD shows Free play (${freeTxt.trim()})`);
+      await t.game('act', 'clock', null);
+    },
+  },
 ];

@@ -321,6 +321,7 @@ export function draw(gm, ui) {
     // the player is redrawn as a see-through silhouette on top (below), so the building stays solid.
     if (sp && pl.y < b.y + b.h - 0.02 && pl.y * u > sp.y + u * 0.5 && pl.x * u > sp.x + u * 0.3 && pl.x * u < sp.x + sp.w - u * 0.3) R.playerHidden = true;
     if (sp) list.push({ y: b.y + b.h - 0.02, d: () => { ctx.drawImage(sp.c, sp.x, sp.y); if (b.label) buildingLabel(ctx, b, sp, u, P); } });
+    if (b.id === 'farmhouse' && sim.goalsDone(S) && !S.finished) list.push({ y: b.y + b.h + 0.01, d: () => drawDoorBeacon(ctx, b, u, now) });
     if (sp && S.ch >= 3 && b.id !== 'farmhouse' && b.w === 5 && !(PX.on && (sea === 'wi' || S.weather === 'snow'))) for (const fx of [b.x + 0.35, b.x + b.w - 0.35]) {
       const bs = PA.propSprite('bush', u * 0.8, Math.round(fx), b.y);
       if (bs) list.push({ y: b.y + b.h + 0.01, d: () => ctx.drawImage(bs.c, fx * u + bs.ox, (b.y + b.h - 0.02) * u + bs.oy) });
@@ -800,6 +801,43 @@ function drawObj(ctx, o, x, y, P, u) {
   if (o.t === 'tree') ctx.drawImage(treeSprite(o.k || 'pine', P, u), (x - 0.2) * u, (y - 1.2) * u);
   else ctx.drawImage(objSprite(o, P, u), x * u, (y - 0.5) * u);
 }
+function drawDoorBeacon(ctx, b, u, now) {
+  const cx = (b.x + b.w / 2) * u;
+  const bob = R.reduced ? 0 : Math.sin(now / 420) * (PX.on ? 1.5 : u * 0.05);
+  const cy = (b.door.y - 0.18) * u + bob;
+  if (PX.on) {
+    const X = Math.round(cx), Y = Math.round(cy), q = PX.S;
+    const glow = pxLight(Math.round(u * 0.45), Math.round(u * 0.42), '#f4c542', 3);
+    ctx.save();
+    ctx.globalAlpha = R.reduced ? 0.5 : 0.42 + 0.16 * Math.sin(now / 360);
+    ctx.drawImage(glow, X - (glow.width >> 1), Y - (glow.height >> 1));
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#1a1612';
+    ctx.fillRect(X - 4 * q, Y - q, 9 * q, 3 * q);
+    ctx.fillRect(X - q, Y - 4 * q, 3 * q, 9 * q);
+    ctx.fillRect(X - 2 * q, Y - 2 * q, 5 * q, 5 * q);
+    ctx.fillStyle = '#f4c542';
+    ctx.fillRect(X - 3 * q, Y, 7 * q, q);
+    ctx.fillRect(X, Y - 3 * q, q, 7 * q);
+    ctx.fillRect(X - q, Y - q, 3 * q, 3 * q);
+    ctx.fillStyle = '#fff8d0';
+    ctx.fillRect(X, Y - q, q, 3 * q);
+    ctx.fillRect(X - q, Y, 3 * q, q);
+    ctx.restore();
+    return;
+  }
+  const ph = R.reduced ? 0.8 : 0.65 + 0.35 * Math.sin(now / 360);
+  const s = u * (0.2 + 0.05 * ph);
+  ctx.save();
+  ctx.globalAlpha = 0.45 * ph;
+  ctx.drawImage(gradSprite('#f4c542'), cx - u * 0.55, cy - u * 0.55, u * 1.1, u * 1.1);
+  ctx.globalAlpha = 1;
+  ctx.translate(cx, cy);
+  ctx.fillStyle = '#1a1612'; star(ctx, s * 1.32);
+  ctx.fillStyle = '#f4c542'; star(ctx, s);
+  ctx.fillStyle = '#fff8d0'; star(ctx, s * 0.52);
+  ctx.restore();
+}
 function ripeBadge(ctx, x, y, u, now) {
   // A four-point sparkle over ripe produce (shape + motion, not colour alone); steady under reduced motion.
   const ph = R.reduced ? 0.8 : 0.55 + 0.45 * Math.sin(now / 260 + x * 1.7 + y), s = u * (0.1 + 0.07 * ph);
@@ -1229,6 +1267,10 @@ function nightPass(gm, P, cam, now) {
       const bw = (pxSmallWidth(b.label.toUpperCase()) + 4) * PX.S, bh = (PX_SMALL_H + 4) * PX.S, bx = Math.round(sp.x + sp.w / 2 - bw / 2 - cam.x * u), by = Math.round(sp.y + sp.h * 0.62 - bh / 2 - cam.y * u);
       n.fillStyle = 'rgba(0,0,0,0.9)'; n.fillRect(bx, by, bw, bh);
     }
+  }
+  if (sim.goalsDone(S) && !S.finished) {
+    const fh = gm.world.buildings.find((b) => b.id === 'farmhouse');
+    if (fh) cut(fh.x + fh.w / 2, fh.door.y + 0.1, 1.35, 1.0, '#f4c542', 0.48);
   }
   if (d > 0.45) cut(S.player.x, S.player.y - 0.4, 1.9, 1.4, S.ch === 1 ? '#ffb060' : '#ffd8a0', 0.12);
   if (R.bench && R.bench.lights) for (let i = 0; i < R.bench.lights; i++) cut(cam.x + noise(i, 31) * R.cssW / R.ts, cam.y + noise(i, 32) * R.cssH / R.ts, 1.6, 1.0, '#ffd8a0', 0.3);

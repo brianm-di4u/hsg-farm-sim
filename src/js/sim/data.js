@@ -243,6 +243,7 @@ export const PEOPLE = {
     look: { shirt: '#6a5a3a', pants: '#4a3a2a', hat: 'cap-fur', hair: '#6a6a6a', skin: 1, beard: true },
     sched: [[360, 'josiahHome'], [450, 'creek'], [690, 'tradeCamp'], [840, 'ridge'], [1080, 'josiahHome']],
     gifts: { love: ['hickory', 'catfish'], like: ['kind:fish', 'corn', 'tea'], dislike: ['acorn'] },
+    mid: 'You\'re making a real homestead out of that creek bottom, Ada. Folks coming up the trail are already asking about your place.',
     lines: [
       { h: 0, t: 'Name\'s Josiah. I trap up and down this creek. Folks come for the hot water and stay a week in my spare cabin.' },
       { h: 0, t: 'Ridge rock up north, the white kind, takes an edge like nothing else. Sharpen your tools on it and the work goes easier.' },
@@ -255,6 +256,7 @@ export const PEOPLE = {
     look: { shirt: '#2b4c6b', pants: '#5a3a3a', hat: 'scarf', hair: '#2a1a12', dress: true, skin: 2 },
     sched: [[360, 'margauxHome'], [480, 'tradeCamp'], [1020, 'creek'], [1140, 'margauxHome']],
     gifts: { love: ['whetstone', 'novaculite'], like: ['squash', 'hickory', 'kind:fish'], dislike: ['pineknot'] },
+    mid: 'Half the valley is talking about the Vale farm now. Keep this pace up and you\'ll outgrow my trade boat.',
     lines: [
       { h: 0, t: 'Bonjour. I trade up and down the river: seed, salt, jugs. I buy what grows and what swims.' },
       { h: 0, t: 'Whetstones sell well downriver. Trappers need a fine edge for their knives.' },
@@ -267,6 +269,7 @@ export const PEOPLE = {
     look: { shirt: '#c8c0b0', pants: '#5a5a5a', hat: 'brim', hair: '#a89a8a', skin: 0 },
     sched: [[360, 'ezraHome'], [480, 'soak'], [660, 'springs'], [900, 'tradeCamp'], [1020, 'soak'], [1110, 'ezraHome']],
     gifts: { love: ['tea', 'hotwater'], like: ['greens', 'radish', 'beans'], dislike: ['stone'] },
+    mid: 'I can smell woodsmoke and turned earth all the way from the pools. You\'re giving this valley roots, Ada.',
     lines: [
       { h: 0, t: 'My joints ache, so I came a long way to sit in hot water. The hut I\'m in leaks.' },
       { h: 0, t: 'Someone ought to build a proper hut or two for us. We\'d pay rent gladly.' },
@@ -279,6 +282,7 @@ export const PEOPLE = {
     look: { shirt: '#6a3a5a', pants: '#3a2a3a', hat: 'bonnet', hair: '#4a2a1a', dress: true, apron: '#ddd4c0', skin: 1 },
     sched: [[360, 'inn'], [600, 'store'], [720, 'inn'], [960, 'mill'], [1080, 'inn']],
     gifts: { love: ['cornmeal', 'milk'], like: ['potato', 'cabbage', 'wheat'], dislike: ['charcoal'] },
+    mid: 'Every boarder at my table knows the Vale name now, Caleb. Valley Street runs steadier when your wagon rolls in.',
     lines: [
       { h: 0, t: 'Twenty-four hotels and boardinghouses in this valley and every one wants cornbread.' },
       { h: 0, t: 'Take your corn to the mill on the creek. Meal keeps; ears don\'t.' },
@@ -290,6 +294,7 @@ export const PEOPLE = {
     look: { shirt: '#5a4a3a', pants: '#2a2a2a', hat: 'brim', hair: '#1a1a1a', skin: 3, beard: true },
     sched: [[360, 'stage'], [540, 'street'], [780, 'stage'], [1020, 'inn'], [1140, 'stage']],
     gifts: { love: ['staves', 'tea'], like: ['shingles', 'corn', 'kind:fish'], dislike: ['greens'] },
+    mid: 'Even the riders off the Malvern stage are asking whose farm that is by the creek. You\'ve turned a real corner.',
     lines: [
       { h: 0, t: 'Stage to Malvern and back. Most of a day each way when the creeks are up.' },
       { h: 0, t: 'Every roof on this street needs shingles. Split me some and I\'ll see they get nailed down.' },
@@ -301,6 +306,7 @@ export const PEOPLE = {
     look: { shirt: '#f0ece0', pants: '#2a2a3a', hat: 'none', hair: '#8a7a6a', vest: '#2e2a30', skin: 0, glasses: true },
     sched: [[360, 'drug'], [600, 'coldspring'], [780, 'drug'], [1020, 'springs'], [1110, 'drug']],
     gifts: { love: ['coldwater', 'quartz'], like: ['hotwater', 'greens', 'mushroom'], dislike: ['hay'] },
+    mid: 'Business is humming along the street, Caleb, and your farm is right at the heart of it. Keep going.',
     lines: [
       { h: 0, t: 'Hot water heals the bathers. Cold water, sir, can travel. I mean to bottle it.' },
       { h: 0, t: 'The cold spring up on the ridge north of your place runs sweet. Fill jugs there for me?' },
@@ -313,6 +319,7 @@ export const PEOPLE = {
     look: { shirt: '#f4f2ec', pants: '#2a2a2a', hat: 'toque', hair: '#3a2a1a', skin: 1 },
     sched: [[360, 'hotel'], [540, 'store'], [660, 'hotel'], [960, 'street'], [1080, 'hotel']],
     gifts: { love: ['strawberry', 'preserves'], like: ['tomato', 'milk', 'cabbage'], dislike: ['acorn'] },
+    mid: 'Word has reached every kitchen on Central Avenue, Nora. With a farm like yours, this valley truly shines.',
     lines: [
       { h: 0, t: 'Three hundred guests and every one expects a Baden-Baden table. I need tomatoes and berries.', fact: 'f-baden-baden' },
       { h: 0, t: 'The train brings guests by the hundred. It does not bring fresh berries.' },
@@ -324,6 +331,7 @@ export const PEOPLE = {
     look: { shirt: '#ffffff', pants: '#3a5a7a', hat: 'cap', hatColor: '#f4f2ec', hair: '#1a1210', dress: true, apron: '#f6f4ee', skin: 4 },
     sched: [[360, 'hattieHome'], [450, 'bathhouse'], [780, 'springs'], [840, 'bathhouse'], [1080, 'hattieHome']],
     gifts: { love: ['tea', 'blackberry'], like: ['milk', 'strawberry', 'hotwater'], dislike: ['charcoal'] },
+    mid: 'Half the Row is talking about your steady work, Nora. Folks can feel the whole town coming into its golden years.',
     lines: [
       { h: 0, t: 'I\'ve worked these tubs eleven years. Hot packs, towels, the timing of it. Bathers come in stiff and walk out loose.' },
       { h: 0, t: 'Fill jugs at the hot spring for me when you pass. The house tank runs low by afternoon.' },
@@ -336,6 +344,7 @@ export const PEOPLE = {
     look: { shirt: '#e8e0d0', pants: '#3a3a5a', hat: 'cap', hair: '#a86a3a', skin: 0 },
     sched: [[360, 'depot'], [480, 'ballfield'], [720, 'store'], [840, 'ballfield'], [1080, 'depot']],
     gifts: { love: ['milk', 'picnic'], like: ['potato', 'cabbage', 'wheat'], dislike: ['greens'] },
+    mid: 'The boys on the ballclub swear by your produce, Nora. One more big push and you\'ll have the whole town cheering.',
     lines: [
       { h: 0, t: 'Our boys came south to boil out the winter. Spring training, the papers call it.', fact: 'f-white-stockings' },
       { h: 0, t: 'Ballplayers eat like horses. Milk and cabbage, a whole wagonload.' },
@@ -348,6 +357,7 @@ export const PEOPLE = {
     look: { shirt: '#3c9a4a', pants: '#4a5675', hat: 'none', hair: '#c8a060', dress: true, apron: '#efe7d2', skin: 0 },
     sched: [[360, 'court'], [540, 'store'], [660, 'court'], [1020, 'street'], [1110, 'court']],
     gifts: { love: ['goatmilk', 'cheese'], like: ['sweetpotato', 'pepper', 'tomato'], dislike: ['hay'] },
+    mid: 'Dell says folks driving in for the new lake keep asking where we get our food. You\'ve put the Vale place on the map, Ray.',
     lines: [
       { h: 0, t: 'Six cabins and a barbecue pit out by the highway. Travelers want supper and they want it smoky.' },
       { h: 0, t: 'Bring me goat milk and sweet potatoes and I\'ll keep the plates full.' },
@@ -359,6 +369,7 @@ export const PEOPLE = {
     sched: [[360, 'salHome'], [720, 'street'], [900, 'store'], [1140, 'club'], [1500, 'salHome']],
     look: { shirt: '#14121f', pants: '#14121f', hat: 'fedora', hair: '#1a1a1a', skin: 1 },
     gifts: { love: ['pepper', 'cheese'], like: ['tomato', 'kind:fish', 'peanut'], dislike: ['greens'] },
+    mid: 'You\'ve got the whole avenue watching, Ray. Even the late crowd at the club knows the Vale farm delivers.',
     lines: [
       { h: 0, t: 'I deal cards till dawn. Nobody in this town sleeps, and the law looks the other way.' },
       { h: 0, t: 'Find me after eight at the club. The cook wants peppers for the late suppers.' },
@@ -370,6 +381,7 @@ export const PEOPLE = {
     look: { shirt: '#f6c933', pants: '#1f2f5c', hat: 'none', hair: '#8a3a2a', dress: true, skin: 3 },
     sched: [[360, 'juneHome'], [420, 'radio'], [780, 'street'], [900, 'radio'], [1140, 'juneHome']],
     gifts: { love: ['peanut', 'tomato'], like: ['sweetpotato', 'pepper', 'goatmilk'], dislike: ['stone'] },
+    mid: 'I gave your farm a shout-out on the morning broadcast, Ray! Listeners across the valley are cheering you on.',
     lines: [
       { h: 0, t: 'Good morning, valley! That\'s my line. I read the news, the weather and the hog prices.' },
       { h: 0, t: 'I want a farm report on the air. Bring a basket of four different crops and I\'ll sponsor you.' },
@@ -382,6 +394,7 @@ export const PEOPLE = {
     look: { shirt: '#e26d8e', pants: '#34424a', hat: 'none', hair: '#e8c870', dress: true, skin: 0 },
     sched: [[360, 'motel'], [600, 'store'], [720, 'motel'], [960, 'drivein'], [1080, 'motel']],
     gifts: { love: ['picnic', 'watermelon'], like: ['egg', 'sweetcorn', 'peanut'], dislike: ['hay'] },
+    mid: 'Half the guests at the motor hotel ask about the Vale farm before they even unpack. You\'re making this season shine, June.',
     lines: [
       { h: 0, t: 'Ten stories, covered parking and a pool. Folks drive in from three states.' },
       { h: 0, t: 'My breakfast counter goes through a dozen eggs an hour. I need eggs and sweet corn.' },
@@ -393,6 +406,7 @@ export const PEOPLE = {
     look: { shirt: '#f4c542', pants: '#34424a', hat: 'none', hair: '#3a2a1a', skin: 3, glasses: true },
     sched: [[360, 'zoo'], [660, 'street'], [780, 'zoo'], [1020, 'stand'], [1110, 'zoo']],
     gifts: { love: ['sweetcorn', 'peanut'], like: ['egg', 'okra', 'watermelon'], dislike: ['charcoal'] },
+    mid: 'Steady work, great timing — the whole avenue sees what you\'re building out by the creek, June.',
     lines: [
       { h: 0, t: 'I train hens to ring bells and walk a tightrope. Reward the right move at the right moment. That\'s all it is.' },
       { h: 0, t: 'Corn is the best reward there is. Ten ears and my hens will work all week.' },
@@ -404,6 +418,7 @@ export const PEOPLE = {
     look: { shirt: '#5a7a9a', pants: '#3a4a5a', hat: 'brim', hair: '#a85a2a', overalls: '#3d5a86', skin: 1 },
     sched: [[360, 'rustyHome'], [480, 'field'], [720, 'store'], [900, 'lake'], [1080, 'rustyHome']],
     gifts: { love: ['watermelon', 'kind:fish'], like: ['okra', 'egg', 'collards'], dislike: ['quartz'] },
+    mid: 'Watching your place thrive makes starting over out here feel a whole lot brighter, June. Keep at it.',
     lines: [
       { h: 0, t: 'My granddad\'s farm is under forty feet of lake water now. The government paid us and moved us.' },
       { h: 0, t: 'Starting over is hard. Some watermelons would make the kids feel at home.' },
@@ -416,6 +431,7 @@ export const PEOPLE = {
     look: { shirt: '#b5654a', pants: '#1e4e79', hat: 'none', hair: '#1a1210', apron: '#5a4030', ponytail: true, skin: 3 },
     sched: [[360, 'priyaHome'], [480, 'brewery'], [780, 'market'], [900, 'brewery'], [1200, 'priyaHome']],
     gifts: { love: ['hops', 'blueberry'], like: ['wheat', 'heirloom', 'hotwater'], dislike: ['hay'] },
+    mid: 'Everyone stopping by the taproom is talking about the Vale farm, Sam. You\'re tying the whole valley together.',
     lines: [
       { h: 0, t: 'We brew with thermal water. It arrives hot, so the first step costs less energy.', fact: 'f-140' },
       { h: 0, t: 'Local hops and local wheat. That\'s the dream. Ten of each?' },
@@ -427,6 +443,7 @@ export const PEOPLE = {
     look: { shirt: '#4c8fa8', pants: '#3a3a3a', hat: 'cap', hair: '#1a1210', skin: 4 },
     sched: [[360, 'marcusHome'], [420, 'market'], [840, 'street'], [960, 'market'], [1140, 'marcusHome']],
     gifts: { love: ['heirloom', 'tulip'], like: ['kind:crop', 'egg'], dislike: ['stone'] },
+    mid: 'The downtown crowd can\'t stop talking about your harvest, Sam. We\'re on the home stretch of a landmark season.',
     lines: [
       { h: 0, t: 'Saturday mornings this lot fills with tables. People want to meet the person who grew it.' },
       { h: 0, t: 'Bring me twenty crops for the market stand and I\'ll put your farm\'s name on the banner.' },
@@ -438,6 +455,7 @@ export const PEOPLE = {
     look: { shirt: '#b5568f', pants: '#2a2a3a', hat: 'helmet', hair: '#1a1a1a', skin: 1 },
     sched: [[360, 'joHome'], [480, 'trail'], [720, 'brewery'], [900, 'street'], [1140, 'joHome']],
     gifts: { love: ['blueberry', 'picnic'], like: ['heirloom', 'kind:fish', 'tea'], dislike: ['hay'] },
+    mid: 'The whole team\'s fired up watching you roll through these goals, Sam. Bring it home!',
     lines: [
       { h: 0, t: 'Every spring teams push bathtubs down Central Avenue. It\'s exactly as silly as it sounds.', fact: 'f-tubs' },
       { h: 0, t: 'Our tub cracked. Build us a new one? Wood and hardware, and make it fast.' },
@@ -496,6 +514,30 @@ export const QUESTS = [
   { id: 'c6-friends', ch: 6, goal: true, title: 'Good neighbors', desc: 'Reach 3 hearts with any two people.', type: 'hearts', npc: '*', count: 2, n: 3, reward: { money: 200 } },
   { id: 'c6-spa', ch: 6, title: 'The restored Row', desc: 'Walk the Row and read the plaques.', type: 'visit', place: 'promenade', reward: { money: 30 }, facts: ['f-quapaw-spa', 'f-hale', 'f-ozark', 'f-garvan-210'] },
 ];
+
+// Chapter 6 Restoration Fund milestone reactions (game content).
+export const FUND_MILESTONES = [
+  { at: 500, label: '$500', note: 'First milestone reached — folks along Bathhouse Row are talking about the stained-glass restoration.' },
+  { at: 1000, label: '$1,000', note: 'Halfway to the goal — the downtown crowd is rallying behind the Maurice fund.' },
+  { at: 2000, label: '$2,000', note: 'Full goal met! Bathhouse Row celebrates the Maurice restoration.' },
+];
+export const FUND_REACTIONS = {
+  priya: {
+    500: 'Saw the first $500 hit the Maurice fund — folks on the Row are already buzzing about it.',
+    1000: 'Halfway to the Maurice restoration goal! Everyone at the brewery raised a glass to the Vale farm.',
+    2000: 'You made the full $2,000 restoration goal, Sam! Watching Bathhouse Row come back to life is something else.',
+  },
+  marcus: {
+    500: 'Passing $500 on the restoration fund gave the whole market a lift today, Sam.',
+    1000: 'A thousand dollars toward the restoration fund — people at the market can\'t believe how fast it\'s climbing.',
+    2000: 'Two thousand raised and the restoration fund is met! Sam, my grandma would be so proud of this valley.',
+  },
+  jo: {
+    500: 'Five hundred in the restoration fund already! Central Avenue\'s cheering for you.',
+    1000: 'You hit $1,000 on the restoration fund! The whole Row is pulling together now.',
+    2000: 'Goal met on the restoration fund! You\'ve given Bathhouse Row a future to match its past.',
+  },
+};
 
 // Cross-chapter spring facts shown at the hot spring sign.
 export const SPRING_FACTS = ['f-143', 'f-700000', 'f-tufa', 'f-faults', 'f-cold-ozone'];

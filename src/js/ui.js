@@ -63,15 +63,33 @@ export function hud(gm) {
   setText('h-energy', `${Math.round(S.energy)}/${S.maxEnergy}`);
   const pct = Math.round(S.energy / S.maxEnergy * 100);
   if (last.ebar !== pct) { last.ebar = pct; qs('#h-ebar').style.width = pct + '%'; qs('.h-energy').classList.toggle('low', S.energy <= 15); }
-  // Goal tracker: the chapter's goals with progress.
+  // Goal tracker: the chapter's goals with progress (clickable to open Journal Goals).
   const goals = sim.goalsFor(S.ch);
-  const sig = goals.map((q) => q.id + (S.quests[q.id]?.done ? 1 : 0) + sim.progressText(gm, q)).join('|') + S.ch;
+  const sig = goals.map((q) => q.id + (S.quests[q.id]?.done ? 1 : 0) + sim.progressText(gm, q)).join('|') + '|' + S.ch + '|' + (S.finished ? 1 : 0);
   if (last.quest !== sig) {
     last.quest = sig;
     const open = goals.filter((q) => !S.quests[q.id].done);
     const done = goals.length - open.length;
-    qs('#h-quest').innerHTML = `<b><span class="q-long">Chapter ${S.ch} goals · </span>${done}/${goals.length}</b>` + (open.length ? open.slice(0, 3).map((q) => `<div class="q">◇ ${esc(q.title)} <span class="muted">${esc(sim.progressText(gm, q))}</span></div>`).join('')
-      : `<div class="q">✓ All goals done. Sleep to turn the era.</div>`);
+    const hq = qs('#h-quest');
+    const homestretch = open.length === 1 && !S.finished;
+    const ready = open.length === 0 && !S.finished;
+    hq.classList.toggle('homestretch', homestretch);
+    hq.classList.toggle('goals-ready', ready);
+    if (S.finished) {
+      hq.setAttribute('aria-label', 'Story complete — Free play. Open Journal goals.');
+      hq.innerHTML = `<b><span class="q-long">Chapter ${S.ch} · </span>Free play</b><span class="q">✓ Story complete · Free play</span>`;
+    } else if (ready) {
+      const msg = S.ch === 6 ? 'All goals done. Sleep to finish the story.' : 'All goals done. Sleep to turn the era.';
+      hq.setAttribute('aria-label', `Chapter ${S.ch} goals: ${done} of ${goals.length} complete. ${msg} Open Journal goals.`);
+      hq.innerHTML = `<b><span class="q-long">Chapter ${S.ch} goals · </span>${done}/${goals.length}</b><span class="q q-ready">✓ ${msg}</span>`;
+    } else if (homestretch) {
+      const q = open[0];
+      hq.setAttribute('aria-label', `Chapter ${S.ch} goals: ${done} of ${goals.length}. 1 goal left to turn the era: ${q.title}. Open Journal goals.`);
+      hq.innerHTML = `<b><span class="q-long">Chapter ${S.ch} · </span>${done}/${goals.length} · <span class="q-pin">1 goal left to turn the era</span></b><span class="q q-final">★ ${esc(q.title)} <span class="muted">${esc(sim.progressText(gm, q))}</span></span>`;
+    } else {
+      hq.setAttribute('aria-label', `Chapter ${S.ch} goals: ${done} of ${goals.length} complete. Open Journal goals.`);
+      hq.innerHTML = `<b><span class="q-long">Chapter ${S.ch} goals · </span>${done}/${goals.length}${done >= 3 ? ' · Midpoint' : ''}</b>` + open.slice(0, 3).map((q) => `<span class="q">◇ ${esc(q.title)} <span class="muted">${esc(sim.progressText(gm, q))}</span></span>`).join('');
+    }
   }
   hotbar(gm);
 }
@@ -316,9 +334,19 @@ export function journalScreen(gm, tab = 'goals') {
   let body = '';
   const qli = (q) => { const st = S.quests[q.id]; return `<li class="li ${st.done ? 'done' : ''}"><div class="grow"><b>${st.done ? '✓' : '◇'} ${esc(q.title)}</b> ${q.giver ? `<span class="small muted">· ${esc(D.PEOPLE[q.giver].name)}</span>` : ''}<div class="small">${esc(q.desc)}</div></div><span class="small">${st.done ? 'Done' : esc(sim.progressText(gm, q))}</span></li>`; };
   if (tab === 'goals') {
+    const goals = sim.goalsFor(S.ch);
+    const open = goals.filter((q) => !S.quests[q.id].done);
+    const done = goals.length - open.length;
+    const footer = sim.goalsDone(S)
+      ? (S.finished ? '<b>Story complete · Free play.</b>' : S.ch === 6 ? '<b>Every goal is done.</b> Go to bed and choose “Finish the story”.' : '<b>All goals done.</b> Go to bed and choose “Sleep and turn the era”.')
+      : open.length === 1
+        ? `<b>1 goal left to turn the era:</b> ${esc(open[0].title)}.`
+        : done >= 3
+          ? `<b>Midpoint reached (${done}/${goals.length}).</b> Neighbors across the valley are taking notice — finish the remaining goals to turn the era.`
+          : 'Finish all five goals to turn the era.';
     body = `<p><b>Chapter ${S.ch}: ${esc(C.title)}</b> <span class="muted">(${C.year}, ${esc(C.who)})</span></p>
-      <ul class="list">${sim.goalsFor(S.ch).map(qli).join('')}</ul>
-      <p class="small">${sim.goalsDone(S) ? (S.ch === 6 ? '<b>Every goal is done.</b> Go to bed and choose “Finish the story”.' : '<b>All goals done.</b> Go to bed and choose “Sleep and turn the era”.') : 'Finish all five goals to turn the era.'}</p>`;
+      <ul class="list">${goals.map(qli).join('')}</ul>
+      <p class="small">${footer}</p>`;
   } else if (tab === 'quests') {
     body = `<ul class="list">${D.QUESTS.filter((q) => q.ch === S.ch && !q.goal).map(qli).join('')}</ul>`;
   } else if (tab === 'people') {
@@ -405,10 +433,18 @@ export function bedScreen(gm) {
 }
 export function fundScreen(gm) {
   const S = gm.S, q = sim.QUEST['c6-fund'], st = S.quests['c6-fund'];
+  const donated = S.cstats.donated || 0;
+  const hit = sim.fundMilestone(donated);
+  const steps = D.FUND_MILESTONES.map((m) => {
+    const ok = donated >= m.at;
+    return `<li class="li ${ok ? 'done' : ''}"><div class="grow"><b>${ok ? '✓' : '◇'} ${esc(m.label)}</b><div class="small${ok ? '' : ' muted'}">${esc(m.note)}</div></div></li>`;
+  }).join('');
   show(`<div class="panel" style="max-width:30rem">${head('Restoration fund')}
     ${factHtml('f-maurice')}
-    <p>Raised from you so far: <b>${money(S.cstats.donated)}</b> of the ${money(q.n)} goal (game).</p>
+    <p>Raised from you so far: <b>${money(donated)}</b> of the ${money(q.n)} goal (game).</p>
     <div class="row">${[250, 500, 1000].map((a) => `<button class="btn" data-act="donate" data-arg="${a}" ${S.money >= a ? '' : 'disabled'}>Give ${money(a)}</button>`).join('')}</div>
+    ${hit ? `<p class="small"><b>Latest update (${esc(hit.label)}):</b> ${esc(hit.note)}</p>` : ''}
+    <ul class="list" style="margin-top:8px">${steps}</ul>
     ${st && st.done ? '<p><b>Goal met. Thank you!</b></p>' : ''}</div>`);
 }
 export function signScreen(kind, gm) {
