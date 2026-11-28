@@ -684,7 +684,7 @@ export function fundScreen(gm) {
   }).join('');
   show(`<div class="panel" style="max-width:30rem">${head('Restoration fund')}
     ${factHtml('f-maurice')}
-    <p>Raised from you so far: <b>${money(donated)}</b> of the ${money(q.n)} goal (game).</p>
+    <p>Raised from you so far: <b>${money(donated)}</b> of the ${money(q.n)} goal.</p>
     <div class="row">${[250, 500, 1000].map((a) => `<button class="btn" data-act="donate" data-arg="${a}" ${S.money >= a ? '' : 'disabled'}>Give ${money(a)}</button>`).join('')}</div>
     ${hit ? `<p class="small"><b>Latest update (${esc(hit.label)}):</b> ${esc(hit.note)}</p>` : ''}
     <ul class="list" style="margin-top:8px">${steps}</ul>

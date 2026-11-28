@@ -252,4 +252,68 @@ export const tests = [
       await t.game('act', 'closeAll');
     },
   },
+  {
+    name: 'W1-S1-04 clean fact sources, CD-WF0-04 About credit, and live toast/fund copy without meta tags',
+    viewports: ['desktop'],
+    async run(t) {
+      // 1) Zero leaked repo paths in FACTS.facts source strings or on quarry sign & Ch 2 closing card.
+      const leaked = await t.page.evaluate(() => FACTS.facts.filter((f) => /research\/|history-timeline\.md|via\s+research/i.test(f.source)).map((f) => `${f.id}:${f.source}`));
+      t.equal(leaked.length, 0, `FACTS.facts sources omit repo paths (${leaked.join(', ')})`);
+      await chapter(t, 1, { at: 'quarry' });
+      await t.game('act', 'goto', 'quarry', 'right');
+      await t.game('act', 'interact');
+      const quarryTxt = await t.page.textContent('#screen');
+      t.expect(/Source:\s*NPS: Archeology/.test(quarryTxt) && !/history-timeline\.md|research\//i.test(quarryTxt), 'quarry sign displays clean NPS source without leaked repo path');
+      await t.game('act', 'closeAll');
+      await chapter(t, 2);
+      await t.game('act', 'closingCard');
+      const ch2Close = await t.page.textContent('#screen');
+      t.expect(/Encyclopedia of Arkansas: Hot Springs \(city\)/.test(ch2Close) && !/history-timeline\.md|research\//i.test(ch2Close), 'Ch 2 closing card displays clean source without leaked repo path');
+      await t.game('act', 'closeAll');
+
+      // 2) Live toasts and Ch 6 Restoration Fund screen strip (game price) / (game) parentheticals.
+      await chapter(t, 3, { at: 'soak', money: 0 });
+      await t.game('act', 'goto', 'soak', 'up');
+      await t.game('act', 'interact');
+      let s = await t.state();
+      const soakToast = s.toasts.find((x) => /A soak costs \$5\./.test(x));
+      t.expect(!!soakToast && !/\(game price\)|\(game\)/i.test(soakToast), `soak toast omits (game price): ${soakToast}`);
+
+      await chapter(t, 1, { at: 'farmDoor' });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'hut', n: 1 }] });
+      await t.game('act', 'teleport', 18, 9, 'down');
+      await t.game('act', 'selectItem', 'hut');
+      await t.game('act', 'use');
+      s = await t.state();
+      const hutToast = s.toasts.find((x) => /Ezra moves into the new hut\. Rent: \$8 a day\./.test(x));
+      t.expect(!!hutToast && !/\(game price\)|\(game\)/i.test(hutToast), `hut placement toast omits (game price): ${hutToast}`);
+
+      await chapter(t, 6, { at: 'town' });
+      await t.game('scene', 'fund');
+      const fundTxt = await t.page.textContent('#screen');
+      t.expect(/Raised from you so far:/.test(fundTxt) && !/\(game\)|\(game price\)/i.test(fundTxt), 'Restoration Fund panel omits (game) parenthetical');
+      await t.shot('62e-fund-clean');
+      await t.checkLayout();
+      await t.game('act', 'closeAll');
+
+      // 3) Required fictional-content disclosures stay intact on Title, Help, Shop, Intro, and About obeys CD-WF0-04.
+      await t.game('scene', 'title');
+      const titleTxt = await t.page.textContent('#screen');
+      t.expect(/Characters and prices are game content/i.test(titleTxt), 'Title retains fictional-content disclosure (CD-WF6-05)');
+      await t.game('scene', 'help');
+      const helpTxt = await t.page.textContent('#screen');
+      t.expect(/game content/i.test(helpTxt), 'Help retains fictional-content disclosure (CD-WF6-05)');
+      await t.game('scene', 'about');
+      const aboutTxt = await t.page.textContent('#screen');
+      t.expect(/AI image tools/i.test(aboutTxt) && /Blender renders/i.test(aboutTxt) && !/Painted art/i.test(aboutTxt) && !/finished by hand/i.test(aboutTxt), 'About obeys CD-WF0-04 plain AI/Blender credit');
+      await chapter(t, 1, { at: 'tradeCamp', time: 600 });
+      await t.game('scene', 'card');
+      const introTxt = await t.page.textContent('#screen');
+      t.expect(/fictional game content/i.test(introTxt), 'Intro card retains fictional-content disclosure (CD-WF6-05)');
+      await t.game('scene', 'shop');
+      const shopTxt = await t.page.textContent('#screen');
+      t.expect(/Prices are game prices/i.test(shopTxt), 'Shop retains game-price disclosure (CD-WF6-05)');
+      await t.game('act', 'closeAll');
+    },
+  },
 ];

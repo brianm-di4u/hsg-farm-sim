@@ -449,7 +449,7 @@ function soak(gm) {
   const S = gm.S;
   if (S.soakDay === S.totalDays) { toast(gm, 'You already soaked today.'); return { done: true }; }
   const fee = D.SOAK_FEE[S.ch];
-  if (S.money < fee) { toast(gm, `A soak costs $${fee} (game price).`); return { done: true }; }
+  if (S.money < fee) { toast(gm, `A soak costs $${fee}.`); return { done: true }; }
   S.money -= fee; S.soakDay = S.totalDays;
   S.energy = Math.min(S.maxEnergy, S.energy + 30);
   sound(gm, 'splash');
@@ -674,7 +674,7 @@ function place(gm, x, y, id) {
   if (S.soil[k] && id !== 'sprinkler' && id !== 'drip') delete S.soil[k];
   S.cstats.placed[id] = (S.cstats.placed[id] || 0) + 1;
   gm.navVersion++; sound(gm, 'place');
-  if (id === 'hut') toast(gm, 'Ezra moves into the new hut. Rent: $8 a day (game price).', 'good');
+  if (id === 'hut') toast(gm, 'Ezra moves into the new hut. Rent: $8 a day.', 'good');
   checkQuests(gm);
   return { done: true };
 }
