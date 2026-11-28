@@ -428,4 +428,71 @@ export const tests = [
       t.equal(audit.folkCapOk, true, 'runtime townsfolk palette obeys L3 ceiling helper');
     },
   },
+  {
+    name: 'W2-S2-01 pre-pen thematic constraints and two-tone silhouette gate',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 6, { at: 'town', time: 600 });
+      await waitArt(t);
+      const gate = await t.page.evaluate(() => {
+        const sc = window.__vovScene;
+        const sg = sc.SILHOUETTE_GATE;
+        const gm = window.__vovApp.gm;
+        const briefKeys = sg?.thematicBriefs ? Object.keys(sg.thematicBriefs) : [];
+        const checks = sg?.monochromeChecks || [];
+        const fixedAt = (x, y) => (gm.world.fixed || []).find((o) => o.x === x && o.y === y) || null;
+        const fundObj = fixedAt(36, 12);
+        const coldTile = gm.world.special['8,3'] || null;
+        const signs = [fixedAt(21, 12), fixedAt(38, 12), fixedAt(36, 26)].map((o) => o?.t || null);
+        return {
+          briefKeys,
+          checks,
+          fundType: fundObj?.t || null,
+          coldTile,
+          signs,
+          chibiMin: sg?.thematicBriefs?.calibratedProps?.chibiMinCss || null,
+        };
+      });
+      t.equal(gate.briefKeys.join(','), 'settlerHut1807,mauricePodium,coldSpringBasin,calibratedProps,gardenTiller', 'exports all 5 WF-3/WF-1 thematic handoff briefs');
+      t.equal(gate.checks.length, 6, 'exports all 6 mandatory monochrome/grayscale silhouette checks');
+      t.equal(gate.fundType, 'fund', 'Ch 6 Maurice Restoration Kiosk sits at locked coordinate (36,12)');
+      t.equal(gate.coldTile, 'cold', 'Cold Spring basin sits at locked coordinate (8,3)');
+      t.equal(gate.signs.join(','), 'sign,sign,sign', 'all 3 crossroads wayfinding signposts sit at (21,12), (38,12), (36,26)');
+
+      // Verify Ch 1 placed rental hut <=2-tile width gate and monochrome/grayscale silhouette separation on ripe & wilted crops.
+      await chapter(t, 1, { at: 'field', time: 600 });
+      await waitArt(t);
+      await t.game('setState', {
+        soil: { '8,18': 2, '10,18': 1 },
+        crops: [
+          { x: 8, y: 18, id: 'radish', age: 99 },
+          { x: 10, y: 18, id: 'radish', age: 2, wilted: true },
+        ],
+      });
+      await t.game('act', 'teleport', 9, 17, 'down');
+      await t.waitFrames(2);
+      const mono = await t.page.evaluate(() => {
+        const sc = window.__vovScene;
+        const R = sc.R, u = R.u;
+        const hutSize = sc.propSize ? sc.propSize('hut') : null;
+        const sampleGray = (tx, ty) => {
+          const sx = Math.round((tx - R.cam.x) * u), sy = Math.round((ty - R.cam.y) * u);
+          const d = R.ctx.getImageData(sx, sy, u, u).data;
+          let minL = 255, maxL = 0, bright = 0, dark = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            if (g < minL) minL = g;
+            if (g > maxL) maxL = g;
+            if (g >= 150) bright++;
+            if (g <= 55) dark++;
+          }
+          return { minL: Math.round(minL), maxL: Math.round(maxL), span: Math.round(maxL - minL), bright, dark };
+        };
+        return { hutTilesW: hutSize ? hutSize.tilesW : null, ripe: sampleGray(8, 18), wilted: sampleGray(10, 18) };
+      });
+      t.expect(mono.hutTilesW !== null && mono.hutTilesW <= 2.0, `placed rental hut obeys <=2-tile width gate (${mono.hutTilesW} tiles)`);
+      t.expect(mono.ripe.span >= 140 && mono.ripe.bright >= 12 && mono.ripe.dark >= 10, `ripe crop ring+star badge separates cleanly in grayscale (span=${mono.ripe.span}, bright=${mono.ripe.bright}, dark=${mono.ripe.dark})`);
+      t.expect(mono.wilted.span >= 120 && mono.wilted.bright >= 10 && mono.wilted.dark >= 10, `wilted crop slumped stalk+x separates cleanly in grayscale (span=${mono.wilted.span}, bright=${mono.wilted.bright}, dark=${mono.wilted.dark})`);
+    },
+  },
 ];

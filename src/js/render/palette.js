@@ -156,3 +156,29 @@ export const PROTECTED_SPIKES = Object.freeze({
   eraFrames: Object.freeze(['stitch', 'grain', 'bead', 'double', 'chrome', 'led']),
   hcHandoff: 'WF-5 W6-S5-06 (Pixel body.hc high-contrast CSS enforcement)',
 });
+
+// WF-2 Locked Pre-Pen Thematic Constraints & Six Two-Tone Silhouette Gate (W2-S2-01, G02-P01/G02-P03).
+export const SILHOUETTE_GATE = Object.freeze({
+  thematicBriefs: Object.freeze({
+    settlerHut1807: Object.freeze({ asset: 'prop-hut / bld-hut', maxPlacedTiles: 2, owner: 'WF-3 W3-S3-01', rule: 'Rectangular notched-log / split-shake 1807 Arkansas settler cabin (zero circular stone yurts or Southwestern curtains)' }),
+    mauricePodium: Object.freeze({ asset: 'prop-fund', coord: Object.freeze([36, 12]), ch: 6, owner: 'WF-3 W3-S3-02', rule: 'Grounded civic Maurice Restoration Kiosk podium (44x46) replacing floating-coin crate' }),
+    coldSpringBasin: Object.freeze({ asset: 'prop-coldspring', coord: Object.freeze([8, 3]), chMin: 2, owner: 'WF-3 W3-S3-03', rule: 'Stone-curbed Cold Spring bottling basin from Ch 2+' }),
+    calibratedProps: Object.freeze({ hydrantMaxPx: Object.freeze([16, 22]), hydrantMaxS: 0.45, chibiMinCss: Object.freeze([30, 45]), owner: 'WF-3 W3-S3-02', rule: 'Calibrated street-hydrant & vehicle proportions preserving AC34 chibi scale (CD-WF6-03)' }),
+    gardenTiller: Object.freeze({ asset: 'icon-tiller', chMin: 5, label: 'Garden tiller', owner: 'WF-1 W1-S5-03 / WF-3 W3-S3-12', rule: 'Ch 5-6 distinct Garden tiller icon and name parity' }),
+  }),
+  monochromeChecks: Object.freeze([
+    'settlerHut1807',
+    'townBuildingClasses',
+    'outlinePhysicality',
+    'monochromeCropLifecycle',
+    'wave3CastPortraits',
+    'wayfindingAnchors',
+  ]),
+  wayfindingCoords: Object.freeze({
+    bridgehead: Object.freeze([21, 12]),
+    ridgeTrail: Object.freeze([38, 12]),
+    aveSouth: Object.freeze([36, 26]),
+    coldSpring: Object.freeze([8, 3]),
+    mauriceFund: Object.freeze([36, 12]),
+  }),
+});
