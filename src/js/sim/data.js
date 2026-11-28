@@ -120,8 +120,8 @@ export const ITEMS = {
   feed: { name: 'Animal feed', kind: 'material', sell: 2, ic: ['bag', '#c8a86a', '#8a6a3a'] },
   hardware: { name: 'Hardware', kind: 'material', sell: 10, ic: ['gear', '#8a8a92', '#5a5a62'] },
   emptyjug: { name: 'Empty jug', kind: 'material', sell: 2, ic: ['bottle', '#c8b89a', '#8a7a5a'] },
-  hotwater: { name: 'Hot spring water', kind: 'product', sell: 14, ic: ['bottle', '#2a9d8f', '#f4f2ec'] },
-  coldwater: { name: 'Cold spring water', kind: 'product', sell: 18, ic: ['bottle', '#7ab8e0', '#f4f2ec'] },
+  hotwater: { name: 'Hot spring water', kind: 'product', sell: 10, ic: ['bottle', '#2a9d8f', '#f4f2ec'] },
+  coldwater: { name: 'Cold spring water', kind: 'product', sell: 14, ic: ['bottle', '#7ab8e0', '#f4f2ec'] },
   greens: { name: 'Wild greens', kind: 'forage', sell: 8, energy: 8, ic: ['leaf', '#5aa84a', '#2a6a2a'] },
   pineknot: { name: 'Pine knot', kind: 'forage', sell: 6, ic: ['log', '#b07a3a', '#6a4a2a'] },
   hickory: { name: 'Hickory nuts', kind: 'forage', sell: 14, energy: 10, ic: ['nut', '#a8784a', '#6a4a2a'] },
@@ -176,9 +176,10 @@ for (const [id, it] of Object.entries(ITEMS)) it.base = it.kind === 'crop' ? CRO
 export const sellPrice = (id, ch) => {
   const it = ITEMS[id];
   if (!it || !it.sell) return 0;
-  // Wild goods (fish, forage, raw materials) rise more slowly than farm goods.
+  // Wild goods (fish, forage, raw materials, bottled spring water) rise more slowly than farm goods.
   const r = CHAPTER_PRICE[ch] / CHAPTER_PRICE[it.base];
-  return Math.max(1, Math.round(it.sell * (['fish', 'forage', 'material'].includes(it.kind) ? Math.sqrt(r) : r)));
+  const wild = ['fish', 'forage', 'material'].includes(it.kind) || id === 'hotwater' || id === 'coldwater';
+  return Math.max(1, Math.round(it.sell * (wild ? Math.sqrt(r) : r)));
 };
 export const seedPrice = (crop, ch) => Math.max(1, Math.round(CROPS[crop].seed * CHAPTER_PRICE[ch] / CHAPTER_PRICE[CROPS[crop].ch[0]]));
 export const LEAF_FACT = 'f-maple-leaf-oak';
@@ -230,7 +231,8 @@ export const ANIMALS = {
 export const PEN_MAX = 4;
 
 // ---------- tool energy ----------
-export const ENERGY = { hoe: 2, jug: 1, axe: 3, pick: 3, scythe: 1, rod: 4, tiller: 4 };
+export const ENERGY = { hoe: 2, jug: 1, axe: 3, pick: 3, scythe: 1, rod: 4, tiller: 4, fillJug: 2 };
+export const SPRING_DRAW_CAP = 6;
 export const JUG_CAP = [0, 12, 20, 20, 20];
 export const SOAK_FEE = [0, 0, 0, 5, 10, 15, 35];
 

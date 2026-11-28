@@ -314,4 +314,80 @@ export const tests = [
       await t.game('act', 'clock', null);
     },
   },
+  {
+    name: 'spring water bottling: 2 energy, 6/day per-spring cap, and wild-good pricing',
+    viewports: ['desktop'],
+    async run(t) {
+      // 1. Hot spring draw costs 2 energy and caps at 6/day; 7th draw refuses with 0 energy/item loss.
+      await chapter(t, 1, { at: 'springs', time: 540, money: 100 });
+      await t.game('setState', { energy: 100, inv: [{ id: 'hoe' }, { id: 'emptyjug', n: 10 }] });
+      await t.game('act', 'face', 'up');
+      await t.game('act', 'selectItem', 'emptyjug');
+      await t.game('act', 'use');
+      let s = await t.state();
+      t.equal(s.energy, 98, 'first fillJug costs 2 energy');
+      t.equal(s.inv.find((i) => i.id === 'hotwater')?.n, 1, 'filled 1 hotwater jug');
+      t.equal(s.springDraws.hot, 1, 'hot spring draw count is 1');
+      for (let i = 0; i < 5; i++) await t.game('act', 'use');
+      s = await t.state();
+      t.equal(s.energy, 88, 'six fillJugs cost 12 energy total');
+      t.equal(s.inv.find((i) => i.id === 'hotwater')?.n, 6, '6 hotwater jugs filled up to daily cap');
+      t.equal(s.springDraws.hot, 6, 'hot spring reached 6/day cap');
+
+      // 7th draw at hot spring on the same day is refused cleanly.
+      await t.game('act', 'use');
+      s = await t.state();
+      t.equal(s.inv.find((i) => i.id === 'hotwater')?.n, 6, '7th hot spring draw refused');
+      t.equal(s.inv.find((i) => i.id === 'emptyjug')?.n, 4, '7th refused draw keeps emptyjug');
+      t.equal(s.energy, 88, '7th refused draw spends 0 energy');
+      t.expect(s.toasts.some((x) => /6 jugs a day/i.test(x)), 'cap toast explains 6 jugs/day limit');
+
+      // 2. Cold spring has its own independent 6/day basin cap, and low energy (< 2E) refuses cleanly.
+      await t.game('act', 'goto', 'coldspring', 'up');
+      await t.game('setState', { energy: 1 });
+      await t.game('act', 'selectItem', 'emptyjug');
+      await t.game('act', 'use');
+      s = await t.state();
+      t.equal(s.energy, 1, 'low energy (< 2E) refuses fillJug without spending energy');
+      t.equal(s.springDraws.cold, 0, 'low energy refusal does not increment cold draw count');
+      await t.game('setState', { energy: 100 });
+      await t.game('act', 'use');
+      s = await t.state();
+      t.equal(s.inv.find((i) => i.id === 'coldwater')?.n, 1, 'cold spring basin draws independently of hot spring cap');
+      t.equal(s.springDraws.cold, 1, 'cold spring draw count is 1');
+      t.equal(s.energy, 98, 'cold fillJug costs 2 energy');
+
+      // 3. Sleeping resets both basin draw caps the next morning.
+      await t.game('act', 'sleepSkip');
+      s = await t.state();
+      t.equal(s.springDraws.hot, 0, 'hot spring cap resets on new day');
+      t.equal(s.springDraws.cold, 0, 'cold spring cap resets on new day');
+      await t.game('act', 'goto', 'springs', 'up');
+      await t.game('act', 'selectItem', 'emptyjug');
+      await t.game('act', 'use');
+      s = await t.state();
+      t.equal(s.inv.find((i) => i.id === 'hotwater')?.n, 7, 'hot spring draws succeed again on next day');
+
+      // 4. Wild-good pricing: hotwater $10 base (Ch 1 -> $10, Ch 6 -> $20) and coldwater $14 base (Ch 2 -> $14, Ch 6 -> $25).
+      await t.game('setState', { money: 100, inv: [{ id: 'hoe' }, { id: 'hotwater', n: 1 }] });
+      await t.game('act', 'sell', 'hotwater', 1);
+      s = await t.state();
+      t.equal(s.money, 110, 'Ch 1 hotwater sells for $10 base');
+
+      await chapter(t, 2, { money: 100 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'coldwater', n: 1 }] });
+      await t.game('act', 'sell', 'coldwater', 1);
+      s = await t.state();
+      t.equal(s.money, 114, 'Ch 2 coldwater sells for $14 base');
+
+      await chapter(t, 6, { money: 100 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'hotwater', n: 1 }, { id: 'coldwater', n: 1 }] });
+      await t.game('act', 'sell', 'hotwater', 1);
+      s = await t.state();
+      t.equal(s.money, 120, 'Ch 6 hotwater scales by sqrt(4) to $20');
+      await t.game('act', 'sell', 'coldwater', 1);
+      s = await t.state();
+      t.equal(s.money, 145, 'Ch 6 coldwater scales by sqrt(3.2) to $25');
+    },
+  },
 ];

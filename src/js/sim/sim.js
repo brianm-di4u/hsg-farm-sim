@@ -23,7 +23,7 @@ export function newGame(opts = {}) {
     player: { x: 4.5, y: 13.9, face: 'down', moving: false, walk: 0 }, sel: 0, inv: new Array(INV_SIZE).fill(null), jug: 0,
     soil: {}, crops: {}, objs: {}, forage: {}, ripples: {}, ripplePeriod: 0, animals: [], trough: 0, penOut: {}, chest: new Array(INV_SIZE).fill(null),
     npcs: {}, quests: {}, chapterEarned: 0, bin: [], cstats: null, stats: { shipped: 0, earned: 0, caught: 0, harvested: 0 },
-    almanac: [], flags: {}, houseStyle: null, soakDay: -1, fishing: null, autoPath: null, summary: null,
+    almanac: [], flags: {}, houseStyle: null, soakDay: -1, springDraws: { hot: 0, cold: 0 }, fishing: null, autoPath: null, summary: null,
     passOut: false, finished: false, chaptersReached: [1], log: [],
   };
   const gm = { S, world: null, nav: makeNav(), navVersion: 0, events: [] };
@@ -36,6 +36,7 @@ export function attach(S) {
   rebuildWorld(gm);
   S.ripples = S.ripples || {};
   S.ripplePeriod = S.ripplePeriod ?? (S.time >= 720 ? 1 : 0);
+  S.springDraws = S.springDraws || { hot: 0, cold: 0 };
   if (!Object.keys(S.ripples).length) spawnRipples(gm, S.ripplePeriod);
   return gm;
 }
@@ -63,7 +64,7 @@ export function enterChapter(gm, ch, opts = {}) {
   S.energy = S.maxEnergy;
   S.houseStyle = null;
   S.crops = {}; S.soil = {}; S.forage = {}; S.ripples = {}; S.ripplePeriod = 0; S.animals = []; S.trough = 0; S.penOut = {};
-  S.quests = {}; S.chapterEarned = 0; S.cstats = emptyCstats(); S.fishing = null; S.autoPath = null; S.passOut = false;
+  S.quests = {}; S.chapterEarned = 0; S.cstats = emptyCstats(); S.springDraws = { hot: 0, cold: 0 }; S.fishing = null; S.autoPath = null; S.passOut = false;
   // Keep placed farm objects (fences, chests, sprinklers) from earlier chapters; huts and stands retire.
   const kept = {};
   for (const [k, o] of Object.entries(S.objs)) if (o.placed && !['hut', 'stand'].includes(o.t)) kept[k] = o;
@@ -389,7 +390,17 @@ const titleCase = (s) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()
 
 function fillJug(gm, out) {
   const S = gm.S;
+  const basin = out === 'coldwater' ? 'cold' : 'hot';
+  S.springDraws = S.springDraws || { hot: 0, cold: 0 };
+  const drawn = S.springDraws[basin] || 0;
+  if (drawn >= D.SPRING_DRAW_CAP) {
+    toast(gm, `The ${basin === 'cold' ? 'cold' : 'hot'} spring basin needs time to refill (${D.SPRING_DRAW_CAP} jugs a day).`, 'warn');
+    sound(gm, 'nope');
+    return { none: true };
+  }
   if (!canFit(S, [[out, 1]], [['emptyjug', 1]])) return packFull(gm);
+  if (!spend(gm, 'fillJug')) return { none: true };
+  S.springDraws[basin] = drawn + 1;
   removeItem(S, 'emptyjug', 1); addItem(S, out, 1); sound(gm, 'splash');
   toast(gm, out === 'hotwater' ? 'Filled a jug with steaming spring water.' : 'Filled a jug with cold spring water.');
   return { done: true };
@@ -1104,7 +1115,7 @@ export function sleep(gm, opts = {}) {
 
 export function startDay(gm, first) {
   const S = gm.S;
-  S.time = D.DAY_START; S.tick = 0; S.fishing = null; S.autoPath = null;
+  S.time = D.DAY_START; S.tick = 0; S.springDraws = { hot: 0, cold: 0 }; S.fishing = null; S.autoPath = null;
   S.energy = S.maxEnergy;
   const r = stream(S.seed, 'wx', S.ch, S.day);
   const sea = season(S);

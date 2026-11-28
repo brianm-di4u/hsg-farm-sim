@@ -80,7 +80,7 @@ export function validate(s) {
   // Fill fields added after a save was written.
   s.cstats = s.cstats || { planted: 0, shipped: {}, shippedKind: {}, crafted: {}, placed: {}, collected: {}, caught: {}, donated: 0, visited: {} };
   s.chest = s.chest || new Array(24).fill(null);
-  s.bin = s.bin || []; s.forage = s.forage || {}; s.ripples = s.ripples || {}; s.ripplePeriod = s.ripplePeriod ?? (s.time >= 720 ? 1 : 0); s.animals = s.animals || []; s.penOut = s.penOut || {};
+  s.bin = s.bin || []; s.forage = s.forage || {}; s.ripples = s.ripples || {}; s.ripplePeriod = s.ripplePeriod ?? (s.time >= 720 ? 1 : 0); s.springDraws = s.springDraws || { hot: 0, cold: 0 }; s.animals = s.animals || []; s.penOut = s.penOut || {};
   s.flags = s.flags || {}; s.stats = s.stats || { shipped: 0, earned: 0, caught: 0, harvested: 0 };
   s.almanac = s.almanac || []; s.chaptersReached = s.chaptersReached || [s.ch];
   s.totalDays = s.totalDays ?? s.day;
