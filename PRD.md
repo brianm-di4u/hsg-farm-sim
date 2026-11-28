@@ -132,6 +132,19 @@ Fact ids refer to `data/facts.json` (audited bank). Characters are fictional; al
 **Cross-chapter:** spring facts at the hot pool (hs-0147, hs-0146, hs-0156, hs-0151, hs-0157); the
 Almanac collects every card read.
 
+### Six-Era Cross-Discipline Cohesion Matrix (`W1-S1-02`)
+Locked in code as `ERA_COHESION` (`src/js/sim/data.js`, re-exported on `scene.js`), binding WF-1 era
+identity to WF-3 art, WF-5 pixel typography/frames, and WF-4 procedural audio without double-counting:
+
+| Ch | Year & Steward | WF-3 World & Art Handoff | WF-5 Typography & Frame (`CD-WF0-03`, `CD-WF6-04`) | WF-4 Procedural Audio (`CD-WF6-02`, `DIS-04`) |
+|---:|---|---|---|---|
+| **1** | 1807 · Ada Vale | Arkansas notched-log/plank settler cabin replacing `bld-hut.png` & `<=2`-tile `prop-hut.png` (`W3-S3-01`) | `--disp-frontier` (`Pixelify Sans`), `stitch` frame, `vista-1`, pixel wipe banner | `ch1-farm-day` bed, D-pentatonic chime, `wood-tap` click |
+| **2** | 1871 · Caleb Vale | Pixelized thermal pools, plank bridges & stone-curbed Cold Spring basin (`W3-S2-04`, `W3-S3-03`) | `--disp-frontier` (`Pixelify Sans`), `grain` frame, `vista-2`, pixel wipe banner | `ch2-mill-day` bed, G-fifth chime, `plank-tick` click |
+| **3** | 1886 · Nora Vale | 16-bit cast atlases & 18 3:4 pixel portraits preserving `AC34` chibi scale (`W3-S1-01/02`, `CD-WF6-03`) | `--disp-victorian` (`Pixelify Sans`), `bead` frame, `vista-3`, pixel wipe banner | `ch3-row-day` bed, A-triad chime, `brass-click` click |
+| **4** | 1931 · Ray Vale | Inland Lake Hamilton shore & Deco night masks preserving CLUB neon (`W3-S2-03`, `CD-WF2-04`) | `--disp-deco` (`Silkscreen`), `double` frame, `vista-4`, pixel wipe banner | `ch4-town-night` bed, F-maj6 chime, `deco-snap` click |
+| **5** | 1955 · June Vale | Calibrated hydrant/stand/vehicle props & packed `icon-tiller` (`W3-S3-02`, `W3-S3-12`) | `--disp-mid` (`Jersey 10`), `chrome` frame, `vista-5`, pixel wipe banner | `ch5-farm-rain` bed, Bb-fourth chime, `chrome-click` click |
+| **6** | 2026 · Sam Vale | Open-air Farmers Market night-mask exemption & Maurice Kiosk `prop-fund` (`W3-S2-03`, `W3-S3-02`) | `--disp-modern` (`Pixelify Sans`), `led` frame, `vista-6`, pixel wipe banner | `ch6-lake-day` bed, C-maj9 chime, `glass-tap` click |
+
 ## 5. Screens and UX flow
 Title (New game · Continue · Chapter select · Settings · Help · About) → opening card → play.
 In play: HUD (date, time, weather icon, money, energy bar + number, quest tracker, hotbar), with buttons

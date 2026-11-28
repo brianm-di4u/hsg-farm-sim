@@ -180,6 +180,57 @@ export const TOOL_ARCHETYPES = Object.freeze({
   scythe: Object.freeze({ profile: 'horizontal_sweep_push', maxMs: 240, arc: 'horizontal_sweep', behindHead: false, handoff: 'WF-4 W6-S5-05' }),
   rod: Object.freeze({ profile: 'forward_pour_hold', maxMs: 220, arc: 'forward_cast_rod_tip', behindHead: false, lineAnchor: 'rodTip', handoff: 'WF-4 W6-S5-05' }),
 });
+// WF-1 Locked 6-Era Cross-Discipline Cohesion Matrix (W1-S1-02): binds WF-1 eras to downstream
+// WF-3 (1807 Arkansas log/plank hut & era kits), WF-5 (bundled pixel display/wipe typography per CD-WF0-03/CD-WF6-04),
+// and WF-4 (procedural WebAudio ambient beds & era chimes obeying CD-WF6-02 and DIS-04).
+export const ERA_COHESION = Object.freeze({
+  invariants: Object.freeze({
+    noNewFontDownloads: true,
+    preserveVistasAndEraFrames: true,
+    pixelWipeBanner: true,
+    noMusicTracks: true,
+    dis04AudioGate: true,
+    settlerHut1807Asset: 'prop-hut / bld-hut',
+  }),
+  eras: Object.freeze([
+    Object.freeze({
+      ch: 1, year: 1807, steward: 'Ada Vale', title: 'Steam Valley',
+      wf3Art: 'Arkansas rough-hewn notched-log/plank settler cabin replacing bld-hut.png & <=2-tile prop-hut.png (W3-S3-01)',
+      wf5DisplayVar: '--disp-frontier', wf5DisplayFont: 'Pixelify Sans', wf5Frame: 'stitch', vista: 'vista-1',
+      wf4Ambience: 'ch1-farm-day', wf4ChimeKey: 'D pentatonic (wood/hollow)', wf4UiClick: 'wood-tap',
+    }),
+    Object.freeze({
+      ch: 2, year: 1871, steward: 'Caleb Vale', title: 'The Reservation',
+      wf3Art: 'Pixelized Ch 1-2 thermal pools, plank bridges, and stone-curbed Cold Spring basin (W3-S2-04 / W3-S3-03)',
+      wf5DisplayVar: '--disp-frontier', wf5DisplayFont: 'Pixelify Sans', wf5Frame: 'grain', vista: 'vista-2',
+      wf4Ambience: 'ch2-mill-day', wf4ChimeKey: 'G folk fifth (plank/mill)', wf4UiClick: 'plank-tick',
+    }),
+    Object.freeze({
+      ch: 3, year: 1886, steward: 'Nora Vale', title: 'Golden Age of the Row',
+      wf3Art: '16-bit character atlases & 18 3:4 pixel portraits preserving AC34 chibi scale (W3-S1-01/02, CD-WF6-03)',
+      wf5DisplayVar: '--disp-victorian', wf5DisplayFont: 'Pixelify Sans', wf5Frame: 'bead', vista: 'vista-3',
+      wf4Ambience: 'ch3-row-day', wf4ChimeKey: 'A warm triad (brass/steam)', wf4UiClick: 'brass-click',
+    }),
+    Object.freeze({
+      ch: 4, year: 1931, steward: 'Ray Vale', title: 'The Open Town',
+      wf3Art: 'Inland Lake Hamilton shoreline & Deco night windows preserving CLUB neon (W3-S2-03, CD-WF2-04)',
+      wf5DisplayVar: '--disp-deco', wf5DisplayFont: 'Silkscreen', wf5Frame: 'double', vista: 'vista-4',
+      wf4Ambience: 'ch4-town-night', wf4ChimeKey: 'F major-6th (Deco muted)', wf4UiClick: 'deco-snap',
+    }),
+    Object.freeze({
+      ch: 5, year: 1955, steward: 'June Vale', title: 'Mid-Century',
+      wf3Art: 'Calibrated hydrant/stand/vehicle props & Garden tiller packed icon (W3-S3-02 / W3-S3-12)',
+      wf5DisplayVar: '--disp-mid', wf5DisplayFont: 'Jersey 10', wf5Frame: 'chrome', vista: 'vista-5',
+      wf4Ambience: 'ch5-farm-rain', wf4ChimeKey: 'Bb bright fourth (chrome/motel)', wf4UiClick: 'chrome-click',
+    }),
+    Object.freeze({
+      ch: 6, year: 2026, steward: 'Sam Vale', title: 'Today',
+      wf3Art: 'Open-air Farmers Market roof night-mask exemption & Maurice Restoration Kiosk prop-fund (W3-S2-03 / W3-S3-02)',
+      wf5DisplayVar: '--disp-modern', wf5DisplayFont: 'Pixelify Sans', wf5Frame: 'led', vista: 'vista-6',
+      wf4Ambience: 'ch6-lake-day', wf4ChimeKey: 'C open major-9th (restored glass)', wf4UiClick: 'glass-tap',
+    }),
+  ]),
+});
 const chapterOf = (chOrS) => (typeof chOrS === 'number' ? chOrS : (chOrS && chOrS.ch) || 1);
 // Era-aware tool naming & icon lookup (W1-S5-03; coordinates with W1-S4-02 Brass-Spout Jug via S.flags.brassJug).
 export function toolDisplay(id, chOrS) {

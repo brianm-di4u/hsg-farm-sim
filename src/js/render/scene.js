@@ -2,9 +2,9 @@
 // weather and night lighting.
 import { W, H, G, FIELD } from '../sim/world.js';
 import * as sim from '../sim/sim.js';
-import { PEOPLE, CHAPTERS, QUESTS, ITEMS, itemIconId, TOOL_ARCHETYPES } from '../sim/data.js';
+import { PEOPLE, CHAPTERS, QUESTS, ITEMS, itemIconId, TOOL_ARCHETYPES, ERA_COHESION } from '../sim/data.js';
 import { palette, LIGHT, NIGHT, SIGN_FONT, rgba, mix, shade, CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE, STYLE_FENCE } from './palette.js';
-export { CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE, STYLE_FENCE, TOOL_ARCHETYPES };
+export { CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE, STYLE_FENCE, TOOL_ARCHETYPES, ERA_COHESION };
 import { cached, drawGround, drawBuilding, signText, personSprite, animalSprite, treeSprite, objSprite, cropSprite, soilSprite, iconCanvas, clearArt } from './art.js';
 import { ART, PX, isPx, img as artImg } from './assets.js';
 import { bakeTerrain, terrainReady, drawPool, pattern } from './terrain.js';

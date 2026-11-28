@@ -634,4 +634,48 @@ export const tests = [
       }
     },
   },
+  {
+    name: 'W1-S1-02 6-Era Cross-Discipline Cohesion Matrix across WF-3 hut, WF-5 pixel display/wipe, and WF-4 era audio',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 1, { at: 'farmDoor', time: 600 });
+      await waitArt(t);
+      const check = await t.page.evaluate(() => {
+        const ec = window.__vovScene.ERA_COHESION;
+        const sg = window.__vovScene.SILHOUETTE_GATE;
+        const ps = window.__vovScene.PROTECTED_SPIKES;
+        const cs = getComputedStyle(document.documentElement);
+        const audio = window.__game.audioList();
+        const eras = (ec?.eras || []).map((e) => ({
+          ...e,
+          cssDisp: cs.getPropertyValue(e.wf5DisplayVar).trim(),
+          inAudioAmbience: !!(audio?.ambience || []).includes(e.wf4Ambience),
+        }));
+        return {
+          inv: ec?.invariants || null,
+          eras,
+          hutBrief: sg?.thematicBriefs?.settlerHut1807 || null,
+          vistas: ps?.vistas || [],
+          eraFrames: ps?.eraFrames || [],
+          musicCount: audio?.music?.length ?? -1,
+          ambienceCount: audio?.ambience?.length ?? 0,
+        };
+      });
+      t.expect(check.inv && check.inv.noNewFontDownloads && check.inv.preserveVistasAndEraFrames && check.inv.pixelWipeBanner && check.inv.noMusicTracks && check.inv.dis04AudioGate, 'ERA_COHESION locks all cross-discipline closed-door invariants');
+      t.equal(check.eras.length, 6, 'ERA_COHESION defines all 6 eras (1807-2026)');
+      t.expect(check.hutBrief && check.hutBrief.asset === check.inv.settlerHut1807Asset && check.hutBrief.maxPlacedTiles === 2 && /notched-log/i.test(check.hutBrief.rule), 'WF-3 1807 settler hut handoff aligns with SILHOUETTE_GATE');
+      t.equal(check.musicCount, 0, 'WF-4 audioList().music stays empty (CD-WF6-02)');
+      t.equal(check.ambienceCount, 6, 'WF-4 audioList().ambience exposes all 6 era ambient scenes');
+      for (const e of check.eras) {
+        t.expect(e.cssDisp.includes(e.wf5DisplayFont), `Ch ${e.ch} ${e.wf5DisplayVar} resolves to ${e.wf5DisplayFont} (${e.cssDisp})`);
+        t.expect(!/Jacquard|Micro 5/i.test(e.cssDisp), `Ch ${e.ch} ${e.wf5DisplayVar} excludes retired blackletter/Micro 5 (${e.cssDisp})`);
+        t.equal(check.vistas[e.ch - 1], e.vista, `Ch ${e.ch} vista ${e.vista} preserved (CD-WF6-04)`);
+        t.equal(check.eraFrames[e.ch - 1], e.wf5Frame, `Ch ${e.ch} 9-slice era frame ${e.wf5Frame} preserved (CD-WF6-04)`);
+        t.equal(e.inAudioAmbience, true, `Ch ${e.ch} ambient scene ${e.wf4Ambience} exists in audioList().ambience`);
+      }
+      // Verify DIS-04 limiter + soft-clipper & non-clipping offline render on Ch 1 era ambience.
+      const ambRes = await t.page.evaluate(() => window.__game.audioRender('ch1-farm-day', 2, false, { volume: 1 }));
+      t.expect(ambRes && ambRes.built.limiter && ambRes.built.softClip && ambRes.peak > 0 && ambRes.peak < 0.95 && ambRes.clipped === 0, `Ch 1 era ambience renders cleanly under DIS-04 limiter (peak=${ambRes?.peak}, clipped=${ambRes?.clipped})`);
+    },
+  },
 ];
