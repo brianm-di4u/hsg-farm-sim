@@ -5,7 +5,7 @@ import { hash } from './sim/rng.js';
 import * as save from './sim/save.js';
 import * as scene from './render/scene.js';
 import * as ui from './ui.js';
-import { play, unlock, setVolume, audioState } from './audio.js';
+import { play, unlock, setVolume, suspend as suspendAudio, resume as resumeAudio, contextState as audioContextState, audioState } from './audio.js';
 import { artCacheSize, clearArt } from './render/art.js';
 import { FONT_FAMILIES } from './render/palette.js';
 import { ART, want, allNames } from './render/assets.js';
@@ -16,7 +16,7 @@ const T0 = performance.now();
 const DEFAULT_KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], use: ['Space', 'KeyJ'], talk: ['KeyE', 'KeyK'], eat: ['KeyF'], prev: ['KeyQ'], next: ['KeyR'], inv: ['KeyI', 'KeyB'], journal: ['KeyL'], pause: ['Escape'] };
 const app = {
   gm: null, settings: null, storageOK: true, saveReadOnly: false, saveReadOnlyReason: null, newerSaveVersion: null, lastWrittenSave: null,
-  paused: false, seed: null, toastLog: [], held: new Set(), queue: [], modalQueue: [],
+  paused: false, hidden: false, seed: null, toastLog: [], held: new Set(), queue: [], modalQueue: [],
   ui: { scene: 'title', modal: null, data: null, invTab: 'items', invPick: null, shopTab: 'buy', jTab: 'goals', rebinding: null },
   fx: { wipe: null, animAt: null }, pad: { x: 0, y: 0 }, loadMs: 0, lastRenderTitle: false, dirty: true,
 };
@@ -535,6 +535,24 @@ function onClick(e) {
 
 // ---------- loop ----------
 let acc = 0, lastT = 0;
+function onHide() {
+  app.hidden = true;
+  app.held.clear();
+  app.pad.x = app.pad.y = 0;
+  lastT = 0;
+  acc = 0;
+  suspendAudio();
+}
+function onVisibilityChange() {
+  if (document.hidden) {
+    onHide();
+  } else {
+    app.hidden = false;
+    lastT = 0;
+    acc = 0;
+    resumeAudio();
+  }
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const t0 = performance.now();
@@ -544,6 +562,7 @@ function frame(now) {
   app.frameMax = Math.max(app.frameMax || 0, ms);
 }
 function frameBody(now) {
+  if (app.hidden || document.hidden) { lastT = 0; acc = 0; return; }
   const dt = Math.min(0.25, lastT ? (now - lastT) / 1000 : 0); lastT = now;
   if (app.fx.wipe) { drawWipe(now); return; }
   if (app.ui.scene === 'title') { if (!app.lastRenderTitle || app.titleArt !== ART.loaded) renderTitle(); return; }
@@ -581,7 +600,7 @@ function renderTitle() {
 // ---------- test hooks ----------
 function compact() {
   const gm = app.gm;
-  const base = { scene: app.ui.scene, modal: app.ui.modal, paused: app.paused, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, artCache: artCacheSize() };
+  const base = { scene: app.ui.scene, modal: app.ui.modal, paused: app.paused, hidden: app.hidden, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, audioSuspended: audioState.suspended, audioContextState: audioContextState(), audioLimiter: audioState.hasLimiter, artCache: artCacheSize() };
   if (!gm) return base;
   const S = gm.S;
   const t = sim.target(gm);
@@ -733,7 +752,10 @@ function boot() {
   setupTouch();
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
+  app.hidden = !!document.hidden;
   window.addEventListener('blur', () => { app.held.clear(); app.pad.x = app.pad.y = 0; });
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('pagehide', onHide);
   window.addEventListener('storage', (e) => {
     if (e.key !== null && e.key !== save.SAVE_KEY) return;
     const next = e.key === save.SAVE_KEY ? e.newValue : load(save.SAVE_KEY);

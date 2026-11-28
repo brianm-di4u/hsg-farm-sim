@@ -277,4 +277,91 @@ export const tests = [
       await t.page.evaluate(() => localStorage.removeItem('vov-farm-settings'));
     },
   },
+  {
+    name: 'visibilitychange and pagehide suspend audio and pause loop',
+    async run(t) {
+      await chapter(t, 1);
+      await t.game('resume');
+      // Real user gesture unlocks AudioContext.
+      await t.page.mouse.click(5, 300);
+      await t.page.waitForFunction(() => window.__game.getState().audioContextState === 'running', null, { timeout: 4000 });
+      let s = await t.state();
+      t.equal(s.audioLimiter, true, 'DynamicsCompressorNode limiter is connected');
+      t.equal(s.audioContextState, 'running', 'AudioContext running after gesture');
+
+      // Hold a movement key and touch pad, then hide the tab via visibilitychange.
+      await t.page.keyboard.down('ArrowRight');
+      await t.page.evaluate(() => { window.__vovApp.pad.x = 1; window.__vovApp.pad.y = -1; });
+      await t.page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await t.page.waitForFunction(() => window.__game.getState().audioContextState === 'suspended', null, { timeout: 4000 });
+      const hiddenSnap = await t.page.evaluate(() => ({
+        held: window.__vovApp.held.size,
+        padX: window.__vovApp.pad.x,
+        padY: window.__vovApp.pad.y,
+        state: window.__game.getState(),
+      }));
+      t.equal(hiddenSnap.state.hidden, true, 'app marks hidden on visibilitychange');
+      t.equal(hiddenSnap.state.audioSuspended, true, 'audio suspended flag set');
+      t.equal(hiddenSnap.held, 0, 'held keys cleared on hide');
+      t.equal(hiddenSnap.padX, 0, 'pad.x cleared on hide');
+      t.equal(hiddenSnap.padY, 0, 'pad.y cleared on hide');
+      const timeWhileHidden = hiddenSnap.state.time;
+      const xWhileHidden = hiddenSnap.state.player.x;
+      await t.waitFrames(6);
+      s = await t.state();
+      t.equal(s.time, timeWhileHidden, 'simulation clock paused while hidden');
+      t.equal(s.player.x, xWhileHidden, 'player does not move while hidden');
+      await t.page.keyboard.up('ArrowRight');
+
+      // Return to visible while unmuted: audio resumes cleanly.
+      await t.page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await t.page.waitForFunction(() => window.__game.getState().audioContextState === 'running', null, { timeout: 4000 });
+      s = await t.state();
+      t.equal(s.hidden, false, 'app clears hidden on visible return');
+      t.equal(s.audioSuspended, false, 'audio suspended flag cleared on visible return');
+      t.equal(s.audioContextState, 'running', 'AudioContext resumed on visible return when unmuted');
+
+      // When muted, returning to visible does not resume suspended AudioContext.
+      await t.game('scene', 'settings');
+      await click(t, 'mute', 'on');
+      await t.game('act', 'closeAll');
+      await t.page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await t.page.waitForFunction(() => window.__game.getState().audioContextState === 'suspended', null, { timeout: 4000 });
+      await t.page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await t.waitFrames(3);
+      s = await t.state();
+      t.equal(s.audioContextState, 'suspended', 'AudioContext stays suspended on return when muted');
+
+      // Unmute and trigger pagehide: audio suspends and inputs clear.
+      await t.game('scene', 'settings');
+      await click(t, 'mute', 'off');
+      await t.game('act', 'closeAll');
+      await t.page.mouse.click(5, 300);
+      await t.page.waitForFunction(() => window.__game.getState().audioContextState === 'running', null, { timeout: 4000 });
+      await t.page.keyboard.down('ArrowLeft');
+      await t.page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+      await t.page.waitForFunction(() => window.__game.getState().audioContextState === 'suspended', null, { timeout: 4000 });
+      const ph = await t.page.evaluate(() => ({ held: window.__vovApp.held.size, state: window.__game.getState() }));
+      t.equal(ph.state.hidden, true, 'pagehide marks hidden');
+      t.equal(ph.state.audioSuspended, true, 'pagehide suspends audio');
+      t.equal(ph.held, 0, 'pagehide clears held keys');
+      await t.page.keyboard.up('ArrowLeft');
+      await t.page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    },
+  },
 ];

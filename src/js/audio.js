@@ -1,6 +1,6 @@
 // Small WebAudio blips. Quiet by default; nothing plays until the first user gesture.
-let ac = null, master = null;
-const A = { volume: 0.5, mute: false, played: 0 };
+let ac = null, master = null, limiter = null;
+const A = { volume: 0.5, mute: false, played: 0, suspended: false, hasLimiter: false };
 export const audioState = A;
 
 function ensure() {
@@ -8,13 +8,55 @@ function ensure() {
   try {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return false;
-    ac = new C(); master = ac.createGain(); master.connect(ac.destination);
+    ac = new C();
+    master = ac.createGain();
+    if (typeof ac.createDynamicsCompressor === 'function') {
+      limiter = ac.createDynamicsCompressor();
+      limiter.threshold.value = -6;
+      limiter.knee.value = 12;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.002;
+      limiter.release.value = 0.08;
+      master.connect(limiter);
+      limiter.connect(ac.destination);
+      A.hasLimiter = true;
+    } else {
+      master.connect(ac.destination);
+    }
     setVolume(A.volume, A.mute);
     return true;
   } catch { return false; }
 }
-export function setVolume(v, mute) { A.volume = v; A.mute = mute; if (master) master.gain.value = mute ? 0 : v * 0.35; }
-export function unlock() { if (ensure() && ac.state === 'suspended') ac.resume().catch(() => {}); }
+export function setVolume(v, mute) {
+  A.volume = v;
+  A.mute = mute;
+  if (master) master.gain.value = mute ? 0 : v * 0.35;
+  if (!mute && !A.suspended && ac && ac.state === 'suspended' && typeof ac.resume === 'function') {
+    ac.resume().catch(() => {});
+  }
+}
+export function unlock() {
+  if (A.suspended) return;
+  if (ensure() && ac.state === 'suspended') ac.resume().catch(() => {});
+}
+export function suspend() {
+  A.suspended = true;
+  if (ac && ac.state === 'running' && typeof ac.suspend === 'function') {
+    return ac.suspend().catch(() => {});
+  }
+  return Promise.resolve();
+}
+export function resume() {
+  A.suspended = false;
+  if (A.mute) return Promise.resolve();
+  if (ac && ac.state === 'suspended' && typeof ac.resume === 'function') {
+    return ac.resume().catch(() => {});
+  }
+  return Promise.resolve();
+}
+export function contextState() {
+  return ac ? ac.state : 'uninitialized';
+}
 
 function tone(freq, dur, type = 'sine', vol = 0.3, slide = 0, delay = 0) {
   const t = ac.currentTime + delay;
@@ -62,7 +104,7 @@ const SOUNDS = {
   bird: () => { tone(2200, 0.08, 'sine', 0.05, 400); tone(2600, 0.1, 'sine', 0.05, -300, 0.12); },
 };
 export function play(id) {
-  if (A.mute || !ensure() || ac.state !== 'running') return;
+  if (A.mute || A.suspended || !ensure() || ac.state !== 'running') return;
   const f = SOUNDS[id];
   if (f) { try { f(); A.played++; } catch { /* ignore */ } }
 }
