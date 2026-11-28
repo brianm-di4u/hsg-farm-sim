@@ -543,6 +543,57 @@ export const FUND_REACTIONS = {
   },
 };
 
-// Cross-chapter spring facts shown at the hot spring sign.
+// Cross-chapter spring facts shown at the hot spring sign (f-cold-ozone gated strictly to Ch 6 per CD-WF2-07).
 export const SPRING_FACTS = ['f-143', 'f-700000', 'f-tufa', 'f-faults', 'f-cold-ozone'];
+export const springFactsFor = (ch) => (ch >= 6 ? SPRING_FACTS : SPRING_FACTS.filter((id) => id !== 'f-cold-ozone'));
 export const SKINS = ['#f2d6c0', '#e0b896', '#c08a62', '#8a5a3a', '#5a3a26'];
+
+// Chronologically gated audited plaques for every named Bathhouse Row & historic town landmark (W2-S5-02 / W1-S5-04).
+// Every cited fact satisfies fact.year <= CHAPTERS[ch].year (verified by tools/check-facts.mjs).
+export const BUILDING_PLAQUES = {
+  2: {
+    bath1: { title: 'Valley Street Hot Baths', note: 'Plank bathhouses lined Valley Street along the steaming hillside.', facts: ['f-reservation', 'f-first-reservation'] },
+    bath2: { title: 'Vapor Baths', note: 'Early bathhouses drew mineral water directly from the tufa slope.', facts: ['f-temp-1804', 'f-tufa'] },
+    bath3: { title: 'Plank Bathhouse', note: 'Health seekers traveled miles by stagecoach to soak in the thermal springs.', facts: ['f-percival', 'f-four-springs'] },
+    bath4: { title: 'Reservation Bath House', note: 'Claimants contested the hot springs land for decades after the federal reservation.', facts: ['f-new-madrid', 'f-quapaw-1818'] },
+    inn: { title: 'Valley Street Boardinghouse', note: 'Boardinghouses and early timber hotels housed bathers arriving by stage.', facts: ['f-belding', 'f-enslaved-1860'] },
+    stage: { title: 'Malvern Stage Office', note: 'Before the railroad reached the valley, stagecoaches ran the rough road from Malvern.', facts: ['f-capital-1862', 'f-prudhomme'] },
+    drug: { title: 'Valley Street Drugstore', note: 'Local druggists supplied bathers and began bottling cold spring water for shipment.', facts: ['f-bottling-1871', 'f-cold-spring'] },
+  },
+  3: {
+    freebath: { title: 'Government Free Bathhouse', note: 'Federal policy set aside free thermal baths for visitors who could not pay.', facts: ['f-free-bathhouse', 'f-reservation'] },
+    bathhouse: { title: 'Central Avenue Bathhouse', note: 'Brick bathhouses rose along Central Avenue as rail travel expanded the spa.', facts: ['f-great-american-spa', 'f-garland-county'] },
+    bath3: { title: 'Brick Hot Baths', note: 'Covered spring boxes and pipes carried mineral water down the hillside to the Row.', facts: ['f-47-springs', 'f-700000'] },
+    bath4: { title: 'Victorian Bath House', note: 'The federal hot springs reservation predated the national parks.', facts: ['f-yellowstone', 'f-first-reservation'] },
+    hotel: { title: 'Grand Hotel', note: 'Resort hotels on Central Avenue welcomed guests stepping off the Malvern train.', facts: ['f-arlington-1875', 'f-baden-baden'] },
+    depot: { title: 'Hot Springs Railroad Depot', note: 'The rail line from Malvern turned a rough stagecoach trip into a resort arrival.', facts: ['f-malvern-rail', 'f-narrow-gauge'] },
+    mill: { title: 'Old Gulpha Creek Mill', note: 'The timber gristmill from the creek-bottom settlement years now stands as a quiet landmark.', facts: ['f-calfait', 'f-prudhomme'] },
+  },
+  4: {
+    bath1: { title: 'Superior Bathhouse', note: 'Part of the masonry Bathhouse Row completed along Central Avenue.', facts: ['f-lamar', 'f-course'] },
+    bath2: { title: 'Quapaw Bathhouse', note: 'Tiled dome and arched facade on the finished Bathhouse Row promenade.', facts: ['f-buckstaff', 'f-free-baths-1919'] },
+    bath3: { title: 'Ozark Bathhouse', note: 'Spanish Revival stucco facade along Bathhouse Row during the spa heyday.', facts: ['f-crystal', 'f-pythian'] },
+    bath4: { title: 'Hale Bathhouse', note: 'Masonry architecture shaped by the rebuilding rules after the Great Fire.', facts: ['f-fire-1913', 'f-shingle-ban'] },
+    club: { title: 'Central Avenue Club', note: 'Late-night clubs and music halls glowed along Central Avenue after dusk.', facts: ['f-great-american-spa', 'f-white-stockings'] },
+    hotel: { title: 'Central Avenue Hotel', note: 'Multi-story resort hotels overlooked the Row and drew travelers from across the country.', facts: ['f-arlington-1875', 'f-army-navy'] },
+    court: { title: 'Highway Tourist Court', note: 'Motor travelers arriving for the new reservoirs stopped at roadside courts and barbecue pits.', facts: ['f-mcclards', 'f-mcclards-goat'] },
+    radio: { title: 'Valley Radio Station', note: 'Broadcast music and farm reports carried from downtown across the new lake.', facts: ['f-arlington-1875', 'f-lamar'] },
+  },
+  5: {
+    bath1: { title: 'Superior Bathhouse', note: 'A brick Bathhouse Row landmark standing beside the busy mid-century highway.', facts: ['f-lamar', 'f-course'] },
+    bath2: { title: 'Quapaw Bathhouse', note: 'Domed Bathhouse Row landmark welcoming both spa visitors and highway tourists.', facts: ['f-buckstaff', 'f-free-baths-1919'] },
+    bath3: { title: 'Ozark Bathhouse', note: 'Historic Bathhouse Row facade looking out over Central Avenue.', facts: ['f-redistribution', 'f-polio'] },
+    bath4: { title: 'Hale Bathhouse', note: 'Historic masonry bathhouse standing along the park promenade.', facts: ['f-mcmath', 'f-mclaughlin'] },
+    drivein: { title: 'Central Avenue Drive-In', note: 'Neon marquees and highway diners lined the approach into mid-century Hot Springs.', facts: ['f-mcclards', 'f-kths'] },
+    motel: { title: 'Avenue Motor Hotel', note: 'Mid-century motor hotels catered to families driving in for the mountain lakes.', facts: ['f-blakely', 'f-200-islands', 'f-three-sisters'] },
+    zoo: { title: 'Trained Animal Show', note: 'Roadside attractions on Central Avenue drew traveling families beyond the baths.', facts: ['f-breland', 'f-skinner', 'f-gator-farm'] },
+  },
+  6: {
+    brewery: { title: 'Superior Bathhouse Brewery', note: 'The historic Superior Bathhouse now brews craft beer using thermal spring water.', facts: ['f-superior', 'f-140'] },
+    spa: { title: 'Quapaw Baths & Spa', note: 'Restored thermal pools beneath the Quapaw Bathhouse dome.', facts: ['f-quapaw-spa', 'f-buckstaff', 'f-desegregated'] },
+    center: { title: 'Ozark Cultural Center', note: 'The Ozark Bathhouse now serves as a National Park cultural and art space.', facts: ['f-ozark', 'f-register-1974', 'f-visitor-center'] },
+    hale: { title: 'Hotel Hale', note: 'The restored Hale Bathhouse welcomes overnight guests with thermal mineral tubs.', facts: ['f-hale', 'f-fordyce-1962', 'f-baths-1979'] },
+    market: { title: 'Downtown Farmers\' Market', note: 'Local growers gather downtown beside historic Central Avenue traditions.', facts: ['f-tubs', 'f-tubs-2006', 'f-bridge-street'] },
+  },
+};
+export const buildingPlaque = (ch, bId) => (BUILDING_PLAQUES[ch] && BUILDING_PLAQUES[ch][bId]) || null;

@@ -379,6 +379,7 @@ export function interactAt(gm, x, y) {
       return { shop: true };
     }
     if (b.place === 'mill' && S.ch === 2) return mill(gm);
+    if (D.buildingPlaque(S.ch, b.id)) return { sign: `plaque:${S.ch}:${b.id}` };
     if (b.label) { toast(gm, `${titleCase(b.label)}.`); return { done: true }; }
     return null;
   }

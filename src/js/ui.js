@@ -120,6 +120,8 @@ export function describeTargetAction(gm) {
     if (b.id === 'farmhouse') return { action: 'talk', text: 'Go to bed' };
     if (b.place === 'store' || b.place === 'tradeCamp') return { action: 'talk', text: sim.shopOpen(S) ? `Shop: ${D.SHOPS[S.ch].name}` : 'Shop (closed now)' };
     if (b.place === 'mill' && S.ch === 2) return { action: 'talk', text: 'Grind corn at the mill' };
+    const plaque = D.buildingPlaque(S.ch, b.id);
+    if (plaque) return { action: 'talk', text: `Read plaque: ${plaque.title}` };
   }
   const o = sim.objAt(gm, t.x, t.y);
   if (o) {
@@ -623,6 +625,18 @@ const ERA_NOTICE = {
 };
 export function signScreen(kind, gm) {
   const ch = gm?.S?.ch || 1;
+  if (typeof kind === 'string' && kind.startsWith('plaque:')) {
+    const [, chStr, bId] = kind.split(':');
+    const pCh = +chStr || ch;
+    const pl = D.buildingPlaque(pCh, bId);
+    if (pl) {
+      show(`<div class="panel" style="max-width:34rem">${head(pl.title)}
+        <p class="muted small">Historic Plaque · Chapter ${pCh} (${D.CHAPTERS[pCh].year})</p>
+        <p class="small">${esc(pl.note)}</p>
+        ${pl.facts.map(factHtml).join('')}</div>`);
+      return;
+    }
+  }
   if (kind === 'quarry') {
     show(`<div class="panel" style="max-width:34rem">${head('The old quarry')}
       <p class="muted small">A heritage site. Please leave it as you found it: nothing here may be dug or taken.</p>
@@ -649,7 +663,7 @@ export function signScreen(kind, gm) {
   } else {
     show(`<div class="panel" style="max-width:34rem">${head('The hot springs')}
       <p class="muted small">Steam rises where the water meets the air: the "Valley of Vapors."</p>
-      ${D.SPRING_FACTS.map(factHtml).join('')}
+      ${D.springFactsFor(ch).map(factHtml).join('')}
       <p class="small">Fill empty jugs here for hot spring water. The soak pool is just down the slope.</p></div>`);
   }
 }
