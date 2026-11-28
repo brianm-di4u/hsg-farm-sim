@@ -1240,6 +1240,11 @@
    "h": 84,
    "w": 18
   },
+  "lamp-post-oil": {
+   "file": "px/32/lamp-post-oil.png",
+   "h": 61,
+   "w": 13
+  },
   "lamp-sodium": {
    "file": "px/32/lamp-sodium.png",
    "h": 53,
@@ -1267,8 +1272,8 @@
   },
   "prop-fund": {
    "file": "px/32/prop-fund.png",
-   "h": 50,
-   "w": 42
+   "h": 48,
+   "w": 44
   },
   "prop-hut": {
    "file": "px/32/prop-hut.png",
@@ -1297,8 +1302,8 @@
   },
   "prop-stand": {
    "file": "px/32/prop-stand.png",
-   "h": 56,
-   "w": 50
+   "h": 50,
+   "w": 56
   },
   "rock": {
    "file": "px/32/rock.png",
@@ -1337,18 +1342,18 @@
   },
   "street-car26a": {
    "file": "px/32/street-car26a.png",
-   "h": 36,
-   "w": 66
+   "h": 45,
+   "w": 82
   },
   "street-car55a": {
    "file": "px/32/street-car55a.png",
-   "h": 31,
-   "w": 68
+   "h": 38,
+   "w": 82
   },
   "street-car55b": {
    "file": "px/32/street-car55b.png",
-   "h": 30,
-   "w": 68
+   "h": 37,
+   "w": 82
   },
   "street-carriage": {
    "file": "px/32/street-carriage.png",
@@ -1357,8 +1362,8 @@
   },
   "street-coupe31": {
    "file": "px/32/street-coupe31.png",
-   "h": 35,
-   "w": 66
+   "h": 45,
+   "w": 82
   },
   "street-hitch": {
    "file": "px/32/street-hitch.png",
@@ -1367,8 +1372,8 @@
   },
   "street-hydrant": {
    "file": "px/32/street-hydrant.png",
-   "h": 44,
-   "w": 24
+   "h": 22,
+   "w": 16
   },
   "street-planter": {
    "file": "px/32/street-planter.png",
@@ -1377,8 +1382,8 @@
   },
   "street-sedan31": {
    "file": "px/32/street-sedan31.png",
-   "h": 36,
-   "w": 66
+   "h": 46,
+   "w": 82
   },
   "street-umbrella": {
    "file": "px/32/street-umbrella.png",

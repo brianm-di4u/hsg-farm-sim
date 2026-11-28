@@ -110,4 +110,116 @@ export const tests = [
       await t.shot('w2-b18-ch3-brick-farmhouse-snow');
     },
   },
+  {
+    name: 'W3-S3-02 human-scale props: oil lamp posts apart from door lanterns, squat hydrant, stand and kiosk sprites, full-size cars, reed keep-out, no clipping passers-by',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 3, { at: 'town', time: 660, day: 2, weather: 'clear' });
+      await waitArt(t);
+      const art = await t.page.evaluate(async (fn) => {
+        const cars = ['street-car55a', 'street-car55b', 'street-car26a', 'street-sedan31', 'street-coupe31'];
+        const SP = await (0, eval)(fn)(['street-hydrant', 'prop-stand', 'prop-fund', 'lamp-post-oil', 'lamp-lantern', 'deco-modelA', ...cars]);
+        let sat = 0;
+        const hy = SP['street-hydrant'];
+        for (let i = 0; i < hy.d.length; i += 4) {
+          if (!hy.d[i + 3]) continue;
+          const r = hy.d[i] / 255, g = hy.d[i + 1] / 255, b = hy.d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+          sat = Math.max(sat, mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)));
+        }
+        const PA = window.__vovScene.PA, u = window.__vovScene.R.u;
+        const post = PA.lampSprite('lantern', u), door = PA.lampSprite('door', u);
+        return {
+          size: Object.fromEntries(Object.entries(SP).map(([n, s]) => [n, s && [s.w, s.h]])), cars, hydrantSat: +sat.toFixed(3),
+          lampArt: { door: PA.lampArt('door'), lantern: PA.lampArt('lantern') }, postH: post && post.c.height, doorH: door && door.c.height,
+          propImg: { stand: PA.PROP_IMG.stand, fund: PA.PROP_IMG.fund },
+          townDeco: Object.fromEntries([4, 5, 6].map((ch) => [ch, PA.TOWN_DECO[ch].filter(([n]) => cars.includes(n))])),
+        };
+      }, SPRITES.toString());
+      const person = 48; // a 1.5-tile chibi figure, in art px
+      t.expect(art.size['street-hydrant'][0] <= 16 && art.size['street-hydrant'][1] <= 24, `street-hydrant repacked squat, knee-high (${art.size['street-hydrant']})`);
+      t.expect(art.hydrantSat <= 0.45, `street-hydrant keeps its <= 45% S cap (${art.hydrantSat})`);
+      t.equal(art.lampArt.door, 'lamp-lantern', 'door lanterns draw the small bracket lantern');
+      t.equal(art.lampArt.lantern, 'lamp-post-oil', 'Ch 3 street posts draw their own oil lamp post');
+      t.expect(art.size['lamp-post-oil'][1] >= 56 && art.size['lamp-post-oil'][1] > person, `oil lamp post clears a person's head (${art.size['lamp-post-oil']} vs a ${person} px figure)`);
+      t.expect(art.postH === art.size['lamp-post-oil'][1] && art.doorH === art.size['lamp-lantern'][1], `posts and door lanterns are drawn at their packed size (post ${art.postH}, door ${art.doorH})`);
+      t.equal(art.size['prop-stand'], [56, 50], 'placed stand has its own 56x50 sprite');
+      t.expect(art.size['prop-fund'][0] === 44 && art.size['prop-fund'][1] <= 50, `Maurice fund kiosk is a grounded 44 px sprite (${art.size['prop-fund']})`);
+      t.equal(art.propImg, { stand: 'prop-stand', fund: 'prop-fund' }, 'stand and fund draw their prop-* sprites');
+      for (const c of art.cars) t.expect(art.size[c][0] === 82 && art.size[c][1] >= 36 && art.size[c][1] <= 48, `${c} is a full-size ~82x42 car like the Model A (${art.size[c]} vs ${art.size['deco-modelA']})`);
+      t.expect(Object.values(art.townDeco).flat().every(([, , , w]) => w >= 2.5), `TOWN_DECO cars are laid out 2.5+ tiles wide (${JSON.stringify(art.townDeco)})`);
+
+      // One door lantern per door: the farmhouse no longer spawns a second lamp (cc0285f), and none in Ch 2-3 doubles.
+      for (const ch of [2, 3]) {
+        await chapter(t, ch, { at: 'farmDoor', time: 660 });
+        const dup = await t.page.evaluate(() => { const L = window.__vovApp.gm.world.lamps.filter((l) => l.door); const keys = L.map((l) => `${Math.round(l.x * 4)},${Math.round(l.y * 4)}`); return { farm: L.filter((l) => l.bId === 'farmhouse').length, dupes: keys.length - new Set(keys).size }; });
+        t.expect(dup.farm === 1 && dup.dupes === 0, `Ch ${ch}: one farmhouse door lantern and no stacked door lamps (${JSON.stringify(dup)})`);
+      }
+      // Yard centerpieces block x=9..11, y=9..10 and keep the y=12..13 lane open (CD-WF1-08).
+      for (const ch of [2, 4, 5, 6]) {
+        await chapter(t, ch, { at: 'farmDoor', time: 660 });
+        const yard = await t.page.evaluate(() => { const b = (x, y) => window.__game.act('blocked', x, y); return { solid: [9, 10, 11].every((x) => b(x, 9) && b(x, 10)), lane: [9, 10, 11].every((x) => !b(x, 12) && !b(x, 13)) }; });
+        t.expect(yard.solid && yard.lane, `Ch ${ch}: yard centerpiece is solid inside x=9..11, y=9..10 and the y=12..13 lane is open (${JSON.stringify(yard)})`);
+      }
+      // Shore reeds keep 2 rows and a tile clear of the parked car by the creek.
+      for (const ch of [4, 5, 6]) {
+        await chapter(t, ch, { at: 'town', time: 600, day: 2, weather: 'clear' });
+        await waitArt(t);
+        await t.game('act', 'teleport', 26, 21, 'up');
+        await t.game('act', 'render');
+        const spear = await t.page.evaluate((ch) => {
+          const PA = window.__vovScene.PA, R = window.__vovScene.R;
+          const cars = PA.TOWN_DECO[ch].filter(([n]) => /^street-(car|sedan|coupe)/.test(n));
+          return (R.lastScatter || []).filter((e) => cars.some(([, dx, dy, dw]) => e.x >= Math.floor(dx - dw / 2) - 1 && e.x <= Math.floor(dx + dw / 2) + 1 && e.y >= Math.floor(dy - 0.05) - 2 && e.y <= Math.floor(dy - 0.05) + 1));
+        }, ch);
+        t.equal(spear.length, 0, `Ch ${ch}: no shore reeds inside a parked car's keep-out (${JSON.stringify(spear)})`);
+        if (ch === 5) { await t.waitFrames(3); await t.shot('w2-b18-ch5-car-by-creek'); }
+      }
+      // Passers-by never overlap one another (or the props, world.test) across a walking cycle.
+      for (const ch of [2, 3, 5, 6]) {
+        await chapter(t, ch, { at: 'town', time: 600 });
+        await t.waitForStable();
+        await t.game('act', 'teleport', 37, 25, 'down');
+        const hits = await t.page.evaluate(() => {
+          const R = window.__vovScene.R, P = window.__vovScene.FOLK_PEER, out = [];
+          for (let ms = 0; ms <= 30000; ms += 250) {
+            window.__game.act('clock', ms);
+            const f = R.lastFolk || [];
+            for (let i = 0; i < f.length; i++) for (let j = i + 1; j < f.length; j++) if (Math.abs(f[i].x - f[j].x) < P.rx && Math.abs(f[i].y - f[j].y) < P.ry) out.push({ ms, a: f[i].id, b: f[j].id });
+          }
+          window.__game.act('clock', null);
+          return out;
+        });
+        t.equal(hits.length, 0, `Ch ${ch}: zero passers-by overlapping each other (${JSON.stringify(hits.slice(0, 3))})`);
+      }
+      // Captures: the 1886 boulevard posts, the Ch 5 hydrant corner, the Ch 6 kiosk and a placed stand.
+      await chapter(t, 3, { at: 'town', time: 660 });
+      await waitArt(t);
+      await t.game('act', 'teleport', 33, 16, 'up');
+      await t.waitFrames(3);
+      await t.shot('w2-b18-ch3-oil-lamp-posts');
+      await chapter(t, 5, { at: 'town', time: 660 });
+      await waitArt(t);
+      await t.game('act', 'teleport', 45, 17, 'up');
+      await t.waitFrames(3);
+      await t.shot('w2-b18-ch5-hydrant');
+      await t.game('act', 'teleport', 47, 29, 'up');
+      await t.waitFrames(3);
+      await t.shot('w2-b18-ch5-east-car');
+      await chapter(t, 6, { at: 'town', time: 660 });
+      await waitArt(t);
+      await t.game('act', 'teleport', 35, 15, 'up');
+      await t.waitFrames(3);
+      await t.shot('w2-b18-ch6-fund-kiosk');
+      await chapter(t, 5, { at: 'farmDoor', time: 660 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'stand', n: 1 }] });
+      await t.game('act', 'teleport', 19, 15, 'up');
+      await t.game('act', 'selectItem', 'stand');
+      await t.game('act', 'use');
+      t.equal((await t.game('act', 'objAt', 19, 14))?.t, 'stand', 'roadside stand placed');
+      await t.game('act', 'closeAll');
+      await t.game('act', 'teleport', 17, 16, 'up');
+      await t.waitFrames(3);
+      await t.shot('w2-b18-placed-stand');
+    },
+  },
 ];

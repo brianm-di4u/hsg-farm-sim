@@ -349,7 +349,7 @@ export function draw(gm, ui) {
   }
   for (const l of gm.world.lamps) {
     if (l.door && l.k === 'lantern' && inView(Math.floor(l.x), Math.floor(l.y))) {
-      const sp = PA.lampSprite('lantern', u * 0.62);
+      const sp = PA.lampSprite('door', u); // the small bracket lantern, at its own size (no 0.62 sub-draw)
       if (sp) { const lx = (l.x + 0.75) * u, ly = (l.y + 0.55) * u; list.push({ y: l.y + 0.55, d: () => ctx.drawImage(sp.c, lx + sp.ox, ly + sp.oy) }); }
     }
     if (!(l.post || l.k === 'fire') || !inView(Math.floor(l.x), Math.floor(l.y))) continue;
@@ -900,9 +900,11 @@ function scatter(gm, list, ctx, sx0, sy0, sx1, sy1, u) {
   if (S.weather === 'snow' || sim.season(S) === 'wi') return;
   const g = gm.world.g, at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? -1 : g[y * W + x]);
   const water = (v) => v === G.WATER || v === G.DEEP;
+  // Keep-out round each yard/town prop (W3-S3-02): its whole width plus a tile each side, two rows above its base row
+  // (a parked car or cart rises up to a tile and a half) and one below, so shore reeds never spear a car.
   const taken = new Set([...(PA.DECO[S.ch] || []), ...(PA.STREET_PROPS[S.ch] || [])].flatMap(([, dx, dy, dw]) => {
-    const out = [];
-    for (let oy = -1; oy <= 1; oy++) for (const ox of [-1, 0, 1]) out.push(Math.floor(dx + ox * dw * 0.5) + ',' + (Math.floor(dy - 0.05) + oy));
+    const out = [], by = Math.floor(dy - 0.05);
+    for (let ty = by - 2; ty <= by + 1; ty++) for (let tx = Math.floor(dx - dw / 2) - 1; tx <= Math.floor(dx + dw / 2) + 1; tx++) out.push(tx + ',' + ty);
     return out;
   }));
   for (let y = Math.max(1, sy0); y <= Math.min(H - 2, sy1); y++) for (let x = Math.max(1, sx0); x <= Math.min(W - 2, sx1); x++) {
@@ -1934,6 +1936,8 @@ export function folkShirtsFor(ch) {
   return pool.map((c) => muteColor(c, 0.14, 0.42));
 }
 export { outlineOf, colorHsl, sameHueFamily, muteColor };
+// Two figures closer than this (tiles) overlap: half a body width either side, and a head over the other's feet.
+export const FOLK_PEER = Object.freeze({ rx: 0.8, ry: 0.9 });
 function townsfolk(gm, now) {
   const S = gm.S, key = `${S.ch}|${S.seed}`;
   if (!R.folk || R.folk.key !== key) {
@@ -1961,6 +1965,7 @@ function townsfolk(gm, now) {
   for (const f of gm.world.fixed) {
     if (f.t === 'fund' || f.t === 'sign') props.push({ x: f.x + 0.5, y: f.y + 0.9, rx: 0.95, ry: 0.78 });
   }
+  const placed = [];
   for (const w of R.folk.list) {
     const len = w.x1 - w.x0, t = R.reduced ? w.off * len : (now / 1000) * w.speed + w.off * len, ph = ((t % (2 * len)) + 2 * len) % (2 * len);
     w.x = w.x0 + (ph < len ? ph : 2 * len - ph); w.face = ph < len ? 'right' : 'left'; w.step = t * 4.5;
@@ -1970,8 +1975,13 @@ function townsfolk(gm, now) {
     for (const o of obs) { const dx = Math.abs(w.x - o.x), dy = w.y0 - o.y; if (dx < 1.8 && Math.abs(dy) < 1.6) w.y += (dy >= 0 ? 1 : -1) * 1.4 * (1 - dx / 1.8); }
     for (const l of posts) { const dx = Math.abs(w.x - l.x), dy = w.y - (l.y + 0.05); if (dx < 0.8 && Math.abs(dy) < 0.6) w.y += (dy >= 0 ? 1 : -1) * (0.6 - Math.abs(dy)); } // and step round lamp posts
     for (const p of props) { const dx = Math.abs(w.x - p.x), dy = w.y - p.y; if (dx < p.rx && Math.abs(dy) < p.ry) w.y += (dy >= 0 ? 1 : -1) * (p.ry - Math.abs(dy) + 0.14); }
+    // Peers (W3-S3-02): two passers-by never walk through each other. One that meets an earlier, visible neighbour on
+    // its row steps to the side, and stays out of sight if that would still overlap a peer or a prop.
+    for (const o of placed) { const dx = Math.abs(w.x - o.x), dy = w.y - o.y; if (dx < FOLK_PEER.rx && Math.abs(dy) < FOLK_PEER.ry) w.y += (dy >= 0 ? 1 : -1) * (FOLK_PEER.ry - Math.abs(dy) + 0.05); }
     for (const p of props) if (Math.abs(w.x - p.x) < p.rx - 0.12 && Math.abs(w.y - p.y) < p.ry - 0.1) w.hide = true;
     for (const o of obs) if (Math.abs(w.x - o.x) < 0.95 && Math.abs(w.y - o.y) < 1.3) w.hide = true; // a figure is 1.5 tiles tall
+    for (const o of placed) if (Math.abs(w.x - o.x) < FOLK_PEER.rx && Math.abs(w.y - o.y) < FOLK_PEER.ry) w.hide = true;
+    if (!w.hide) placed.push(w);
   }
   R.lastFolk = R.folk.list.filter((w) => !w.hide).map((w) => ({ id: w.id, x: w.x, y: w.y, shirt: w.look.shirt, muted: !!w.look.muted }));
   return R.folk.list.filter((w) => !w.hide);

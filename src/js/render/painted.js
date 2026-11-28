@@ -191,7 +191,7 @@ export function treeSprite(kind, sea, u, x = 0, y = 0, snow = false) {
 // cabin of Ch 1's ezraHome and hut2. In the pixel style every prop-* is drawn at its packed size, so PROP's widths
 // below only size the painted-style fallback.
 export const PROP_IMG = { hut: 'prop-hut', stand: 'prop-stand', chest: 'prop-chest', sprinkler: 'prop-sprinkler', drip: 'prop-drip', fence: 'prop-fence', fund: 'prop-fund' };
-const PROP = { hut: 1.7, stand: 1.4, chest: 0.85, sprinkler: 0.7, drip: 0.75, fence: 1.0, fund: 0.85, rock: 0.95, outcrop: 1.05, crystal: 0.78, tuft: 0.85, bin: 1.0, trough: 1.5, sign: 1.0, campfire: 1.05, bush: 1.0 };
+const PROP = { hut: 1.7, stand: 1.75, chest: 0.85, sprinkler: 0.7, drip: 0.75, fence: 1.0, fund: 1.4, rock: 0.95, outcrop: 1.05, crystal: 0.78, tuft: 0.85, bin: 1.0, trough: 1.5, sign: 1.0, campfire: 1.05, bush: 1.0 };
 // Integer-grid variety (W3-S4-04): rock, tuft and bush draw one cell of a packed variant strip (tools/pack-px.py
 // STRIPS), picked per tile by (x*7 + y*13) % N, never a runtime tint or rescale (CD-WF3-04). On snow days tufts use
 // the frost-dusted strip, so the blocking tufts stay visible (CD-WF2-05); bushes take their frosted strip (W3-S2-05).
@@ -300,7 +300,13 @@ export function animalSprite(kind, face, u) {
   const [w, h] = size(name, (ANIMAL_W[kind] || 1) * u);
   return { c: scaled(name, w, h, face === 'left'), ox: -Math.floor(w / 2), oy: -h };
 }
-const LAMP = { lantern: ['lamp-lantern', 0.62], gas: ['lamp-gas', 0.5], neon: ['lamp-deco', 0.95], sodium: ['lamp-sodium', 0.62], led: ['lamp-led', 0.5], fire: ['campfire', 1.0] };
+// Lamps by kind, each drawn at its own width from this table, never at a caller-scaled u (W3-S3-02, CD-WF3-05). The
+// door lantern and the 1886 street post are separate sprites: 'door' is the small bracket lantern lamp-lantern (14x31)
+// hung beside Ch 2-3 doors, and 'lantern' street posts are lamp-post-oil (13x61), taller than a person, so passers-by
+// clear it. Both once shared lamp-lantern, and the door's 0.62 x 0.62 sub-draw made the size survey
+// (art-src/px-sizes.json) record it at 0.38 and pack the Ch 3 boulevard posts as waist-high 14x31 stumps.
+const LAMP = { door: ['lamp-lantern', 0.38], lantern: ['lamp-post-oil', 0.4], gas: ['lamp-gas', 0.5], neon: ['lamp-deco', 0.95], sodium: ['lamp-sodium', 0.62], led: ['lamp-led', 0.5], fire: ['campfire', 1.0] };
+export const lampArt = (kind) => (LAMP[kind] || [null])[0];
 export function lampSprite(kind, u) {
   const e = LAMP[kind];
   if (!e || !img(e[0])) return null;
@@ -320,13 +326,15 @@ export const DECO = {
   5: [['deco-tractor', 10.0, 10.9, 2.4], ['deco-haybale', 8.9, 8.8, 1.2], ['deco-barrels', 1.0, 16.6, 1.1]],
   6: [['deco-greenhouse', 10.0, 10.9, 2.6], ['deco-beehives', 8.9, 8.8, 1.2], ['deco-raisedbeds', 1.0, 17.0, 1.9]],
 };
-// Town: vehicles and street furniture in the lots at the ends of the blocks, out of the walking lines.
+// Town: vehicles and street furniture in the lots at the ends of the blocks, out of the walking lines. Parked cars are
+// full-size 82 px sprites like the farm's Model A (2.55 tiles, W3-S3-02); the creek-side one sits at x 25.3 so its
+// wheels stay on the bank (x >= 24), and the east one at 50.2 clears the Row C corner house (x < 49).
 export const TOWN_DECO = {
   2: [['street-buggy', 25.0, 19.4, 2.0], ['street-hitch', 25.0, 26.4, 1.2], ['deco-barrels', 49.9, 26.4, 1.1]],
   3: [['street-carriage', 25.0, 19.4, 2.0], ['street-buggy', 49.9, 26.4, 2.0], ['street-hitch', 25.0, 26.4, 1.2], ['street-bench', 25.0, 12.5, 1.1]],
-  4: [['street-sedan31', 25.0, 19.4, 2.0], ['street-coupe31', 49.9, 26.4, 2.0], ['street-bench', 25.0, 26.4, 1.1], ['street-planter', 25.0, 12.5, 1.0]],
-  5: [['street-car55a', 25.0, 19.4, 2.05], ['street-car55b', 49.9, 26.4, 2.05], ['street-hydrant', 25.0, 26.4, 0.7], ['street-bench', 25.0, 12.5, 1.1]],
-  6: [['street-car26a', 25.0, 19.4, 2.0], ['street-umbrella', 49.9, 26.4, 1.3], ['street-bikes', 25.0, 26.4, 1.2], ['street-planter', 25.0, 12.5, 1.0]],
+  4: [['street-sedan31', 25.3, 19.4, 2.55], ['street-coupe31', 50.2, 26.4, 2.55], ['street-bench', 25.0, 26.4, 1.1], ['street-planter', 25.0, 12.5, 1.0]],
+  5: [['street-car55a', 25.3, 19.4, 2.55], ['street-car55b', 50.2, 26.4, 2.55], ['street-hydrant', 25.0, 26.4, 0.7], ['street-bench', 25.0, 12.5, 1.1]],
+  6: [['street-car26a', 25.3, 19.4, 2.55], ['street-umbrella', 49.9, 26.4, 1.3], ['street-bikes', 25.0, 26.4, 1.2], ['street-planter', 25.0, 12.5, 1.0]],
 };
 for (const ch of Object.keys(TOWN_DECO)) DECO[ch].push(...TOWN_DECO[ch]);
 // Pixel style: street furniture beside the lamp posts (x 27, 33, 41, 47 on the y 14.9 and 21.9 sidewalks), by era,

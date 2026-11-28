@@ -198,6 +198,9 @@
  "lamp-led": [
   0.5
  ],
+ "lamp-post-oil": [
+  0.4
+ ],
  "lamp-sodium": [
   0.62
  ],
@@ -224,31 +227,31 @@
   2
  ],
  "street-car26a": [
-  2
+  2.5
  ],
  "street-car55a": [
-  2.05
+  2.5
  ],
  "street-car55b": [
-  2.05
+  2.5
  ],
  "street-carriage": [
   2
  ],
  "street-coupe31": [
-  2
+  2.5
  ],
  "street-hitch": [
   1.2
  ],
  "street-hydrant": [
-  0.7
+  0.45
  ],
  "street-planter": [
   1
  ],
  "street-sedan31": [
-  2
+  2.5
  ],
  "street-umbrella": [
   1.3
