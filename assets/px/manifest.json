@@ -730,11 +730,6 @@
    "h": 24,
    "w": 37
   },
-  "deco-barrow": {
-   "file": "px/32/deco-barrow.png",
-   "h": 22,
-   "w": 34
-  },
   "deco-beehives": {
    "file": "px/32/deco-beehives.png",
    "h": 27,
@@ -743,11 +738,6 @@
   "deco-bush": {
    "file": "px/32/deco-bush.png",
    "h": 26,
-   "w": 31
-  },
-  "deco-flowers": {
-   "file": "px/32/deco-flowers.png",
-   "h": 16,
    "w": 31
   },
   "deco-greenhouse": {
@@ -770,20 +760,10 @@
    "h": 20,
    "w": 44
   },
-  "deco-milkcans": {
-   "file": "px/32/deco-milkcans.png",
-   "h": 22,
-   "w": 23
-  },
   "deco-modelA": {
    "file": "px/32/deco-modelA.png",
    "h": 42,
    "w": 82
-  },
-  "deco-plow": {
-   "file": "px/32/deco-plow.png",
-   "h": 22,
-   "w": 40
   },
   "deco-pump": {
    "file": "px/32/deco-pump.png",
@@ -804,11 +784,6 @@
    "file": "px/32/deco-rocks.png",
    "h": 18,
    "w": 31
-  },
-  "deco-rowboat": {
-   "file": "px/32/deco-rowboat.png",
-   "h": 25,
-   "w": 56
   },
   "deco-scarecrow": {
    "file": "px/32/deco-scarecrow.png",
@@ -844,11 +819,6 @@
    "file": "px/32/icon-axe.png",
    "h": 32,
    "w": 24
-  },
-  "icon-basket": {
-   "file": "px/32/icon-basket.png",
-   "h": 32,
-   "w": 29
   },
   "icon-bass": {
    "file": "px/32/icon-bass.png",
@@ -1024,11 +994,6 @@
    "file": "px/32/icon-jug.png",
    "h": 32,
    "w": 29
-  },
-  "icon-key": {
-   "file": "px/32/icon-key.png",
-   "h": 32,
-   "w": 28
   },
   "icon-milk": {
    "file": "px/32/icon-milk.png",

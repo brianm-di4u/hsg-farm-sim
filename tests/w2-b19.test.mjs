@@ -3,7 +3,9 @@
 //    x=9..11 y=9..10 from W2-S3-01 / W1-S5-01, crossroads signposts from W2-S5-01).
 // 2. Plaque and nook text (W2-S5-02, W1-S5-04, W2-S5-03; CD-WF0-05): unsupported history removed, citations on topic,
 //    and no in-world sign quotes a source (USGS, the Park Service, the Encyclopedia of Arkansas) before it existed.
+// 3. Orphan sprites (W2-P-N02 side effect, W3-S5-04 gate): the unused deco-* dressing and icon-basket/icon-key retired.
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import * as D from '../src/js/sim/data.js';
 import { chapter, holdKey } from './helpers.mjs';
 
@@ -140,6 +142,32 @@ export const tests = [
       t.expect(s.almanacIds.includes('f-143') && !s.almanacIds.includes('f-700000'), 'Ch 2 slope sign logs f-143 but not the Park Service f-700000');
       s = await readAt(4, 51, 13, 'up');
       t.expect(s.almanacIds.includes('f-700000'), 'Ch 4 slope sign logs the Park Service f-700000');
+    },
+  },
+  {
+    name: 'W2-B19 orphan sprites retired: only the pack-time strip parents remain unreferenced at runtime',
+    viewports: ['desktop'],
+    async run(t) {
+      const game = new URL('../', import.meta.url);
+      const RETIRED = ['deco-barrow', 'deco-flowers', 'deco-milkcans', 'deco-plow', 'deco-rowboat', 'icon-basket', 'icon-key'];
+      const man = JSON.parse(fs.readFileSync(new URL('assets/px/manifest.json', game), 'utf8'))['32'];
+      const pxMan = JSON.parse(fs.readFileSync(new URL('art-src/px-manifest.json', game), 'utf8')).assets;
+      for (const n of RETIRED) {
+        t.expect(!fs.existsSync(new URL(`assets/px/32/${n}.png`, game)) && !man[n] && !pxMan[n], `${n} is gone from assets/px/32, manifest.json and art-src/px-manifest.json`);
+      }
+      // check-pipeline: parity holds, and every PNG still flagged unreferenced is a STRIPS cell pack-px.py builds from.
+      const { spawnSync } = await import('node:child_process');
+      const r = spawnSync(process.execPath, ['tools/check-pipeline.mjs', '--only', 'orphans,px32_parity', '--json'], { cwd: fileURLToPath(game), encoding: 'utf8' });
+      const gates = Object.fromEntries(JSON.parse(r.stdout).gates.map((g) => [g.id, g]));
+      t.expect(gates.px32_parity.passed, `px32_parity passes (${gates.px32_parity.failures.join('; ')})`);
+      const left = ((gates.orphans.failures[0] || '').split(': ')[1] || '').split(', ').filter(Boolean);
+      const pack = fs.readFileSync(new URL('tools/pack-px.py', game), 'utf8');
+      const strips = (pack.match(/^STRIPS = \{[\s\S]*?\}\s*(#.*)?$/m) || [''])[0];
+      t.expect(left.length <= 2, `at most 2 unreferenced PNGs left (was 9; wave base 6): ${left.join(', ') || 'none'}`);
+      for (const n of left) t.expect(strips.includes(`'${n}'`), `${n} is a pack-time STRIPS parent in tools/pack-px.py`);
+      // The running game's manifest no longer lists them.
+      const live = await t.page.evaluate(() => Object.keys(ART_MANIFEST_PX['32']));
+      for (const n of RETIRED) t.expect(!live.includes(n), `${n} not in the built page's ART_MANIFEST_PX`);
     },
   },
 ];

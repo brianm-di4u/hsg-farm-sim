@@ -63,7 +63,10 @@ FAMILY = [('tex-', dict(colors=10, smooth=3, outline='none')),
 SKIP = ('chars-',)
 # Retired sprites nothing in src/ draws (W3-S4-02): never packed again, even though their sources remain in the
 # archived painted set or art.json.
-RETIRED = {'icon-seedsack', 'prop-bench', 'prop-pump', 'street-car26b'}
+RETIRED = {'icon-seedsack', 'prop-bench', 'prop-pump', 'street-car26b',
+           # W2-B19-hotfix: farm dressing W2-P-N02 stopped scattering, and two icons no item uses. deco-rocks and
+           # deco-bush stay: STRIPS builds rock-v / bush-v from their packed PNGs (the only copies at T=32).
+           'deco-barrow', 'deco-flowers', 'deco-milkcans', 'deco-plow', 'deco-rowboat', 'icon-basket', 'icon-key'}
 TIERS = (32,)  # the only shipped pixel tier (CD-WF3-04)
 # Inventory icons (W3-P-N02, CD-WF3-05): packed for the UI, never at world-drop or overlay widths from
 # art-src/px-sizes.json. Each icon is sized so its longest side is at most ICON_MAX art px (outline included), so the
@@ -72,8 +75,7 @@ ICON_MAX = 32
 # Pixel-only images (no painted counterpart): generated sources in art-src/px-gen/, width in tiles.
 EXTRA = {'prop-springbox': 0.85, 'prop-springdisplay': 1.15, 'prop-pool': 2.3,
          # loop 7 farm and shore dressing (batch-10)
-         'deco-stump': 0.8, 'deco-rocks': 0.9, 'deco-logs': 1.3, 'deco-bush': 0.9, 'deco-flowers': 0.9, 'deco-barrow': 1.0,
-         'deco-plow': 1.2, 'deco-reeds': 0.75, 'deco-rowboat': 1.7, 'deco-milkcans': 0.65}  # character atlases: the character pipeline renders these natively
+         'deco-stump': 0.8, 'deco-rocks': 0.9, 'deco-logs': 1.3, 'deco-bush': 0.9, 'deco-reeds': 0.75}  # character atlases: the character pipeline renders these natively
 
 
 def match(table, name):
