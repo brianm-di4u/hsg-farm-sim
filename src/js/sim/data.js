@@ -83,8 +83,8 @@ export const CROPS = {
   beans:      { name: 'Beans', seasons: ['sp', 'su'], days: 4, regrow: 2, seed: 10, sell: 8, ch: [1, 2], ic: ['pod', '#6aa84a', '#3a6a2a'] },
   squash:     { name: 'Squash', seasons: ['su', 'fa'], days: 5, regrow: 0, seed: 10, sell: 26, ch: [1], ic: ['gourd', '#e09a2a', '#6a8a3a'] },
   wheat:      { name: 'Wheat', seasons: ['sp', 'fa'], days: 4, regrow: 0, seed: 8, sell: 22, ch: [2, 3, 6], ic: ['grain', '#d8b25a', '#a8823a'] },
-  potato:     { name: 'Potato', seasons: ['sp'], days: 5, regrow: 0, seed: 14, sell: 36, ch: [2, 3], ic: ['root', '#b08a5a', '#5c8a3a'] },
-  cabbage:    { name: 'Cabbage', seasons: ['sp', 'fa', 'wi'], days: 6, regrow: 0, seed: 18, sell: 44, ch: [2, 3], ic: ['head', '#8ac46a', '#4a7a3a'] },
+  potato:     { name: 'Potato', seasons: ['sp'], days: 5, regrow: 0, seed: 14, sell: 34, ch: [2, 3], ic: ['root', '#b08a5a', '#5c8a3a'] },
+  cabbage:    { name: 'Cabbage', seasons: ['sp', 'fa', 'wi'], days: 6, regrow: 0, seed: 18, sell: 43, ch: [2, 3], ic: ['head', '#8ac46a', '#4a7a3a'] },
   tomato:     { name: 'Tomato', seasons: ['su', 'fa'], days: 6, regrow: 3, seed: 24, sell: 26, ch: [3, 4], ic: ['round', '#d8402a', '#3a7a2a'] },
   strawberry: { name: 'Strawberry', seasons: ['sp', 'su'], days: 5, regrow: 3, seed: 26, sell: 28, ch: [3], ic: ['berry', '#e0303a', '#3a8a3a'] },
   sweetpotato:{ name: 'Sweet potato', seasons: ['su', 'fa'], days: 6, regrow: 0, seed: 22, sell: 60, ch: [4], ic: ['root', '#c8602a', '#5c8a3a'] },
@@ -101,7 +101,7 @@ export const CROPS = {
 };
 // Game price scale by chapter: an item's listed price is for its first chapter (`base`); later
 // chapters pay more for the same thing (wheat in 2026 sells for more than wheat in 1871).
-export const CHAPTER_PRICE = [1, 1, 1.25, 1.65, 2.2, 3.0, 4.0];
+export const CHAPTER_PRICE = [1, 1, 1.25, 1.6, 2.2, 3.0, 4.0];
 
 // ---------- items ----------
 // kind: tool | seed | crop | forage | fish | product | material | craft | food | placeable
@@ -152,16 +152,16 @@ export const ITEMS = {
 
 // Fish: water kinds creek / lake. ch = chapters. sell game prices.
 export const FISH = {
-  bream: { name: 'Bream', w: ['creek', 'lake'], ch: [1, 2, 3, 4, 5, 6], seasons: SEASONS, sell: 4, p: 5, ic: ['fish', '#c8a040', '#3a6a8a'] },
-  catfish: { name: 'Channel catfish', w: ['creek', 'lake'], ch: [1, 2, 3, 4, 5, 6], seasons: ['sp', 'su', 'fa'], sell: 9, p: 3, ic: ['fish', '#7a7a6a', '#4a4a3a'] },
-  gar: { name: 'Gar', w: ['creek'], ch: [1, 2, 3], seasons: ['su', 'fa'], sell: 14, p: 1.5, ic: ['fish', '#8a9a6a', '#4a5a3a'] },
-  drum: { name: 'Freshwater drum', w: ['creek'], ch: [1, 2, 3], seasons: ['sp', 'su', 'fa', 'wi'], sell: 7, p: 2, ic: ['fish', '#b8b8a8', '#6a6a5a'] },
-  bass: { name: 'Largemouth bass', w: ['lake'], ch: [4, 5, 6], seasons: SEASONS, sell: 14, p: 3, ic: ['fish', '#5a8a3a', '#2a4a2a'] },
-  crappie: { name: 'White crappie', w: ['lake'], ch: [4, 5, 6], seasons: ['wi', 'sp', 'fa'], sell: 10, p: 3, ic: ['fish', '#d8d8c8', '#5a6a5a'] },
-  whitebass: { name: 'White bass', w: ['lake'], ch: [4, 5, 6], seasons: ['sp', 'su'], sell: 11, p: 2, ic: ['fish', '#e8e8e0', '#7a8a9a'] },
-  striper: { name: 'Striped bass', w: ['lake'], ch: [5, 6], seasons: ['fa', 'wi', 'sp'], sell: 26, p: 1, ic: ['fish', '#c8d0d8', '#3a3a4a'] },
-  walleye: { name: 'Walleye', w: ['lake'], ch: [5, 6], seasons: ['wi', 'sp'], sell: 22, p: 1, ic: ['fish', '#c8b048', '#6a5a2a'] },
-  trout: { name: 'Rainbow trout', w: ['creek'], ch: [6], seasons: ['fa', 'wi'], sell: 18, p: 2, ic: ['fish', '#a8c8a0', '#d8607a'] },
+  bream: { name: 'Bream', w: ['creek', 'lake'], ch: [1, 2, 3, 4, 5, 6], seasons: SEASONS, sell: 3, p: 5, ic: ['fish', '#c8a040', '#3a6a8a'] },
+  catfish: { name: 'Channel catfish', w: ['creek', 'lake'], ch: [1, 2, 3, 4, 5, 6], seasons: ['sp', 'su', 'fa'], sell: 7, p: 3, ic: ['fish', '#7a7a6a', '#4a4a3a'] },
+  gar: { name: 'Gar', w: ['creek'], ch: [1, 2, 3], seasons: ['su', 'fa'], sell: 11, p: 1.5, ic: ['fish', '#8a9a6a', '#4a5a3a'] },
+  drum: { name: 'Freshwater drum', w: ['creek'], ch: [1, 2, 3], seasons: ['sp', 'su', 'fa', 'wi'], sell: 6, p: 2, ic: ['fish', '#b8b8a8', '#6a6a5a'] },
+  bass: { name: 'Largemouth bass', w: ['lake'], ch: [4, 5, 6], seasons: SEASONS, sell: 11, p: 3, ic: ['fish', '#5a8a3a', '#2a4a2a'] },
+  crappie: { name: 'White crappie', w: ['lake'], ch: [4, 5, 6], seasons: ['wi', 'sp', 'fa'], sell: 8, p: 3, ic: ['fish', '#d8d8c8', '#5a6a5a'] },
+  whitebass: { name: 'White bass', w: ['lake'], ch: [4, 5, 6], seasons: ['sp', 'su'], sell: 9, p: 2, ic: ['fish', '#e8e8e0', '#7a8a9a'] },
+  striper: { name: 'Striped bass', w: ['lake'], ch: [5, 6], seasons: ['fa', 'wi', 'sp'], sell: 21, p: 1, ic: ['fish', '#c8d0d8', '#3a3a4a'] },
+  walleye: { name: 'Walleye', w: ['lake'], ch: [5, 6], seasons: ['wi', 'sp'], sell: 18, p: 1, ic: ['fish', '#c8b048', '#6a5a2a'] },
+  trout: { name: 'Rainbow trout', w: ['creek'], ch: [6], seasons: ['fa', 'wi'], sell: 14, p: 2, ic: ['fish', '#a8c8a0', '#d8607a'] },
 };
 for (const [id, f] of Object.entries(FISH)) ITEMS[id] = { name: f.name, kind: 'fish', sell: f.sell, energy: 12, ic: f.ic };
 for (const [id, c] of Object.entries(CROPS)) {
@@ -461,10 +461,10 @@ export const QUESTS = [
   { id: 'c1-quarry', ch: 1, title: 'The old quarry', desc: 'Read the sign at the old quarry pits on the ridge. Leave the site as you found it.', type: 'visit', place: 'quarry', reward: { money: 10 }, facts: ['c-archaeology', 'f-novaculite-quarries'] },
   { id: 'c1-friend', ch: 1, title: 'Friend of the creek', desc: 'Reach 2 hearts with Josiah.', type: 'hearts', npc: 'josiah', n: 2, reward: { money: 40 } },
   // Chapter 2
-  { id: 'c2-mill', ch: 2, goal: true, giver: 'corinna', title: 'Grist for the mill', desc: 'Grind corn at the creek mill and bring Corinna 10 cornmeal.', type: 'deliver', items: { cornmeal: 10 }, reward: { money: 200, pts: 15 } },
-  { id: 'c2-shingles', ch: 2, goal: true, giver: 'amos', title: 'Shingles for Valley Street', desc: 'Split 20 shingles from wood and bring them to Amos.', type: 'deliver', items: { shingles: 20 }, reward: { money: 160, pts: 15 } },
-  { id: 'c2-milk', ch: 2, goal: true, title: 'A milk cow', desc: 'Buy a cow at the store, keep her trough full and collect 10 milk.', type: 'collect', item: 'milk', n: 10, reward: { money: 60 } },
-  { id: 'c2-cold', ch: 2, goal: true, giver: 'lucius', title: 'Cold water', desc: 'Fill empty jugs at the cold spring on the north ridge and bring Lucius 6.', type: 'deliver', items: { coldwater: 6 }, reward: { money: 180, pts: 15 }, facts: ['f-bottling-1871', 'f-cold-spring'] },
+  { id: 'c2-mill', ch: 2, goal: true, giver: 'corinna', title: 'Grist for the mill', desc: 'Grind corn at the creek mill and bring Corinna 10 cornmeal.', type: 'deliver', items: { cornmeal: 10 }, reward: { money: 100, pts: 15 } },
+  { id: 'c2-shingles', ch: 2, goal: true, giver: 'amos', title: 'Shingles for Valley Street', desc: 'Split 20 shingles from wood and bring them to Amos.', type: 'deliver', items: { shingles: 20 }, reward: { money: 80, pts: 15 } },
+  { id: 'c2-milk', ch: 2, goal: true, title: 'A milk cow', desc: 'Buy a cow at the store, keep her trough full and collect 10 milk.', type: 'collect', item: 'milk', n: 10, reward: { money: 40 } },
+  { id: 'c2-cold', ch: 2, goal: true, giver: 'lucius', title: 'Cold water', desc: 'Fill empty jugs at the cold spring on the north ridge and bring Lucius 6.', type: 'deliver', items: { coldwater: 6 }, reward: { money: 90, pts: 15 }, facts: ['f-bottling-1871', 'f-cold-spring'] },
   { id: 'c2-earn', ch: 2, goal: true, title: 'A paying farm', desc: 'Earn $3,000 from sales this chapter.', type: 'earn', n: 3000, reward: { money: 0 } },
   { id: 'c2-capital', ch: 2, title: 'Capital for a summer', desc: 'Ask Corinna about the war years.', type: 'hearts', npc: 'corinna', n: 2, reward: { money: 40 }, facts: ['f-capital-1862'] },
   // Chapter 3

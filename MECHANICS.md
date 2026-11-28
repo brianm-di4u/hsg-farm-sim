@@ -107,10 +107,12 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
 - **Forage:** each morning the day's RNG places 4–7 forage items on ridge/forest tiles by season and
   chapter (hickory nuts and acorns in fall, wild greens in spring, pine knots any season, quartz in
   ridge nodes). Trees regrow from stumps after 7 days; rocks respawn on the ridge weekly.
-- **Fishing:** Use the rod facing water → a cast (4 energy). A bite comes after 1.0–3.5 s (game RNG); 35%
-  of casts come back empty. On a bite a "!" appears and the player has 0.6 s (0.9 s with the timing
-  assist) to press Use. Success picks a
-  fish from the water's table (creek, lake, deep lake) by chapter and season, weighted. Miss = nothing.
+- **Fishing:** Use the rod facing water → a cast (4 energy). Each day/period spawns 2–4 visible water-ripple
+  hotspot tiles per water zone (creek, and lake from Ch. 4): ripple casts guarantee 0% empty casts, faster
+  bites (0.75–2.0 s), and boosted rare-species odds. Calm open water has a 1.0–3.5 s bite window and a 15%
+  empty-cast rate that refunds 2 energy on a dry cast. On a bite a "!" appears and the player has 0.6 s
+  (0.9 s with the timing assist) to press Use. Success picks a fish from the water's table (creek, lake) by
+  chapter and season, weighted (morning before 11:00 and creek-bridge proximity boost channel catfish). Miss = nothing.
 - **Livestock (lite):** Chapters 2–6 add one animal type (cow, cow, goat, hen, hen). A pen holds up to 4.
   Each morning an animal that was fed (feed in the trough: hay from the scythe or bought feed) and is
   happy produces its product (milk, goat milk, egg) next to the trough; petting (Use) once a day adds
@@ -128,7 +130,7 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
 - **Shipping bin:** items put in the bin are sold at their `sell` price overnight; the morning summary
   lists them. NPC orders (quests) pay a premium.
 - **Prices** are game prices, labelled as such in Help. An item's listed price is for its first
-  chapter; later chapters scale farm goods by a chapter factor (1, 1.25, 1.65, 2.2, 3.0, 4.0) and wild
+  chapter; later chapters scale farm goods by a chapter factor (1, 1.25, 1.6, 2.2, 3.0, 4.0) and wild
   goods (fish, forage, raw materials) by its square root. Balance targets live in PRD §9 and are checked by
   `tools/balance.mjs`, which runs these same modules.
 

@@ -14,13 +14,14 @@ export const key = (x, y) => x + ',' + y;
 const DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 // ---------- creation ----------
+export { isWater };
 export function newGame(opts = {}) {
   const seed = (opts.seed ?? 1) >>> 0;
   const S = {
     v: VERSION, seed, ch: 0, day: 0, totalDays: 0, time: D.DAY_START, tick: 0, weather: 'clear',
     money: 0, energy: D.MAX_ENERGY, maxEnergy: D.MAX_ENERGY, rs: hash(seed, 'run') | 0,
     player: { x: 4.5, y: 13.9, face: 'down', moving: false, walk: 0 }, sel: 0, inv: new Array(INV_SIZE).fill(null), jug: 0,
-    soil: {}, crops: {}, objs: {}, forage: {}, animals: [], trough: 0, penOut: {}, chest: new Array(INV_SIZE).fill(null),
+    soil: {}, crops: {}, objs: {}, forage: {}, ripples: {}, ripplePeriod: 0, animals: [], trough: 0, penOut: {}, chest: new Array(INV_SIZE).fill(null),
     npcs: {}, quests: {}, chapterEarned: 0, bin: [], cstats: null, stats: { shipped: 0, earned: 0, caught: 0, harvested: 0 },
     almanac: [], flags: {}, houseStyle: null, soakDay: -1, fishing: null, autoPath: null, summary: null,
     passOut: false, finished: false, chaptersReached: [1], log: [],
@@ -33,6 +34,9 @@ export function newGame(opts = {}) {
 export function attach(S) {
   const gm = { S, world: null, nav: makeNav(), navVersion: 0, events: [] };
   rebuildWorld(gm);
+  S.ripples = S.ripples || {};
+  S.ripplePeriod = S.ripplePeriod ?? (S.time >= 720 ? 1 : 0);
+  if (!Object.keys(S.ripples).length) spawnRipples(gm, S.ripplePeriod);
   return gm;
 }
 
@@ -58,7 +62,7 @@ export function enterChapter(gm, ch, opts = {}) {
   else S.money += Math.round(C.startMoney / 2); // a family gift at each new generation (game)
   S.energy = S.maxEnergy;
   S.houseStyle = null;
-  S.crops = {}; S.soil = {}; S.forage = {}; S.animals = []; S.trough = 0; S.penOut = {};
+  S.crops = {}; S.soil = {}; S.forage = {}; S.ripples = {}; S.ripplePeriod = 0; S.animals = []; S.trough = 0; S.penOut = {};
   S.quests = {}; S.chapterEarned = 0; S.cstats = emptyCstats(); S.fishing = null; S.autoPath = null; S.passOut = false;
   // Keep placed farm objects (fences, chests, sprinklers) from earlier chapters; huts and stands retire.
   const kept = {};
@@ -228,6 +232,8 @@ export function tick(gm, input = {}) {
   if (S.tick >= D.TICKS_PER_MIN) {
     S.tick = 0; S.time++;
     if (S.time >= D.DAY_END) { sleep(gm, { passOut: true }); return; }
+    const rp = S.time >= 720 ? 1 : 0;
+    if (rp !== S.ripplePeriod) spawnRipples(gm, rp);
     visitCheck(gm);
   }
   movePlayer(gm, input);
@@ -632,6 +638,44 @@ export function eat(gm, id) {
 }
 
 // ---------- fishing ----------
+export const isRipple = (S, x, y) => !!(S.ripples && S.ripples[key(x, y)]);
+export function spawnRipples(gm, period = 0) {
+  const S = gm.S;
+  S.ripples = {};
+  S.ripplePeriod = period;
+  const r = stream(S.seed, 'ripples', S.ch, S.day, period);
+  const zones = S.ch >= 4 ? ['creek', 'lake'] : ['creek'];
+  const reachable = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !blocked(gm, x + dx, y + dy));
+  for (const zone of zones) {
+    const cands = [];
+    for (let y = 7; y < H - 1; y++) {
+      if (zone === 'creek' && y > 32) continue;
+      for (let x = 1; x < W - 1; x++) {
+        const g = ground(gm, x, y);
+        if (!isWater(g) || gm.world.special[key(x, y)] || waterKind(gm, x, y) !== zone) continue;
+        if (reachable(x, y)) cands.push([x, y]);
+      }
+    }
+    if (!cands.length) continue;
+    // Fisher-Yates shuffle with the deterministic period sub-stream.
+    for (let i = cands.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd(r) * (i + 1));
+      const tmp = cands[i]; cands[i] = cands[j]; cands[j] = tmp;
+    }
+    const want = Math.min(cands.length, ri(r, 2, 4));
+    const minDist = zone === 'lake' ? 4 : 3;
+    const chosen = [];
+    for (const pt of cands) {
+      if (chosen.length >= want) break;
+      if (chosen.every(([cx, cy]) => Math.abs(cx - pt[0]) + Math.abs(cy - pt[1]) >= minDist)) chosen.push(pt);
+    }
+    for (const pt of cands) {
+      if (chosen.length >= want) break;
+      if (!chosen.some(([cx, cy]) => cx === pt[0] && cy === pt[1])) chosen.push(pt);
+    }
+    for (const [x, y] of chosen) S.ripples[key(x, y)] = zone;
+  }
+}
 function cast(gm, x, y) {
   const S = gm.S, g = ground(gm, x, y);
   if (!isWater(g) || gm.world.special[key(x, y)]) { toast(gm, 'Cast into the creek or the lake.'); return { none: true }; }
@@ -639,8 +683,10 @@ function cast(gm, x, y) {
   const tbl = fishTable(S.ch, water, season(S));
   if (!tbl.length || !tbl.every(([id]) => canFit(S, [[id, 1]]))) return packFull(gm);
   if (!spend(gm, 'rod')) return { none: true };
-  const biteAt = ri(S, 60, 210);
-  S.fishing = { phase: 'wait', t: 0, biteAt, win: S.assist ? 54 : 36, water, x, y, empty: rnd(S) < 0.35 };
+  const ripple = isRipple(S, x, y);
+  const biteAt = ripple ? ri(S, 45, 120) : ri(S, 60, 210);
+  const empty = ripple ? false : rnd(S) < 0.15;
+  S.fishing = { phase: 'wait', t: 0, biteAt, win: S.assist ? 54 : 36, water, x, y, empty, ripple };
   sound(gm, 'cast');
   return { done: true };
 }
@@ -649,7 +695,12 @@ function fishTick(gm) {
   if (!f) return;
   f.t++;
   if (f.phase === 'wait' && f.t >= f.biteAt) {
-    if (f.empty) { S.fishing = null; toast(gm, 'Nothing is biting. Cast again.'); return; }
+    if (f.empty) {
+      S.energy = Math.min(S.maxEnergy, S.energy + 2);
+      S.fishing = null;
+      toast(gm, 'Nothing is biting. (+2 energy back)');
+      return;
+    }
     f.phase = 'bite'; sound(gm, 'bite'); emit(gm, 'bite');
   }
   else if (f.phase === 'bite' && f.t > f.biteAt + f.win) { S.fishing = null; toast(gm, 'It got away.'); sound(gm, 'nope'); }
@@ -659,7 +710,7 @@ export function reel(gm) {
   if (!f) return { none: true };
   if (f.phase === 'wait') { S.fishing = null; toast(gm, 'Too early. Wait for the bobber to dip.'); return { done: true }; }
   const savedRs = S.rs;
-  const id = rollFish(S, f.water);
+  const id = rollFish(S, f.water, { x: f.x, y: f.y, ripple: !!f.ripple });
   if (!canFit(S, [[id, 1]])) { S.rs = savedRs; S.fishing = null; return packFull(gm); }
   S.fishing = null;
   addItem(S, id, 1);
@@ -672,11 +723,25 @@ export function reel(gm) {
 export function fishTable(ch, water, sea) {
   return Object.entries(D.FISH).filter(([, f]) => f.ch.includes(ch) && f.w.includes(water) && f.seasons.includes(sea));
 }
-function rollFish(S, water) {
+export function fishWeights(S, water, opts = {}) {
   const t = fishTable(S.ch, water, season(S));
-  const tot = t.reduce((a, [, f]) => a + f.p, 0);
+  const morning = S.time < 660;
+  const nearBridge = water === 'creek' && opts.y != null && (Math.abs(opts.y - 13) <= 2 || Math.abs(opts.y - 27) <= 2);
+  return t.map(([id, f]) => {
+    let w = f.p;
+    if (opts.ripple && f.p <= 2) w *= 2.0;
+    if (id === 'catfish') {
+      if (morning) w *= 1.75;
+      if (nearBridge) w *= 1.6;
+    }
+    return [id, w];
+  });
+}
+export function rollFish(S, water, opts = {}) {
+  const t = fishWeights(S, water, opts);
+  const tot = t.reduce((a, [, w]) => a + w, 0);
   let r = rnd(S) * tot;
-  for (const [id, f] of t) { r -= f.p; if (r <= 0) return id; }
+  for (const [id, w] of t) { r -= w; if (r <= 0) return id; }
   return t[t.length - 1][0];
 }
 
@@ -1024,6 +1089,7 @@ export function startDay(gm, first) {
     for (let i = 0; i < 4; i++) { const x = ri(rr, 25, 50), y = ri(rr, 1, 6), k = key(x, y); if (ground(gm, x, y) === G.FOREST && !S.objs[k] && !S.forage[k]) S.objs[k] = { t: rnd(rr) < 0.5 ? 'outcrop' : 'rock', hp: 3 }; }
   }
   gm.navVersion++;
+  spawnRipples(gm, 0);
   for (const n of Object.values(S.npcs)) { n.path = null; n.placeArrived = null; }
   // Put people where their schedule says at dawn.
   for (const [id, n] of Object.entries(S.npcs)) {

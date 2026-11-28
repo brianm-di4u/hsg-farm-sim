@@ -169,6 +169,97 @@ export const tests = [
     },
   },
   {
+    name: 'fishing ripples, dry-cast refund, and morning bridge catfish',
+    async run(t) {
+      // 1. Deterministic 2-4 ripple hotspots per water zone (Ch 1 creek; Ch 4 creek + lake) and period refresh.
+      await chapter(t, 1, { at: 'creek', time: 480 });
+      let s = await t.state();
+      const creek1 = s.ripples.filter((r) => r.water === 'creek');
+      t.expect(creek1.length >= 2 && creek1.length <= 4, `Ch 1 spawns 2-4 creek ripples (${creek1.length})`);
+      const rip = creek1[0];
+      // Stand on a walkable neighbor facing the ripple tile.
+      const stand = await t.page.evaluate(({ rx, ry }) => {
+        const gm = window.__vovApp.gm;
+        const dirs = [[-1, 0, 'right'], [1, 0, 'left'], [0, -1, 'down'], [0, 1, 'up']];
+        for (const [dx, dy, face] of dirs) {
+          const sx = rx + dx, sy = ry + dy;
+          if (!window.__game.act('blocked', sx, sy)) return { x: sx, y: sy, face };
+        }
+        return null;
+      }, { rx: rip.x, ry: rip.y });
+      t.expect(stand, `ripple (${rip.x},${rip.y}) has a walkable casting spot`);
+      await t.game('act', 'teleport', stand.x, stand.y, stand.face);
+      await t.game('act', 'selectItem', 'rod');
+      t.equal(await t.game('act', 'describe'), 'Fish the ripples', 'prompt identifies ripple hotspot');
+      await t.shot('26b-fishing-ripples');
+
+      // 2. Ripple casts guarantee 0% empty rate and faster bites (45-120 ticks).
+      for (let i = 0; i < 12; i++) {
+        await t.game('setState', { energy: 100 });
+        await t.page.keyboard.press('Space'); await t.game('step', 1);
+        s = await t.state();
+        t.expect(s.fishing && s.fishing.ripple === true, 'cast into ripple flags ripple=true');
+        t.equal(s.fishing.empty, false, 'ripple cast guarantees 0% empty rate');
+        t.expect(s.fishing.biteAt >= 45 && s.fishing.biteAt <= 120, `ripple biteAt ${s.fishing.biteAt} in 45..120`);
+        s = await t.stepUntil((st) => !st.fishing || st.fishing.phase === 'bite', { max: 140, chunk: 5 });
+        t.expect(s.fishing && s.fishing.phase === 'bite', 'ripple cast always bites cleanly');
+        await t.page.keyboard.press('Space'); await t.game('step', 1);
+      }
+
+      // 3. Period shift at 12:00 refreshes ripples deterministically; Ch 4 spawns both creek and lake ripples.
+      const morningKeys = creek1.map((r) => `${r.x},${r.y}`).sort().join('|');
+      await t.game('setState', { time: 719 });
+      await t.game('step', 20);
+      s = await t.state();
+      const afternoonKeys = s.ripples.filter((r) => r.water === 'creek').map((r) => `${r.x},${r.y}`).sort().join('|');
+      t.expect(s.ripples.length >= 2 && s.ripples.length <= 4, 'afternoon period keeps 2-4 creek ripples');
+      t.expect(afternoonKeys !== morningKeys, 'ripples refresh at noon period transition');
+
+      await chapter(t, 4, { at: 'lake', time: 480 });
+      s = await t.state();
+      const ch4Creek = s.ripples.filter((r) => r.water === 'creek');
+      const ch4Lake = s.ripples.filter((r) => r.water === 'lake');
+      t.expect(ch4Creek.length >= 2 && ch4Creek.length <= 4, `Ch 4 spawns 2-4 creek ripples (${ch4Creek.length})`);
+      t.expect(ch4Lake.length >= 2 && ch4Lake.length <= 4, `Ch 4 spawns 2-4 lake ripples (${ch4Lake.length})`);
+
+      // 4. Calm open water: dry cast refunds 2 energy (net -2 instead of -4).
+      await chapter(t, 1, { at: 'creek', time: 840 });
+      const calmTile = await t.page.evaluate(() => {
+        const S = window.__vovApp.gm.S;
+        for (let y = 14; y <= 26; y++) {
+          if (!S.ripples[`22,${y}`] && !window.__game.act('blocked', 21, y)) return { x: 22, y };
+        }
+        return { x: 22, y: 18 };
+      });
+      await t.game('act', 'teleport', calmTile.x - 1, calmTile.y, 'right');
+      await t.game('act', 'selectItem', 'rod');
+      await t.game('setState', { energy: 100 });
+      await t.page.keyboard.press('Space'); await t.game('step', 1);
+      s = await t.state();
+      t.equal(s.energy, 96, 'casting spends 4 energy upfront');
+      t.equal(s.fishing.ripple, false, 'calm tile cast has ripple=false');
+      await t.page.evaluate(() => { window.__vovApp.gm.S.fishing.empty = true; window.__vovApp.gm.S.fishing.biteAt = 5; });
+      await t.game('step', 10);
+      s = await t.state();
+      t.equal(s.fishing, null, 'dry cast finishes');
+      t.equal(s.energy, 98, 'dry cast refunds 2 energy (net -2)');
+      t.expect(s.toasts.some((x) => /Nothing is biting/.test(x) && /\+2 energy/.test(x)), 'dry cast toast notes 2-energy refund');
+
+      // 5. Morning (< 11:00) and creek-bridge proximity (y=13 / y=27) boost Channel Catfish weight, and ripples boost rare species.
+      await t.game('setState', { time: 840 });
+      const wAfternoonMid = Object.fromEntries(await t.game('act', 'fishWeights', 'creek', { y: 20, ripple: false }));
+      const wAfternoonBridge = Object.fromEntries(await t.game('act', 'fishWeights', 'creek', { y: 14, ripple: false }));
+      const wRippleMid = Object.fromEntries(await t.game('act', 'fishWeights', 'creek', { y: 20, ripple: true }));
+      await t.game('setState', { time: 480 });
+      const wMorningMid = Object.fromEntries(await t.game('act', 'fishWeights', 'creek', { y: 20, ripple: false }));
+      const wMorningBridge = Object.fromEntries(await t.game('act', 'fishWeights', 'creek', { y: 26, ripple: false }));
+      t.expect(wMorningMid.catfish > wAfternoonMid.catfish, 'morning (< 11:00) boosts Channel Catfish weight');
+      t.expect(wAfternoonBridge.catfish > wAfternoonMid.catfish, 'creek-bridge proximity (y=13/27) boosts Channel Catfish weight');
+      t.expect(wMorningBridge.catfish > wMorningMid.catfish && wMorningBridge.catfish > wAfternoonBridge.catfish, 'morning + bridge stack for Channel Catfish');
+      t.expect(wRippleMid.drum > wAfternoonMid.drum, 'ripple cast boosts rare species (p <= 2) weight');
+    },
+  },
+  {
     name: 'livestock',
     async run(t) {
       await chapter(t, 2, { at: 'store', time: 600, money: 2000 });

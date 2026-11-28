@@ -890,6 +890,53 @@ function waterFx(ctx, gm, sx0, sy0, sx1, sy1, u, now) {
       ctx.beginPath(); ctx.moveTo(gx - r * 2.2, gy); ctx.lineTo(gx, gy - r * 0.7); ctx.lineTo(gx + r * 2.2, gy); ctx.lineTo(gx, gy + r * 0.7); ctx.closePath(); ctx.fill();
     }
   }
+  // Fishing ripple hotspots: 2-4 deterministic concentric cyan/white rings per water zone.
+  const ripples = gm.S.ripples;
+  if (ripples) for (const k of Object.keys(ripples)) {
+    const [x, y] = k.split(',').map(Number);
+    if (x < sx0 - 1 || x > sx1 + 1 || y < sy0 - 1 || y > sy1 + 1) continue;
+    const cx = (x + 0.5) * u, cy = (y + 0.52) * u;
+    const seed = noise(x, y, 173);
+    if (PX.on) {
+      const X = Math.round(cx), Y = Math.round(cy);
+      const phases = R.reduced ? [0.3, 0.72] : [((now / 1100 + seed) % 1), ((now / 1100 + seed + 0.5) % 1)];
+      for (const ph of phases) {
+        const rx = Math.max(3, Math.round(u * (0.14 + ph * 0.30)));
+        const ry = Math.max(2, Math.round(rx * 0.56));
+        const hw = Math.max(2, rx - 2);
+        // Subtle dark water-trough under-rim for contrast against bright creek pebbles.
+        ctx.globalAlpha = R.reduced ? 0.65 : Math.max(0.35, (1 - ph * 0.55) * 0.7);
+        ctx.fillStyle = '#14445a';
+        ctx.fillRect(X - hw, Y + ry + 1, hw * 2 + 1, 1);
+        ctx.fillRect(X - hw, Y - ry + 1, hw * 2 + 1, 1);
+        ctx.globalAlpha = R.reduced ? 0.95 : Math.max(0.55, (1 - ph * 0.45));
+        ctx.fillStyle = ph < 0.45 ? '#ffffff' : '#7fe8ff';
+        ctx.fillRect(X - hw, Y - ry, hw * 2 + 1, 1);
+        ctx.fillRect(X - hw, Y + ry, hw * 2 + 1, 1);
+        ctx.fillRect(X - rx, Y - (ry >> 1), 1, Math.max(1, ry));
+        ctx.fillRect(X + rx, Y - (ry >> 1), 1, Math.max(1, ry));
+        ctx.fillRect(X - rx + 1, Y - ry + 1, 1, 1);
+        ctx.fillRect(X + rx - 1, Y - ry + 1, 1, 1);
+        ctx.fillRect(X - rx + 1, Y + ry - 1, 1, 1);
+        ctx.fillRect(X + rx - 1, Y + ry - 1, 1, 1);
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(X - 1, Y, 3, 1);
+      ctx.fillRect(X, Y - 1, 1, 3);
+    } else {
+      const phases = R.reduced ? [0.35, 0.75] : [((now / 1100 + seed) % 1), ((now / 1100 + seed + 0.5) % 1)];
+      ctx.lineWidth = Math.max(1, u * 0.045);
+      for (const ph of phases) {
+        const rx = u * (0.14 + ph * 0.32), ry = rx * 0.55;
+        ctx.globalAlpha = R.reduced ? 0.85 : Math.max(0.2, (1 - ph) * 0.95);
+        ctx.strokeStyle = ph < 0.45 ? '#e8fbff' : '#7fe8ff';
+        ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, 7); ctx.stroke();
+      }
+      ctx.globalAlpha = 0.9; ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.5, u * 0.05), 0, 7); ctx.fill();
+    }
+  }
   ctx.restore();
 }
 

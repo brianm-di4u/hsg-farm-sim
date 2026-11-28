@@ -113,6 +113,8 @@ export function describeTarget(gm) {
   if (c && sim.isRipe(c)) return `Harvest ${D.CROPS[c.id].name.toLowerCase()}`;
   if (S.forage[k]) return `Pick up ${D.itemName(S.forage[k]).toLowerCase()}`;
   if (sp === 'hotspring' || sp === 'cold') { const sel = sim.selected(S); return sel && sel.id === 'emptyjug' ? 'Fill the jug' : sp === 'hotspring' ? 'Read about the springs' : 'Cold spring (fill empty jugs)'; }
+  const sel = sim.selected(S);
+  if (sel && sel.id === 'rod' && sim.isWater(sim.ground(gm, t.x, t.y)) && !sp) return sim.isRipple(S, t.x, t.y) ? 'Fish the ripples' : 'Cast line';
   return '';
 }
 
