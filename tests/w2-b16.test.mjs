@@ -21,8 +21,11 @@ export const tests = [
     name: 'W2-S1-12 Day-1 funnel: gate arrival, selected-item nameplate above #hotbar, amber-x invalid hoe bracket',
     viewports: ['desktop', 'mobile'],
     async run(t) {
-      // 1. Day 1 of Chapter 1: Ada on the (4,14) garden gate facing cleared tillable (4,15), Hoe in hand.
-      await chapter(t, 1);
+      // 1. Day 1 of Chapter 1 (a real new game, past its intro card): Ada on the (4,14) garden gate facing
+      // cleared tillable (4,15), Hoe in hand.
+      await t.seed(7);
+      await t.game('newGame', { seed: 7, paused: true });
+      await t.game('act', 'closeAll');
       await t.waitFrames(2);
       let s = await t.state();
       t.equal(s.player.x, 4.5, 'Day-1 arrival x = 4.5');
