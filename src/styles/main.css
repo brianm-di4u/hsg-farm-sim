@@ -299,6 +299,7 @@ body.hc .toast { background: #000; }
    exactly 1:1 (contain never scales a box-sized icon), crisp at every device-pixel ratio that is a whole number. */
 .px .slot img:not(.pxnum):not(.ic-crop), .px .li img:not(.ic-crop), .px .row img.big { width: 32px; height: 32px; object-fit: contain; }
 .px .slot .ic-seed, .px .li .ic-seed, .px .row .ic-seed.big { width: 32px; height: 32px; }
+.px .row img.big.ic-animal, .px .li img.ic-animal { width: auto; height: auto; } /* shop livestock: the world sprite at its own 1:1 size, never squeezed into the 32 px icon box */
 /* Slot numbers on solid corner chips, so a digit never sits on the icon's pixels. */
 .px .slot .k, .px .slot .n { background: #18140f; color: #f4ecd8; padding: 0 2px; line-height: 1 !important; }
 .px .slot .k { left: 0; top: 0; }
