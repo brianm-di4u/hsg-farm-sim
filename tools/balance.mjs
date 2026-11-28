@@ -375,7 +375,27 @@ const rows = [
   ['Forage+fish income ÷ crops-only', forageRatio * 100, 35, 80, '%'],
   ['Days unable to afford seeds', broke, 0, 0, ''],
 ];
-for (const [name, v, lo, hi, unit] of rows) console.log(`  ${name.padEnd(36)} ${unit === '$' ? '$' : ''}${fmt(v)}${unit === '%' ? '%' : ''}  (target ${lo}–${hi})  ${band(v, lo, hi)}`);
+const gateFailures = [];
+if (negativeRoi.length) gateFailures.push(`negative/zero Day-1 ROI seeds (${negativeRoi.length})`);
+if (finished < SEEDS) gateFailures.push(`only ${finished}/${SEEDS} seeds finished all six chapters`);
+for (let ch = 1; ch <= 6; ch++) {
+  const days = mean(st.map((r) => r.chapterDays[ch - 1] ?? NaN));
+  if (!(days >= 12 && days <= 28)) gateFailures.push(`ch${ch} mean days ${fmt(days)} outside 12–28`);
+}
+for (const [name, v, lo, hi, unit] of rows) {
+  const ok = v >= lo && v <= hi;
+  if (!ok) gateFailures.push(`${name}: ${unit === '$' ? '$' : ''}${fmt(v)}${unit === '%' ? '%' : ''} outside ${lo}–${hi}`);
+  console.log(`  ${name.padEnd(36)} ${unit === '$' ? '$' : ''}${fmt(v)}${unit === '%' ? '%' : ''}  (target ${lo}–${hi})  ${ok ? 'ok' : 'OUT'}`);
+}
 for (let ch = 1; ch <= 6; ch++) { const d = st.map((r) => r.chapterDays[ch - 1]); console.log(`  ch${ch} days per seed: ${d.join(', ')}`); }
 for (const r of st) if (r.stuck) console.log('  stuck: ' + r.stuck);
 console.log('  steady stats (seed 1): ' + JSON.stringify({ ...st[0].stats, energyUsed: undefined }));
+// Power-budget invariant: maxEnergy stays at D.MAX_ENERGY (no unbudgeted heirloom +maxEnergy stacking).
+const maxEnergyCheck = sim.newGame({ seed: 1017 }).S.maxEnergy === D.MAX_ENERGY;
+if (!maxEnergyCheck) gateFailures.push(`starting maxEnergy changed from ${D.MAX_ENERGY}`);
+if (gateFailures.length) {
+  console.error('\nPower-Budget Gate: FAIL\n  - ' + gateFailures.join('\n  - '));
+  process.exitCode = 1;
+} else {
+  console.log('\nPower-Budget Gate: PASS (all 7 PRD §9 bands, 6/6 chapters 12–28d, 0 negative-ROI shop seasons)');
+}

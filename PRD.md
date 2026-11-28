@@ -147,6 +147,14 @@ counts below are for the bot. Results are in REPORT.md.
 | Forage-and-fish-only strategy income ÷ crops-only strategy (mean of chapters) | 35–80% |
 | Days a player can't afford seeds (starting cash, steady) | 0 |
 
+### WF-1 Retrofit Power-Budget Contract (Wave 2 Gate)
+Every Wave 2 mechanic must respect these hard power-budget bounds (`CD-WF1-03`, `W1-P-N05`):
+1. **Commemorative Chronicle heirlooms:** Chapter Chronicle emblems are commemorative only — no `+maxEnergy` or global `+15%` sell-bonus stacking beyond the novaculite whetstone and placed farm infrastructure.
+2. **Single mid-game tool upgrade:** Chapters 3–4 tool progression is capped at ONE clean shop upgrade (the 2-tile Brass-Spout Watering Jug at 2 energy / 20 cap), never a multi-tool sweep.
+3. **Bounded calm-water fishing variance:** Calm open water retains a 15% empty-cast rate with a 2-energy dry-cast refund while deterministic water-ripple hotspots guarantee 0% empty casts, keeping `forage+fish ÷ crops` within 35–80%.
+4. **Non-compounding 3-heart favors:** Neighbor 3-heart favors are bounded to lightweight, non-compounding perks (a single shop/soak discount or one-time gift parcel).
+5. **Executable balance gate:** `node tools/balance.mjs 6` exits non-zero unless 6/6 seeds finish all six chapters, every chapter averages 12–28 days, every shop-sold seed has positive Day-1 ROI across its true consecutive in-season window, and all seven §9 target bands pass.
+
 ## 10. Performance and budgets
 60 fps on a mid-range laptop (headless 1280×800 and 390×844 both ≥ 55 fps in tests), `index.html`
 under 2 MB (target < 400 KB), hooks ready in under 2 s (target < 300 ms), JS heap under 40 MB, zero
