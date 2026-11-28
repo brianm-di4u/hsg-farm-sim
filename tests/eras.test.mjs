@@ -113,7 +113,31 @@ export const tests = [
       t.expect(/through the ages/i.test(txt) && /free play/i.test(txt), 'finale card offers free play');
       await t.shot('55-finale');
       await click(t, 'cardnext');
-      t.equal((await t.state()).ch, 6, 'free play continues in 2026');
+      const post = await t.state();
+      t.equal(post.ch, 6, 'free play continues in 2026');
+      t.equal(post.canTurn, false, 'canTurn is false in Free Play after finishing Ch 6');
+      const hudTxt = await t.page.textContent('#h-quest');
+      t.expect(/Story complete · Free play/.test(hudTxt), `HUD shows Story complete · Free play (${hudTxt.trim()})`);
+      await t.game('scene', 'journal');
+      const jTxt = await t.page.textContent('#screen');
+      t.expect(/Story complete · Free play/.test(jTxt), 'Journal Goals shows Story complete · Free play');
+      await t.game('act', 'closeAll');
+      // Bed modal in Ch 6 Free Play hides 'Sleep and finish the story', defaults focus to Sleep, and sleeps without replaying finale.
+      await t.game('act', 'goto', 'farmDoor', 'up');
+      await t.game('act', 'interact');
+      t.equal((await t.state()).modal, 'bed', 'bed modal opens in Free Play');
+      t.expect(!(await t.page.$('[data-act="sleepturn"]')), 'bed hides Sleep and finish the story in Free Play');
+      const bedFocus = await t.page.evaluate(() => document.activeElement?.dataset?.act || null);
+      t.equal(bedFocus, 'sleep', 'bed defaults focus to Sleep in Free Play');
+      await click(t, 'sleep');
+      let afterSleep = await t.state();
+      t.equal(afterSleep.modal, 'summary', 'Free Play sleep shows morning summary');
+      await click(t, 'cardnext');
+      afterSleep = await t.state();
+      t.equal(afterSleep.modal, null, 'Free Play sleep does not replay closing card or finale');
+      // Direct turnEra() also refuses when S.finished is true.
+      await t.game('act', 'turnEra');
+      t.equal((await t.state()).modal, null, 'turnEra() is a no-op once S.finished is true');
     },
   },
 ];

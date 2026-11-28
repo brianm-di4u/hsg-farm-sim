@@ -283,4 +283,42 @@ export const tests = [
       }
     },
   },
+  {
+    name: 'overnight shipping completes quests on wake-up and quest friendship rewards trigger heart-ups',
+    viewports: ['desktop'],
+    async run(t) {
+      // 1. Overnight bin shipping completes c1-ship immediately on wake-up (sleep() calls checkQuests()).
+      await chapter(t, 1);
+      await t.game('setState', { money: 100, inv: [{ id: 'hoe' }, { id: 'radish', n: 50 }] });
+      await t.game('act', 'ship', 'radish', 50);
+      await t.game('act', 'sleepSkip');
+      let s = await t.state();
+      t.expect(s.quests.find((q) => q.id === 'c1-ship').done, 'c1-ship completes overnight on wake-up');
+      t.equal(s.money, 100 + 50 * 10 + 50, 'shipped total + $50 c1-ship reward credited');
+
+      // 2. Overnight earnings complete c2-earn immediately on wake-up.
+      await chapter(t, 2, { money: 200 });
+      await t.game('setState', { chapterEarned: 2950, inv: [{ id: 'hoe' }, { id: 'wheat', n: 3 }] });
+      await t.game('act', 'ship', 'wheat', 3);
+      await t.game('act', 'sleepSkip');
+      s = await t.state();
+      t.expect(s.quests.find((q) => q.id === 'c2-earn').done, 'c2-earn completes overnight after shipping crosses $3,000');
+
+      // 3. Quest friendship reward (+15 pts) routes through addPts(): triggers heart-up toast and completes c3-trust.
+      await chapter(t, 3, { at: 'bathhouse', time: 600 });
+      await t.game('setState', {
+        npcs: { hattie: { pts: 45, talkDay: 0 } },
+        inv: [{ id: 'hoe' }, { id: 'hotwater', n: 5 }],
+      });
+      await t.game('act', 'talk', 'hattie');
+      s = await t.state();
+      const hattie = s.npcs.find((n) => n.id === 'hattie');
+      t.equal(hattie.pts, 60, 'Hattie reaches 60 pts (3 hearts) from c3-hot +15 reward');
+      t.equal(hattie.hearts, 3, 'Hattie has 3 hearts');
+      t.expect(s.quests.find((q) => q.id === 'c3-hot').done, 'c3-hot completes');
+      t.expect(s.quests.find((q) => q.id === 'c3-trust').done, 'c3-trust completes via addPts() heart-up chain');
+      t.expect(s.toasts.some((x) => /Hattie Coleman: ♥♥♥/.test(x)), 'heart-up celebration toast fires');
+      await t.game('act', 'closeAll');
+    },
+  },
 ];

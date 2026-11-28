@@ -424,7 +424,7 @@ export function dialogScreen(d, gm) {
 }
 export function bedScreen(gm) {
   const S = gm.S;
-  const turn = sim.goalsDone(S);
+  const turn = sim.goalsDone(S) && !S.finished;
   show(`<div class="panel" style="max-width:28rem"><h2>Go to bed?</h2>
     <p>It is ${sim.clock(S)}. Sleeping ends the day: shipped items are paid, crops grow, and the game saves.</p>
     ${turn ? `<p><b>${S.ch === 6 ? 'Every goal of the last chapter is done.' : 'All five goals are done.'}</b> ${S.ch === 6 ? 'You can finish the story tonight.' : `You can turn the era tonight: the farm passes to the next generation in ${D.CHAPTERS[S.ch + 1].year}.`}</p>` : ''}

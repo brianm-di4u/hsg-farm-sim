@@ -51,7 +51,7 @@ export function rebuildWorld(gm) {
   gm.navVersion++;
 }
 
-const emptyCstats = () => ({ planted: 0, shipped: {}, shippedKind: {}, crafted: {}, placed: {}, collected: {}, caught: {}, donated: 0, visited: {}, midpoint: false, homestretch: false, fundStage: 0 });
+const emptyCstats = () => ({ planted: 0, shipped: {}, shippedKind: {}, crafted: {}, placed: {}, collected: {}, caught: {}, donated: 0, visited: {}, midpoint: false, homestretch: false, goalsNotified: false, fundStage: 0 });
 
 export function enterChapter(gm, ch, opts = {}) {
   const S = gm.S;
@@ -63,6 +63,7 @@ export function enterChapter(gm, ch, opts = {}) {
   else S.money += Math.round(C.startMoney / 2); // a family gift at each new generation (game)
   S.energy = S.maxEnergy;
   S.houseStyle = null;
+  S.soakDay = -1;
   S.crops = {}; S.soil = {}; S.forage = {}; S.ripples = {}; S.ripplePeriod = 0; S.animals = []; S.trough = 0; S.penOut = {};
   S.quests = {}; S.chapterEarned = 0; S.cstats = emptyCstats(); S.springDraws = { hot: 0, cold: 0 }; S.fishing = null; S.autoPath = null; S.passOut = false;
   // Keep placed farm objects (fences, chests, sprinklers) from earlier chapters; huts and stands retire.
@@ -408,10 +409,10 @@ function fillJug(gm, out) {
 
 function soak(gm) {
   const S = gm.S;
-  if (S.soakDay === S.day) { toast(gm, 'You already soaked today.'); return { done: true }; }
+  if (S.soakDay === S.totalDays) { toast(gm, 'You already soaked today.'); return { done: true }; }
   const fee = D.SOAK_FEE[S.ch];
   if (S.money < fee) { toast(gm, `A soak costs $${fee} (game price).`); return { done: true }; }
-  S.money -= fee; S.soakDay = S.day;
+  S.money -= fee; S.soakDay = S.totalDays;
   S.energy = Math.min(S.maxEnergy, S.energy + 30);
   sound(gm, 'splash');
   toast(gm, fee ? `A hot soak, $${fee}. +30 energy.` : 'A long hot soak. +30 energy.', 'good');
@@ -1038,10 +1039,10 @@ function completeQuest(gm, q) {
   const S = gm.S;
   S.quests[q.id].done = true; S.quests[q.id].day = S.day;
   if (q.reward.money) credit(gm, q.reward.money);
-  if (q.reward.pts && q.giver) { const n = S.npcs[q.giver]; if (n) n.pts = Math.min(100, n.pts + q.reward.pts); }
   toast(gm, `${q.goal ? 'Goal' : 'Quest'} complete: ${q.title}${q.reward.money ? ` (+$${q.reward.money})` : ''}`, 'quest');
   sound(gm, 'quest');
   if (q.facts && q.facts.length) emit(gm, 'card', { title: q.title, facts: q.facts });
+  if (q.reward.pts && q.giver) addPts(gm, q.giver, q.reward.pts);
   if (q.goal) {
     const goals = goalsFor(S.ch);
     const done = goalsDoneCount(S);
@@ -1055,7 +1056,10 @@ function completeQuest(gm, q) {
       toast(gm, '1 goal left to turn the era!', 'quest');
     }
   }
-  if (goalsDone(S) && !S.finished) emit(gm, 'goals', { ch: S.ch });
+  if (goalsDone(S) && !S.finished && !S.cstats.goalsNotified) {
+    S.cstats.goalsNotified = true;
+    emit(gm, 'goals', { ch: S.ch });
+  }
 }
 export const goalsFor = (ch) => D.QUESTS.filter((q) => q.ch === ch && q.goal);
 export const goalsDoneCount = (S) => goalsFor(S.ch).filter((q) => S.quests[q.id] && S.quests[q.id].done).length;
@@ -1109,7 +1113,8 @@ export function sleep(gm, opts = {}) {
   startDay(gm, false);
   if (opts.passOut) S.energy = Math.round(S.maxEnergy * 0.6);
   S.player.x = 4.5; S.player.y = 13.9; S.player.face = 'down';
-  emit(gm, 'slept', { summary: sum, turn: !!opts.turn });
+  emit(gm, 'slept', { summary: sum, turn: !!opts.turn && !S.finished });
+  checkQuests(gm);
   return sum;
 }
 
@@ -1176,7 +1181,7 @@ export function startDay(gm, first) {
 // Turn the era: the closing card facts come back so the UI can show them.
 export function turnEra(gm) {
   const S = gm.S;
-  if (!goalsDone(S)) return null;
+  if (!goalsDone(S) || S.finished) return null;
   const from = S.ch;
   const closing = D.CHAPTERS[from].closing;
   for (const f of closing) if (!S.almanac.includes(f)) S.almanac.push(f);

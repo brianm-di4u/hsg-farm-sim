@@ -112,4 +112,40 @@ export const tests = [
       await t.shot('24-low-energy');
     },
   },
+  {
+    name: 'soakDay tracks totalDays and does not leak across chapters',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 1);
+      // Advance to Ch 1 Day 2 (totalDays = 2) and soak at the hot pool.
+      await t.game('act', 'sleepSkip');
+      await t.game('act', 'sleepSkip');
+      await t.game('setState', { energy: 40 });
+      await t.game('act', 'goto', 'soak', 'up');
+      await t.game('act', 'interact');
+      let s = await t.state();
+      t.equal(s.day, 2, 'Ch 1 day is 2');
+      t.equal(s.totalDays, 2, 'totalDays is 2');
+      t.equal(s.energy, 70, 'Ch 1 Day 2 soak restores +30 energy');
+      await t.game('act', 'interact');
+      s = await t.state();
+      t.equal(s.energy, 70, 'second soak on same day still blocked');
+
+      // Turn to Ch 2 and reach matching per-chapter day = 2 (totalDays = 4).
+      await t.game('act', 'completeGoals');
+      await t.game('act', 'turnEra');
+      await t.game('act', 'endWipe');
+      await t.game('act', 'closeAll');
+      await t.game('act', 'sleepSkip');
+      await t.game('act', 'sleepSkip');
+      await t.game('setState', { energy: 40 });
+      await t.game('act', 'goto', 'soak', 'up');
+      await t.game('act', 'interact');
+      s = await t.state();
+      t.equal(s.ch, 2, 'in Chapter 2');
+      t.equal(s.day, 2, 'matching per-chapter day = 2');
+      t.equal(s.totalDays, 4, 'totalDays = 4 differs from Ch 1 soak day');
+      t.equal(s.energy, 70, 'soaking on Ch 2 Day 2 succeeds instead of being blocked by Ch 1 Day 2');
+    },
+  },
 ];

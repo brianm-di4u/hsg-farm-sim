@@ -304,7 +304,7 @@ function drainEvents() {
         const sum = e.summary;
         saveGame();
         queueModal(() => openModal('summary', sum));
-        if (e.turn) app.modalQueue.push(() => closingCard(gm.S.ch));
+        if (e.turn && !gm.S.finished) app.modalQueue.push(() => closingCard(gm.S.ch));
         if (gm.S.day % 7 === 0 && !e.turn) ui.toast(`A new season: ${D.SEASON_NAME[sim.season(gm.S)]}. Check the store for new seeds.`, 'good');
         break;
       }
@@ -548,7 +548,7 @@ function onClick(e) {
     case 'jtab': app.ui.jTab = arg; refreshModal(); break;
     case 'give': { const sel = sim.selected(gm.S); const r = sim.give(gm, arg, sel && sel.id); drainEvents(); if (r && r.text) { const d = { ...app.ui.data, giftText: r.text, hearts: sim.hearts(gm.S.npcs[arg].pts) }; openModal('dialog', d); } break; }
     case 'sleep': closeModal(); sim.sleep(gm); drainEvents(); break;
-    case 'sleepturn': closeModal(); sim.sleep(gm, { turn: true }); drainEvents(); break;
+    case 'sleepturn': closeModal(); sim.sleep(gm, { turn: !gm.S.finished }); drainEvents(); break;
     case 'donate': sim.donate(gm, +arg); drainEvents(); refreshModal(); break;
     case 'text': app.settings.text = +arg; saveSettings(); applySettings(); refreshModal(); break;
     case 'motion': app.settings.motion = arg; saveSettings(); applySettings(); refreshModal(); break;
@@ -646,7 +646,7 @@ function compact() {
     objs: Object.keys(S.objs).length, objAt: null, forage: Object.entries(S.forage).map(([k, id]) => ({ k, id })), bin: S.bin,
     npcs: Object.entries(S.npcs).map(([id, n]) => ({ id, x: +n.x.toFixed(2), y: +n.y.toFixed(2), tx: Math.floor(n.x), ty: Math.floor(n.y - 0.1), place: n.place, hidden: n.hidden, pts: n.pts, hearts: sim.hearts(n.pts) })),
     quests: Object.entries(S.quests).map(([id, st]) => ({ id, done: st.done, goal: !!sim.QUEST[id].goal, progress: sim.questProgress(gm, sim.QUEST[id]) })),
-    goalsDone: sim.goalsDone(S), goalsDoneCount: sim.goalsDoneCount(S), midpoint: sim.chapterMidpoint(S), fundStage: sim.fundMilestone(S.cstats?.donated || 0)?.at || 0, doorBeacon: sim.goalsDone(S) && !S.finished, canTurn: sim.goalsDone(S), fishing: S.fishing ? { ...S.fishing } : null, ripples: Object.entries(S.ripples || {}).map(([k, water]) => { const [x, y] = k.split(',').map(Number); return { x, y, water }; }), animals: S.animals.length, trough: S.trough, penOut: S.penOut,
+    goalsDone: sim.goalsDone(S), goalsDoneCount: sim.goalsDoneCount(S), midpoint: sim.chapterMidpoint(S), fundStage: sim.fundMilestone(S.cstats?.donated || 0)?.at || 0, doorBeacon: sim.goalsDone(S) && !S.finished, canTurn: sim.goalsDone(S) && !S.finished, fishing: S.fishing ? { ...S.fishing } : null, ripples: Object.entries(S.ripples || {}).map(([k, water]) => { const [x, y] = k.split(',').map(Number); return { x, y, water }; }), animals: S.animals.length, trough: S.trough, penOut: S.penOut,
     almanac: S.almanac.length, almanacIds: S.almanac, chapterEarned: S.chapterEarned, houseStyle: S.houseStyle, flags: S.flags, springDraws: { hot: S.springDraws?.hot || 0, cold: S.springDraws?.cold || 0 }, summary: S.summary, finished: S.finished,
     places: gm.world.places, buildings: gm.world.buildings.map((b) => ({ id: b.id, type: b.type, x: b.x, y: b.y, w: b.w, h: b.h, front: b.front, label: b.label })),
     chunkBakes: scene.R.chunkBakes, bakeMs: +(scene.R.bakeMs || 0).toFixed(1), bakeLog: (scene.R.bakeLog || []).slice(), crispLog: (scene.R.crispLog || []).slice(), artLoaded: ART.loaded, artPending: ART.pending, artFailed: ART.failed.slice(), artTotal: allNames().length, vectorFallback: [...scene.R.fallback],
