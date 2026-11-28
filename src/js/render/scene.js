@@ -921,13 +921,25 @@ function bubble(ctx, x, y, text, u, col, fg = '#1a1612', outline = '#1a1612') {
   ctx.beginPath(); ctx.arc(x, y, u * 0.22, 0, 7); ctx.fill(); ctx.stroke();
   ctx.fillStyle = fg; ctx.font = `bold ${Math.round(u * 0.32)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + u * 0.02);
 }
+export function questBubbleState(S, id) {
+  const n = S.npcs && S.npcs[id];
+  if (!n) return null;
+  const met = !!(n.met || (n.talkDay != null && n.talkDay >= 0));
+  const openGiver = QUESTS.filter((q) => q.ch === S.ch && q.giver === id && S.quests[q.id] && !S.quests[q.id].done);
+  if (openGiver.length) {
+    const ready = openGiver.some((q) => (q.type === 'deliver' || q.type === 'variety') && sim.canDeliver(S, q) && (!q.at || S.time >= q.at));
+    if (ready) return { kind: 'ready', text: '✓', bg: '#7ee88a', fg: '#142618', outline: '#1a1612' };
+    if (!met) return { kind: 'new', text: '!', bg: '#f4c542', fg: '#1a1612', outline: '#1a1612' };
+    return { kind: 'progress', text: '…', bg: '#d4ccb8', fg: '#463f34', outline: '#524a3e' };
+  }
+  const heartGoal = QUESTS.find((q) => q.ch === S.ch && q.goal && q.type === 'hearts' && S.quests[q.id] && !S.quests[q.id].done && (q.npc === id || q.npc === '*'));
+  if (heartGoal && sim.hearts(n.pts) < heartGoal.n && (n.talkDay !== S.day || n.giftDay !== S.day)) {
+    return { kind: 'heart', text: '♥', bg: '#f2d4dc', fg: '#9e2644', outline: '#4a202c' };
+  }
+  return null;
+}
 function questBubbleInfo(gm, id) {
-  const S = gm.S;
-  const q = QUESTS.find((q) => q.ch === S.ch && q.giver === id && S.quests[q.id] && !S.quests[q.id].done);
-  if (!q) return null;
-  const ready = (q.type === 'deliver' || q.type === 'variety') && sim.canDeliver(S, q);
-  return ready ? { kind: 'ready', text: '✓', bg: '#8fe08a', fg: '#1a1612', outline: '#1a1612' }
-    : { kind: 'new', text: '!', bg: '#f4c542', fg: '#1a1612', outline: '#1a1612' };
+  return questBubbleState(gm.S, id);
 }
 
 // Rain streaks and splash rings at full resolution; the colour of the weather goes in the atmosphere pass.
@@ -1334,6 +1346,13 @@ function nightPass(gm, P, cam, now) {
     if (fh) cut(fh.x + fh.w / 2, fh.door.y + 0.1, 1.35, 1.0, '#f4c542', 0.48);
   }
   if (d > 0.45) cut(S.player.x, S.player.y - 0.4, 1.9, 1.4, S.ch === 1 ? '#ffb060' : '#ffd8a0', 0.12);
+  // Keep active quest bubbles and NPC name tags crisp through night darkness (e.g. Ch 4 Sal at 20:00).
+  if (R.lastLabels) {
+    n.fillStyle = 'rgba(0,0,0,0.92)';
+    for (const r of [...(R.lastLabels.bubbles || []), ...(R.lastLabels.tags || [])]) {
+      n.fillRect(Math.round((r.x - cam.x * u) / NS), Math.round((r.y - cam.y * u) / NS), Math.ceil(r.w / NS), Math.ceil(r.h / NS));
+    }
+  }
   if (R.bench && R.bench.lights) for (let i = 0; i < R.bench.lights; i++) cut(cam.x + noise(i, 31) * R.cssW / R.ts, cam.y + noise(i, 32) * R.cssH / R.ts, 1.6, 1.0, '#ffd8a0', 0.3);
   // Coloured light inside each hole.
   n.globalCompositeOperation = 'source-over';

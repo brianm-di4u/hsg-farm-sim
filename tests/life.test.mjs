@@ -352,4 +352,87 @@ export const tests = [
       await t.game('act', 'closeAll');
     },
   },
+  {
+    name: 'W2-P-N04 smart quest bubbles: unseen !, met ellipsis, time-gated c4-sal, and hearts-goal cues',
+    viewports: ['desktop'],
+    async run(t) {
+      const bubbleFor = (id) => t.page.evaluate((nid) => {
+        const L = window.__vovScene.R.lastLabels || { bubbles: [] };
+        const rendered = L.bubbles.find((b) => b.id === nid) || null;
+        const state = window.__vovScene.questBubbleState(window.__vovApp.gm.S, nid);
+        return { rendered, state };
+      }, id);
+
+      // 1. Ch 1 Margaux: unmet shows peak-gold '!'; after meeting (still 0/10 corn), demotes to quiet '…'.
+      await chapter(t, 1, { at: 'tradeCamp', time: 700 });
+      await t.game('step', 400);
+      await t.game('act', 'goto', 'tradeCamp', 'up');
+      await t.waitFrames(2);
+      let b = await bubbleFor('margaux');
+      t.equal(b.state?.kind, 'new', 'unmet Margaux shows new quest state');
+      t.equal(b.rendered?.text, '!', 'unmet Margaux renders peak-gold !');
+      await t.game('act', 'talk', 'margaux');
+      await t.game('act', 'closeAll');
+      await t.waitFrames(2);
+      b = await bubbleFor('margaux');
+      t.equal(b.state?.kind, 'progress', 'met Margaux with incomplete order demotes to progress');
+      t.equal(b.rendered?.text, '…', 'met Margaux renders quiet … instead of cry-wolf !');
+
+      // 2. Ch 4 Sal (c4-sal, q.at=1200): carrying 8 peppers at 14:00 must NOT show '✓'; at 20:00 it shows '✓'.
+      await chapter(t, 4, { at: 'street', time: 840 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'pepper', n: 8 }] });
+      await t.game('step', 400);
+      const salDay = (await t.state()).npcs.find((n) => n.id === 'sal');
+      await t.game('act', 'teleport', salDay.tx, salDay.ty + 1, 'up');
+      await t.waitFrames(2);
+      b = await bubbleFor('sal');
+      t.expect(b.state?.kind !== 'ready' && b.rendered?.text !== '✓', `daytime Sal before 20:00 never shows false ✓ (got ${b.rendered?.text})`);
+      await t.game('act', 'talk', 'sal');
+      await t.game('act', 'closeAll');
+      await t.waitFrames(2);
+      b = await bubbleFor('sal');
+      t.equal(b.rendered?.text, '…', 'daytime Sal after talking shows quiet … reminder while waiting for 20:00');
+      await t.shot('49b-ch4-sal-day-no-check');
+
+      await t.game('setState', { time: 1200 });
+      await t.game('step', 450);
+      const salNight = (await t.state()).npcs.find((n) => n.id === 'sal');
+      await t.game('act', 'teleport', salNight.tx, salNight.ty + 1, 'up');
+      await t.waitFrames(2);
+      b = await bubbleFor('sal');
+      t.equal(b.state?.kind, 'ready', 'Sal at 20:00 with 8 peppers enters ready state');
+      t.equal(b.rendered?.text, '✓', 'Sal at 20:00 with 8 peppers renders bright green ✓');
+      await t.shot('49c-ch4-sal-night-ready');
+
+      // 3. Ch 3 Hattie (c3-trust hearts goal): once c3-hot is done, shows ♥ until greeted AND gifted today.
+      await chapter(t, 3, { at: 'bathhouse', time: 640 });
+      await t.game('setState', { quests: { 'c3-hot': { done: true } }, inv: [{ id: 'hoe' }, { id: 'tea', n: 2 }] });
+      await t.game('step', 450);
+      await t.game('act', 'goto', 'bathhouse', 'up');
+      await t.waitFrames(2);
+      b = await bubbleFor('hattie');
+      t.equal(b.state?.kind, 'heart', 'Hattie with open c3-trust shows heart-dot state');
+      t.equal(b.rendered?.text, '♥', 'Hattie renders subtle ♥ cue');
+      await t.shot('48c-ch3-hattie-heart-cue');
+      await t.game('act', 'talk', 'hattie');
+      await t.game('act', 'closeAll');
+      await t.game('act', 'give', 'hattie', 'tea');
+      await t.waitFrames(2);
+      b = await bubbleFor('hattie');
+      t.equal(b.state, null, 'Hattie heart cue clears once greeted and gifted today');
+
+      // 4. Ch 6 c6-friends (wildcard hearts goal): shows ♥ after delivery quest, clears once goal done.
+      await chapter(t, 6, { at: 'market', time: 640 });
+      await t.game('setState', { quests: { 'c6-market': { done: true } } });
+      await t.game('step', 450);
+      await t.game('act', 'goto', 'market', 'up');
+      await t.waitFrames(2);
+      b = await bubbleFor('marcus');
+      t.equal(b.state?.kind, 'heart', 'Ch 6 Marcus shows ♥ cue for open c6-friends goal');
+      await t.game('setState', { quests: { 'c6-friends': { done: true } } });
+      await t.waitFrames(2);
+      b = await bubbleFor('marcus');
+      t.equal(b.state, null, 'Ch 6 Marcus heart cue clears once c6-friends is complete');
+    },
+  },
 ];

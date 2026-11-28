@@ -1024,6 +1024,7 @@ export function talk(gm, id) {
       } else reminders.push(`${q.desc} ${progressText(gm, q)}`);
     }
   }
+  n.met = true;
   if (n.talkDay !== S.day) { n.talkDay = S.day; addPts(gm, id, 3); }
   // Reactive Chapter 6 Restoration Fund progress reactions ($500 / $1,000 / $2,000).
   if (S.ch === 6) {
