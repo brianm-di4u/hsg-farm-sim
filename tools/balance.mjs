@@ -28,14 +28,39 @@ const k = sim.key;
 const spend = (gm, m) => { gm.S.time = Math.min(D.DAY_END - 1, gm.S.time + m); };
 const late = (gm) => gm.S.time >= DAY_LIMIT;
 
-// Profit per tile-day for a crop in a chapter, over a 14-day window with replanting.
-export function cropRate(id, ch) {
+// Consecutive in-season days starting on Day 1 of `startSeason` (7, 14, 21, or 28).
+export function consecutiveWindow(seasons, startSeason) {
+  let w = D.DAYS_PER_SEASON;
+  let idx = D.SEASONS.indexOf(startSeason);
+  while (w < D.YEAR_DAYS) {
+    idx = (idx + 1) % D.SEASONS.length;
+    if (!seasons.includes(D.SEASONS[idx])) break;
+    w += D.DAYS_PER_SEASON;
+  }
+  return w;
+}
+export function cropWindow(id) {
+  const c = D.CROPS[id];
+  return Math.max(...c.seasons.map((s) => consecutiveWindow(c.seasons, s)));
+}
+// Day-1 net profit for a crop planted on Day 1 of `startSeason` over its consecutive in-season window.
+// A crop watered every day harvests up to `w - 1` nights before the season-change wilt at day `w`.
+export function cropWindowProfit(id, ch, w) {
   const c = D.CROPS[id];
   const sell = D.sellPrice(id, ch), seed = D.seedPrice(id, ch);
-  let days = 0, money = -seed, n = 0;
-  if (c.regrow) { days = c.days; n = 1; while (days + c.regrow <= 14) { days += c.regrow; n++; } money += n * sell; }
-  else { n = Math.floor(14 / c.days); money = n * (sell - seed); days = n * c.days; }
-  return money / 14;
+  const maxGrow = w >= D.YEAR_DAYS ? w : w - 1;
+  if (c.regrow) {
+    if (c.days > maxGrow) return -seed;
+    const n = 1 + Math.floor((maxGrow - c.days) / c.regrow);
+    return n * sell - seed;
+  }
+  const n = Math.floor(maxGrow / c.days);
+  return n > 0 ? n * (sell - seed) : -seed;
+}
+// Profit per tile-day for a crop in a chapter, over its true consecutive in-season window (7, 14, or 21 days).
+export function cropRate(id, ch) {
+  const w = cropWindow(id);
+  return cropWindowProfit(id, ch, w) / w;
 }
 function bestCrop(gm, need) {
   const S = gm.S, sea = sim.season(S), left = D.DAYS_PER_SEASON - (S.day % D.DAYS_PER_SEASON);
@@ -286,15 +311,31 @@ const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString('en-US');
 const band = (v, lo, hi) => (v >= lo && v <= hi ? 'ok' : 'OUT');
 
 console.log(`Valley of Vapors balance · ${SEEDS} seeds per strategy\n`);
-// Crop table.
-console.log('Crop profit per tile-day (14-day window, replanting), by chapter');
+// Crop table (true consecutive in-season window: 7d 1-season, 14d 2-season, 21d 3-season).
+console.log('Crop profit per tile-day (true consecutive in-season window), by chapter');
 let worstRatio = 0;
+const negativeRoi = [];
 for (let ch = 1; ch <= 6; ch++) {
-  const rates = Object.keys(D.CROPS).filter((id) => D.CROPS[id].ch.includes(ch)).map((id) => [id, cropRate(id, ch)]).sort((a, b) => b[1] - a[1]);
+  const ids = Object.keys(D.CROPS).filter((id) => D.CROPS[id].ch.includes(ch));
+  for (let si = 0; si < D.SEASONS.length; si++) {
+    const sea = D.SEASONS[si];
+    const shopSeeds = sim.shopList({ ch, day: si * D.DAYS_PER_SEASON, houseStyle: null }).filter((e) => e.id.startsWith('seed:'));
+    for (const e of shopSeeds) {
+      const id = e.id.slice(5);
+      const w = consecutiveWindow(D.CROPS[id].seasons, sea);
+      const net = cropWindowProfit(id, ch, w);
+      if (net <= 0) negativeRoi.push(`ch${ch} ${id} (${sea}, ${w}d): $${net}`);
+    }
+  }
+  const rates = ids.map((id) => [id, cropRate(id, ch), cropWindow(id)]).sort((a, b) => b[1] - a[1]);
   const med = rates.map((r) => r[1]).sort((a, b) => a - b)[Math.floor(rates.length / 2)];
   const ratio = rates[0][1] / med;
   worstRatio = Math.max(worstRatio, ratio);
-  console.log(`  ch${ch}: ${rates.map(([id, r]) => `${id} ${fmt(r)}`).join(', ')}  · best/median ${fmt(ratio)} ${band(ratio, 0, 1.8)}`);
+  console.log(`  ch${ch}: ${rates.map(([id, r, w]) => `${id} ${fmt(r)} (${w}d)`).join(', ')}  · best/median ${fmt(ratio)} ${band(ratio, 0, 1.8)}`);
+}
+if (negativeRoi.length) {
+  console.error('\nNEGATIVE/ZERO DAY-1 ROI SEEDS DETECTED:\n  ' + negativeRoi.join('\n  '));
+  process.exitCode = 1;
 }
 const results = {};
 for (const strat of ['steady', 'crops', 'forage']) {

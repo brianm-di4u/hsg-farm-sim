@@ -80,28 +80,28 @@ export const CHAPTERS = [null,
 export const CROPS = {
   radish:     { name: 'Washita radish', seasons: ['sp', 'fa'], days: 3, regrow: 0, seed: 4, sell: 10, ch: [1], ic: ['root', '#d8506a', '#5c8a3a'] },
   corn:       { name: 'Corn', seasons: ['sp', 'su'], days: 6, regrow: 0, seed: 7, sell: 21, ch: [1, 2], ic: ['cob', '#e8c84a', '#6a9a3a'] },
-  beans:      { name: 'Beans', seasons: ['sp', 'su'], days: 4, regrow: 2, seed: 10, sell: 7, ch: [1, 2], ic: ['pod', '#6aa84a', '#3a6a2a'] },
+  beans:      { name: 'Beans', seasons: ['sp', 'su'], days: 4, regrow: 2, seed: 10, sell: 8, ch: [1, 2], ic: ['pod', '#6aa84a', '#3a6a2a'] },
   squash:     { name: 'Squash', seasons: ['su', 'fa'], days: 5, regrow: 0, seed: 10, sell: 26, ch: [1], ic: ['gourd', '#e09a2a', '#6a8a3a'] },
   wheat:      { name: 'Wheat', seasons: ['sp', 'fa'], days: 4, regrow: 0, seed: 8, sell: 22, ch: [2, 3, 6], ic: ['grain', '#d8b25a', '#a8823a'] },
   potato:     { name: 'Potato', seasons: ['sp'], days: 5, regrow: 0, seed: 14, sell: 36, ch: [2, 3], ic: ['root', '#b08a5a', '#5c8a3a'] },
-  cabbage:    { name: 'Cabbage', seasons: ['sp', 'fa'], days: 6, regrow: 0, seed: 18, sell: 48, ch: [2, 3], ic: ['head', '#8ac46a', '#4a7a3a'] },
+  cabbage:    { name: 'Cabbage', seasons: ['sp', 'fa'], days: 6, regrow: 0, seed: 18, sell: 44, ch: [2, 3], ic: ['head', '#8ac46a', '#4a7a3a'] },
   tomato:     { name: 'Tomato', seasons: ['su', 'fa'], days: 6, regrow: 3, seed: 24, sell: 26, ch: [3, 4], ic: ['round', '#d8402a', '#3a7a2a'] },
-  strawberry: { name: 'Strawberry', seasons: ['sp'], days: 5, regrow: 3, seed: 30, sell: 28, ch: [3], ic: ['berry', '#e0303a', '#3a8a3a'] },
+  strawberry: { name: 'Strawberry', seasons: ['sp', 'su'], days: 5, regrow: 3, seed: 26, sell: 28, ch: [3], ic: ['berry', '#e0303a', '#3a8a3a'] },
   sweetpotato:{ name: 'Sweet potato', seasons: ['su', 'fa'], days: 6, regrow: 0, seed: 22, sell: 60, ch: [4], ic: ['root', '#c8602a', '#5c8a3a'] },
-  pepper:     { name: 'Pepper', seasons: ['su', 'fa'], days: 5, regrow: 3, seed: 26, sell: 24, ch: [4], ic: ['pepper', '#d8302a', '#3a7a2a'] },
+  pepper:     { name: 'Pepper', seasons: ['su', 'fa'], days: 5, regrow: 3, seed: 22, sell: 24, ch: [4], ic: ['pepper', '#d8302a', '#3a7a2a'] },
   peanut:     { name: 'Peanuts', seasons: ['sp', 'su'], days: 6, regrow: 0, seed: 20, sell: 56, ch: [4, 5], ic: ['nut', '#c8a06a', '#7a5a3a'] },
   collards:   { name: 'Collard greens', seasons: ['fa', 'wi', 'sp'], days: 5, regrow: 0, seed: 16, sell: 46, ch: [4, 5], ic: ['leaf', '#3a8a4a', '#2a5a2a'] },
   sweetcorn:  { name: 'Sweet corn', seasons: ['sp', 'su'], days: 6, regrow: 0, seed: 24, sell: 74, ch: [5], ic: ['cob', '#f0d860', '#6a9a3a'] },
-  okra:       { name: 'Okra', seasons: ['su'], days: 4, regrow: 2, seed: 30, sell: 22, ch: [5], ic: ['pod', '#5a9a4a', '#2a6a2a'] },
+  okra:       { name: 'Okra', seasons: ['su', 'fa'], days: 4, regrow: 2, seed: 30, sell: 22, ch: [5], ic: ['pod', '#5a9a4a', '#2a6a2a'] },
   watermelon: { name: 'Watermelon', seasons: ['su'], days: 6, regrow: 0, seed: 50, sell: 115, ch: [5], ic: ['melon', '#3a8a3a', '#d84a4a'] },
-  heirloom:   { name: 'Heirloom tomato', seasons: ['su'], days: 6, regrow: 3, seed: 60, sell: 64, ch: [6], ic: ['round', '#e0702a', '#3a7a2a'] },
-  hops:       { name: 'Hops', seasons: ['sp', 'su'], days: 6, regrow: 3, seed: 70, sell: 60, ch: [6], ic: ['cone', '#9acc5a', '#5a8a3a'] },
-  blueberry:  { name: 'Blueberries', seasons: ['sp', 'su'], days: 7, regrow: 3, seed: 90, sell: 72, ch: [6], ic: ['berry', '#4a5ab8', '#3a6a3a'] },
+  heirloom:   { name: 'Heirloom tomato', seasons: ['su', 'fa'], days: 6, regrow: 3, seed: 60, sell: 64, ch: [6], ic: ['round', '#e0702a', '#3a7a2a'] },
+  hops:       { name: 'Hops', seasons: ['sp', 'su'], days: 6, regrow: 3, seed: 58, sell: 60, ch: [6], ic: ['cone', '#9acc5a', '#5a8a3a'] },
+  blueberry:  { name: 'Blueberries', seasons: ['sp', 'su'], days: 5, regrow: 3, seed: 56, sell: 58, ch: [6], ic: ['berry', '#4a5ab8', '#3a6a3a'] },
   tulip:      { name: 'Tulips', seasons: ['wi', 'sp'], days: 5, regrow: 0, seed: 60, sell: 125, ch: [6], ic: ['flower', '#e04a7a', '#4a8a3a'] },
 };
 // Game price scale by chapter: an item's listed price is for its first chapter (`base`); later
 // chapters pay more for the same thing (wheat in 2026 sells for more than wheat in 1871).
-export const CHAPTER_PRICE = [1, 1, 1.4, 1.8, 2.4, 3.2, 4.2];
+export const CHAPTER_PRICE = [1, 1, 1.25, 1.65, 2.2, 3.0, 4.0];
 
 // ---------- items ----------
 // kind: tool | seed | crop | forage | fish | product | material | craft | food | placeable

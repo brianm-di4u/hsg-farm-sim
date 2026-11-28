@@ -128,7 +128,7 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
 - **Shipping bin:** items put in the bin are sold at their `sell` price overnight; the morning summary
   lists them. NPC orders (quests) pay a premium.
 - **Prices** are game prices, labelled as such in Help. An item's listed price is for its first
-  chapter; later chapters scale farm goods by a chapter factor (1, 1.4, 1.8, 2.4, 3.2, 4.2) and wild
+  chapter; later chapters scale farm goods by a chapter factor (1, 1.25, 1.65, 2.2, 3.0, 4.0) and wild
   goods (fish, forage, raw materials) by its square root. Balance targets live in PRD §9 and are checked by
   `tools/balance.mjs`, which runs these same modules.
 
