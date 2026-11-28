@@ -123,7 +123,13 @@ const sound = (gm, id) => emit(gm, 'sound', { id });
 
 // ---------- calendar ----------
 export const season = (S) => D.SEASONS[Math.floor((S.day % D.YEAR_DAYS) / D.DAYS_PER_SEASON)];
+export const nextSeason = (S) => D.SEASONS[(D.SEASONS.indexOf(season(S)) + 1) % D.SEASONS.length];
 export const dayOfSeason = (S) => (S.day % D.DAYS_PER_SEASON) + 1;
+export const daysLeftInSeason = (S) => D.DAYS_PER_SEASON - 1 - (S.day % D.DAYS_PER_SEASON);
+export function willWilt(S, cropId) {
+  const c = D.CROPS[cropId];
+  return !!(c && c.days > daysLeftInSeason(S) && !c.seasons.includes(nextSeason(S)));
+}
 export const year = (S) => D.CHAPTERS[S.ch].year + Math.floor(S.day / D.YEAR_DAYS);
 export const clock = (S) => { const m = S.time % 1440; const h = Math.floor(m / 60), mm = m % 60; return String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); };
 export const dateLabel = (S) => `${D.SEASON_NAME[season(S)]} ${dayOfSeason(S)}, ${year(S)}`;
@@ -515,6 +521,10 @@ function plant(gm, x, y, cropId) {
   S.crops[k] = { id: cropId, age: 0, h: 0 };
   S.cstats.planted++;
   sound(gm, 'plant');
+  if (willWilt(S, cropId)) {
+    const left = daysLeftInSeason(S);
+    toast(gm, `Warning: ${c.name} needs ${c.days} days (${left} ${left === 1 ? 'night' : 'nights'} left before ${D.SEASON_NAME[nextSeason(S)]}) and will wilt before ripening.`, 'warn');
+  }
   checkQuests(gm);
   return { done: true };
 }

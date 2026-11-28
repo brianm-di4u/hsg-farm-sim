@@ -291,9 +291,11 @@ export function shopScreen(gm, tab = 'buy') {
       // Packed art where there is some (livestock shows the animal itself), the code-drawn icon otherwise.
       const animal = D.CHAPTERS[S.ch].animal;
       const ic = e.id === 'animal' ? PA.iconHtml(animal) || `<img alt="" src="${iconURL(D.ANIMALS[animal].product)}">` : icon(e.id === 'brickhouse' ? 'stone' : e.id);
-      const crop = e.id.startsWith('seed:') ? D.CROPS[e.id.slice(5)] : null;
+      const cropId = e.id.startsWith('seed:') ? e.id.slice(5) : null;
+      const crop = cropId ? D.CROPS[cropId] : null;
+      const wiltWarn = !!(cropId && sim.willWilt(S, cropId));
       const one = e.id === 'animal' || e.id === 'brickhouse';
-      return `<li class="li">${ic}<div class="grow"><b>${esc(name)}</b>${crop ? `<div class="small muted">${crop.days} days · ${crop.seasons.map((s) => D.SEASON_NAME[s]).join('/')}${crop.regrow ? ` · regrows every ${crop.regrow}` : ''} · sells ${money(D.sellPrice(e.id.slice(5), S.ch))}</div>` : e.id === 'animal' ? `<div class="small muted">${S.animals.length}/${D.PEN_MAX} in the pen</div>` : ''}</div>
+      return `<li class="li">${ic}<div class="grow"><b>${esc(name)}</b>${crop ? `<div class="small muted">${crop.days} days · ${crop.seasons.map((s) => D.SEASON_NAME[s]).join('/')}${crop.regrow ? ` · regrows every ${crop.regrow}` : ''} · sells ${money(D.sellPrice(cropId, S.ch))}</div>${wiltWarn ? `<div class="small"><span class="tag">Wilt risk</span> Won't ripen before ${esc(D.SEASON_NAME[sim.nextSeason(S)])} (${sim.daysLeftInSeason(S)}d left)</div>` : ''}` : e.id === 'animal' ? `<div class="small muted">${S.animals.length}/${D.PEN_MAX} in the pen</div>` : ''}</div>
         <span class="price">${money(e.price)}</span><button class="btn sm" data-act="buy" data-arg="${e.id}|1" ${S.money >= e.price ? '' : 'disabled'}>Buy</button>${one ? '' : `<button class="btn sm" data-act="buy" data-arg="${e.id}|5" ${S.money >= e.price * 5 ? '' : 'disabled'}>×5</button>`}</li>`;
     }).join('')}</ul>`;
   } else {

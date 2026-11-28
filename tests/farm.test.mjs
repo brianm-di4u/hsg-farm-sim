@@ -134,4 +134,70 @@ export const tests = [
       t.equal(s.date, 'Spring 1, 1808', 'date wraps to spring');
     },
   },
+  {
+    name: 'seasonal crop windows, winter cabbage, and wilt warnings',
+    async run(t) {
+      // 1. Shop & plant wilt warnings on Spring Day 5 (day=4, 2 growth nights left before Summer).
+      await chapter(t, 1, { at: 'tradeCamp', time: 540, day: 4 });
+      await t.game('act', 'face', 'up');
+      await t.game('act', 'interact');
+      let s = await t.state();
+      t.equal(s.modal, 'shop', 'trade camp shop opens on Spring Day 5');
+      const shopText = await t.page.textContent('#screen');
+      t.expect(/Wilt risk/.test(shopText) && /Won't ripen before Summer/.test(shopText), 'shop warns about radish wilting before Summer');
+      await t.shot('07c-shop-wilt-warn');
+      await t.checkLayout();
+      await t.game('act', 'closeAll');
+      // Planting radish on Spring Day 5 warns; planting corn (sp/su) does not.
+      const fs = await freeField(t, 3, 18, 2);
+      for (const f of fs) { await standAbove(t, f.x, f.y); await t.game('act', 'select', 0); await t.game('act', 'use'); }
+      await standAbove(t, fs[0].x, fs[0].y);
+      await t.game('act', 'selectItem', 'seed:corn');
+      await t.game('act', 'use');
+      s = await t.state();
+      t.expect(!s.toasts.some((x) => /will wilt before ripening/.test(x)), 'corn (sp/su) planted on Spring Day 5 gives no wilt warning');
+      await standAbove(t, fs[1].x, fs[1].y);
+      await t.game('act', 'selectItem', 'seed:radish');
+      await t.game('act', 'use');
+      s = await t.state();
+      t.expect(s.toasts.some((x) => /will wilt before ripening/.test(x)), 'radish planted on Spring Day 5 emits wilt warning');
+
+      // 2. Ch 2 Winter cabbage grows cleanly in Winter.
+      await chapter(t, 2, { day: 21 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'jug' }, { id: 'seed:cabbage', n: 2 }] });
+      const [wf] = await freeField(t, 4, 18, 1);
+      await standAbove(t, wf.x, wf.y);
+      await t.game('act', 'select', 0);
+      await t.game('act', 'use');
+      await t.game('act', 'selectItem', 'seed:cabbage');
+      await t.game('act', 'use');
+      s = await t.state();
+      t.equal(s.season, 'wi', 'chapter 2 day 21 is Winter');
+      t.expect(s.crops.some((c) => c.id === 'cabbage' && !c.dead), 'cabbage plants cleanly in Chapter 2 Winter');
+
+      // 3. Ch 5 watermelon (5 days, su/fa) ripens in 5 days and survives into Fall.
+      await chapter(t, 5, { day: 12 });
+      const [mf] = await freeField(t, 4, 18, 1);
+      await t.game('setState', { crops: [{ ...mf, id: 'watermelon', age: 4, watered: true }] });
+      await t.game('act', 'sleepSkip');
+      s = await t.state();
+      t.expect(s.crops.find((c) => c.id === 'watermelon')?.ripe, 'watermelon ripens in 5 watered days');
+      await t.game('act', 'sleepSkip');
+      s = await t.state();
+      t.equal(s.season, 'fa', 'advanced into Fall');
+      t.expect(!s.crops.find((c) => c.id === 'watermelon')?.dead, 'watermelon survives transition into Fall');
+
+      // 4. Ch 6 blueberry (5 days, sp/su) planted Summer Day 1 ripens before Fall wilt.
+      await chapter(t, 6, { day: 7 });
+      const [bf] = await freeField(t, 4, 18, 1);
+      await t.game('setState', { crops: [{ ...bf, id: 'blueberry', age: 0, watered: true }] });
+      for (let d = 0; d < 5; d++) {
+        await t.game('setState', { soil: { [bf.x + ',' + bf.y]: 2 } });
+        await t.game('act', 'sleepSkip');
+      }
+      s = await t.state();
+      t.equal(s.season, 'su', 'still Summer on Day 6 of Summer');
+      t.expect(s.crops.find((c) => c.id === 'blueberry')?.ripe, 'Summer Day 1 blueberry ripens cleanly before Fall wilt');
+    },
+  },
 ];
