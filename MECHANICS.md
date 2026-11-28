@@ -83,7 +83,7 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   water), axe 3 (tree → wood ×3 over 3 hits, stump → wood ×1), pick 3 (rock → stone, outcrop → novaculite,
   crystal node → quartz), scythe 1 (grass tufts → hay, clears dead crops), rod 4 per cast. A crafted **whetstone** makes
   axe, hoe and pick cost 1 less (minimum 1) for the rest of the save. Era tools: Chapter 5 adds the
-  garden tiller (hoe tills 3 tiles in a row for 4 energy), Chapter 6 the drip line (a better sprinkler).
+  garden tiller (tills up to 3 tiles in a row: 2 energy for 1 tile, 3 for 2–3 tiles; 1 / 2 with a whetstone), Chapter 6 the drip line (a better sprinkler).
 - **Seeds and items** are placed on the target tile (seed on tilled soil; sprinkler/chest/fence on free
   ground).
 - **Energy:** 100 max. Shown as a bar with a number. At 15 or less the player walks slower; at 0 tools

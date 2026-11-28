@@ -352,4 +352,62 @@ export const tests = [
       t.equal(ch5Targets.map((p) => `${p.x},${p.y}`).join('|'), '8,20|8,21|8,22', 'Ch 5 tiller preview matches 3-tile lineTiles() footprint');
     },
   },
+  {
+    name: 'W1-P-N02 Ch 5-6 Garden Tiller energy scales to tillable count with and without whetstone',
+    viewports: ['desktop'],
+    async run(t) {
+      for (const ch of [5, 6]) {
+        // Without Whetstone: 1 tile -> 2E (same as hand hoe), 2 tiles -> 3E, 3 tiles -> 3E.
+        await chapter(t, ch, { at: 'field', time: 600 });
+        await t.game('setState', { energy: 100, flags: { whet: false }, soil: {}, crops: [] });
+        await t.game('act', 'select', 0);
+
+        // 1-tile fill at south field border y=31 (standing at y=30 facing down: only (6,31) is inside FIELD).
+        await t.game('act', 'teleport', 6, 30, 'down');
+        await t.game('act', 'use');
+        let s = await t.state();
+        t.equal(s.soil['6,31'], 1, `Ch ${ch} no-whet 1-tile fill tilled (6,31)`);
+        t.equal(s.energy, 98, `Ch ${ch} no-whet 1-tile fill costs 2 energy (never 4E)`);
+
+        // 2-tile fill at y=30..31 (standing at y=29 facing down).
+        await t.game('act', 'teleport', 7, 29, 'down');
+        await t.game('act', 'use');
+        s = await t.state();
+        t.equal(s.soil['7,30'], 1, `Ch ${ch} no-whet 2-tile fill tilled (7,30)`);
+        t.equal(s.soil['7,31'], 1, `Ch ${ch} no-whet 2-tile fill tilled (7,31)`);
+        t.equal(s.energy, 95, `Ch ${ch} no-whet 2-tile fill costs 3 energy`);
+
+        // 3-tile sweep at y=20..22 (standing at y=19 facing down).
+        await t.game('act', 'teleport', 8, 19, 'down');
+        await t.game('act', 'use');
+        s = await t.state();
+        t.expect(s.soil['8,20'] === 1 && s.soil['8,21'] === 1 && s.soil['8,22'] === 1, `Ch ${ch} no-whet 3-tile sweep tilled 3 tiles`);
+        t.equal(s.energy, 92, `Ch ${ch} no-whet 3-tile sweep costs 3 energy (50% savings vs 6E hand hoe)`);
+
+        // With Whetstone: 1 tile -> 1E (same as sharpened hand hoe), 2 tiles -> 2E, 3 tiles -> 2E.
+        await t.game('setState', { energy: 100, flags: { whet: true } });
+
+        // 1-tile fill when 2 of 3 tiles are already tilled: stand at (8,18) facing down -> only (8,19) is untilled.
+        await t.game('act', 'teleport', 8, 18, 'down');
+        await t.game('act', 'use');
+        s = await t.state();
+        t.equal(s.soil['8,19'], 1, `Ch ${ch} whet 1-tile touch-up tilled (8,19)`);
+        t.equal(s.energy, 99, `Ch ${ch} whet 1-tile touch-up costs 1 energy (never 3E)`);
+
+        // 2-tile fill at (9,30..31).
+        await t.game('act', 'teleport', 9, 29, 'down');
+        await t.game('act', 'use');
+        s = await t.state();
+        t.expect(s.soil['9,30'] === 1 && s.soil['9,31'] === 1, `Ch ${ch} whet 2-tile fill tilled 2 tiles`);
+        t.equal(s.energy, 97, `Ch ${ch} whet 2-tile fill costs 2 energy`);
+
+        // 3-tile sweep at (10,20..22).
+        await t.game('act', 'teleport', 10, 19, 'down');
+        await t.game('act', 'use');
+        s = await t.state();
+        t.expect(s.soil['10,20'] === 1 && s.soil['10,21'] === 1 && s.soil['10,22'] === 1, `Ch ${ch} whet 3-tile sweep tilled 3 tiles`);
+        t.equal(s.energy, 95, `Ch ${ch} whet 3-tile sweep costs 2 energy (saves 1E / 33% over 3 sharpened hand-hoe swings)`);
+      }
+    },
+  },
 ];

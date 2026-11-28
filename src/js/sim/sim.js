@@ -338,6 +338,10 @@ function moveNpcs(gm) {
 }
 
 // ---------- energy ----------
+export function tillerEnergyCost(S, tileCount = 1) {
+  const base = S.ch >= 5 && tileCount > 1 ? D.ENERGY.tiller : D.ENERGY.hoe;
+  return S.flags && S.flags.whet ? Math.max(1, base - 1) : base;
+}
 function spend(gm, tool) {
   const S = gm.S;
   let c = D.ENERGY[tool] || 0;
@@ -546,7 +550,7 @@ function hoe(gm, x, y) {
     else if (!inField(x, y) && ground(gm, x, y) === G.GRASS) toast(gm, 'Till inside your field (south of the cabin).');
     return { none: true };
   }
-  if (!spend(gm, S.ch >= 5 ? 'tiller' : 'hoe')) return { none: true };
+  if (!spend(gm, S.ch >= 5 && ok.length > 1 ? 'tiller' : 'hoe')) return { none: true };
   for (const [tx, ty] of ok) S.soil[key(tx, ty)] = S.weather === 'rain' || S.weather === 'snow' ? 2 : 1;
   sound(gm, 'till');
   return { done: true, fx: 'dirt' };

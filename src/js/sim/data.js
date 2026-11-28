@@ -233,7 +233,7 @@ export const ANIMALS = {
 export const PEN_MAX = 4;
 
 // ---------- tool energy ----------
-export const ENERGY = { hoe: 2, jug: 1, axe: 3, pick: 3, scythe: 1, rod: 4, tiller: 4, fillJug: 2 };
+export const ENERGY = { hoe: 2, jug: 1, axe: 3, pick: 3, scythe: 1, rod: 4, tiller: 3, fillJug: 2 };
 export const SPRING_DRAW_CAP = 6;
 export const JUG_CAP = [0, 12, 20, 20, 20];
 export const SOAK_FEE = [0, 0, 0, 5, 10, 15, 35];
