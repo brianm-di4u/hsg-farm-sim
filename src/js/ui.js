@@ -25,6 +25,8 @@ export function applyTheme(ch) {
   r.setProperty('--ui-bg', t.bg); r.setProperty('--ui-fg', t.fg); r.setProperty('--ui-accent', t.accent);
   r.setProperty('--ui-accent-fg', t.accentFg); r.setProperty('--ui-muted', t.muted); r.setProperty('--ui-border', t.border); r.setProperty('--ui-font', t.font); r.setProperty('--ui-display', t.display || t.font); r.setProperty('--ui-display-weight', String(t.displayWeight || 700));
   if (PX.on) { r.setProperty('--px-frame', `url("${pxFrame(t, ch)}")`); r.setProperty('--px-well', `url("${pxWell(t)}")`); }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', t.bg);
 }
 // Pixel style frames: 9-slice SVGs drawn on a 2-CSS-px grid (an integer multiple of the world's art pixel), with
 // notched corners, a dark outline, a two-unit border in the era's colour with a light top-left and a dark
@@ -283,7 +285,7 @@ export function aboutScreen() {
     <p>History comes from the collection's research corpus and the audited trivia bank (Encyclopedia of Arkansas, National Park Service, USGS, Wikipedia and others); each card names its source. Native history is presented from National Park Service and Encyclopedia of Arkansas sources; the old quarry in the game is a place to read about, not to dig.</p>
     <p>Code ideas: tilemaps (MDN), grid search (Red Blob Games), fixed-step loop pattern (MainLoop.js, Glenn Fiedler), mulberry32 PRNG (Tommy Ettinger, via bryc/code, public domain). Details in SAMPLES.md.</p>
     <p class="muted small">The map condenses the valley: the farm, Bathhouse Row, the springs and the lake sit closer together than they really do, and the lake stands for the reservoirs that Remmel Dam (1924) and Carpenter Dam (1931) made below town.</p>
-    <p class="muted small">Painted art was made for this game (generated images and Blender renders); fonts are open-source (SIL OFL, see SAMPLES.md); all sounds are synthesized. Characters and prices are invented.</p>
+    <p class="muted small">Pixel art and scenery were made for this game with AI image tools, and characters from Blender renders; fonts are open-source (SIL OFL, see SAMPLES.md); all sounds are synthesized. Characters and prices are invented.</p>
   </div>`);
 }
 

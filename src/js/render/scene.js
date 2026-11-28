@@ -115,7 +115,7 @@ function chunkCanvas(gm, cx, cy, P) {
   const t0 = performance.now();
   c = document.createElement('canvas');
   c.width = CHUNK * u; c.height = CHUNK * u;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', PX.on && painted ? { willReadFrequently: true } : undefined);
   ctx.translate(-cx * CHUNK * u, -cy * CHUNK * u);
   const g = gm.world.g;
   const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? -1 : g[y * W + x]);
@@ -1475,7 +1475,7 @@ const pxFogC = new Map();
 function pxFogSprite(size) {
   let c = pxFogC.get(size); if (c) return c;
   const src = fogSprite(); c = document.createElement('canvas'); c.width = c.height = size;
-  const g = c.getContext('2d'); g.drawImage(src, 0, 0, size, size);
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0, size, size);
   const im = g.getImageData(0, 0, size, size), d = im.data;
   const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {

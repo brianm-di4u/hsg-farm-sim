@@ -572,4 +572,66 @@ export const tests = [
       await t.game('act', 'endWipe');
     },
   },
+  {
+    name: 'W3-S2-12 zero-warning readbacks, synced theme-color meta, offline audio hooks, and CD-WF0-04 About copy',
+    viewports: ['desktop'],
+    async run(t) {
+      const warnings = [];
+      const onConsole = (m) => { if (m.type() === 'warning') warnings.push(m.text()); };
+      t.page.on('console', onConsole);
+      try {
+        // 1. Initial theme-color meta exists and is synced on boot (CD-WF0-02: theme-color only, no PWA manifest or app icons).
+        const headCheck = await t.page.evaluate(() => ({
+          themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute('content') || '',
+          manifest: !!document.querySelector('link[rel="manifest"]'),
+          appleIcon: !!document.querySelector('link[rel="apple-touch-icon"]'),
+        }));
+        t.equal(headCheck.themeColor, '#F2EFE8', 'title screen syncs <meta name="theme-color"> to Ch 3 theme #F2EFE8');
+        t.equal(headCheck.manifest, false, 'CD-WF0-02: no PWA manifest link shipped');
+        t.equal(headCheck.appleIcon, false, 'CD-WF0-02: no apple-touch-icon shipped');
+
+        // 2. Syncs theme-color across chapters 1..6 and triggers chunk + fog readbacks with zero console warnings.
+        const wantColors = { 1: '#1F3324', 2: '#EFE8DA', 3: '#F2EFE8', 4: '#1F1C2E', 5: '#FFF6E0', 6: '#183F63' };
+        for (const ch of [1, 2, 3, 4, 5, 6]) {
+          await chapter(t, ch, { at: 'town', time: 400, weather: ch === 1 ? 'fog' : 'clear' });
+          await waitArt(t);
+          await t.waitFrames(2);
+          const got = await t.page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute('content') || '');
+          t.equal(got, wantColors[ch], `Ch ${ch} theme-color synced to ${wantColors[ch]}`);
+        }
+        // Trigger extra chunk bakes across farm, town, and springs so getImageData runs >5 times on chunk/lowres/fog canvases.
+        await chapter(t, 4, { at: 'farmDoor', time: 400, weather: 'fog' });
+        await waitArt(t);
+        for (const place of ['field', 'bridge', 'town', 'springs', 'lake']) {
+          await t.game('act', 'goto', place);
+          await t.waitFrames(2);
+        }
+        const readbackWarns = warnings.filter((w) => /willReadFrequently|getImageData/i.test(w));
+        t.equal(readbackWarns.length, 0, `zero Canvas2D willReadFrequently warnings (${readbackWarns.join(' | ')})`);
+        t.equal(warnings.length, 0, `zero console warnings during chunk + fog readbacks (${warnings.join(' | ')})`);
+
+        // 3. Offline audio QA hooks (DIS-04): audioList() and audioRender() return valid results.
+        const audioInfo = await t.page.evaluate(async () => {
+          const list = window.__game.audioList();
+          const res = await window.__game.audioRender('click');
+          return { sfxCount: list?.sfx?.length || 0, hasClick: !!list?.sfx?.includes('click'), peak: res?.peak ?? 0 };
+        });
+        t.expect(audioInfo.sfxCount >= 10 && audioInfo.hasClick, `audioList() exposes sfx cue catalog (${audioInfo.sfxCount} cues)`);
+        t.expect(audioInfo.peak > 0 && audioInfo.peak < 0.95, `audioRender('click') renders non-silent, non-clipping PCM (peak=${audioInfo.peak})`);
+
+        // 4. CD-WF0-04 About credit line names AI image tools & Blender renders, drops stale 'Painted art', never says 'finished by hand'.
+        await t.game('scene', 'title');
+        await t.page.click('[data-act="open"][data-arg="about"]');
+        await t.page.waitForTimeout(30);
+        const aboutTxt = await t.page.textContent('#screen');
+        await t.shot('03c-about-cd-wf0-04');
+        t.expect(/AI image tools/i.test(aboutTxt) && /Blender renders/i.test(aboutTxt), 'About screen credits AI image tools and Blender renders (CD-WF0-04)');
+        t.expect(!/Painted art/i.test(aboutTxt), 'About screen drops stale "Painted art" wording');
+        t.expect(!/finished by hand/i.test(aboutTxt), 'About screen omits "finished by hand" (CD-WF0-04)');
+        await t.game('act', 'closeAll');
+      } finally {
+        t.page.off('console', onConsole);
+      }
+    },
+  },
 ];
