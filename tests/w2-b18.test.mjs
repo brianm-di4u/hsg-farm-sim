@@ -222,4 +222,93 @@ export const tests = [
       await t.shot('w2-b18-placed-stand');
     },
   },
+  {
+    name: 'W3-S3-03 physical world: mill wheel over Gulpha Creek with a flume, rails clear of the creek-side porch, creek runs into the lake, 1931 drowned stumps, Cold Spring basin, back-of-Row troughs',
+    viewports: ['desktop'],
+    async run(t) {
+      // Mill (Ch 2-3): mirrored so the wheel hangs on the creek side, and a flume from mid-creek reaches its chute.
+      for (const ch of [2, 3]) {
+        await chapter(t, ch, { at: 'farmDoor', time: 660, day: 2, weather: 'clear' });
+        await waitArt(t);
+        await t.game('act', 'teleport', 26, 34, 'up');
+        await t.game('act', 'render');
+        const mill = await t.page.evaluate(() => {
+          const gm = window.__vovApp.gm, sc = window.__vovScene, b = gm.world.buildings.find((x) => x.id === 'mill');
+          const a = sc.PA.buildingArt(gm.S.ch, b), m = sc.R.lastMillrace, g = gm.world.g, at = (x, y) => g[y * 60 + x];
+          return { flip: a.flip, bx: b.x, m, creekAtStart: m && at(Math.floor(m.x0), 31), creekWest: [22, 23].map((x) => at(x, 31)) };
+        });
+        t.equal(mill.flip, true, `Ch ${ch}: bld-mill is mirrored so its waterwheel faces the creek`);
+        t.expect(mill.m && mill.m.flip && mill.m.x0 < 23 && mill.m.x1 > mill.m.x0 && mill.m.x1 <= mill.bx + 0.5, `Ch ${ch}: the flume runs from mid-creek to the wheel on the mill's west wall (${JSON.stringify(mill.m)})`);
+        t.equal(mill.creekAtStart, 4, `Ch ${ch}: the flume starts over Gulpha Creek water`);
+        if (ch === 2) { await t.waitFrames(3); await t.shot('w2-b18-ch2-mill-flume'); }
+      }
+      // Rails (Ch 3-5) end at a buffer stop east of the creek-side lot; the creek joins the lake with no sand bar.
+      const tracks = await t.page.evaluate(() => {
+        const sc = window.__vovScene, out = {};
+        for (const ch of [3, 4, 5, 6]) {
+          window.__game.scene({ era: ch, at: 'farmDoor', time: 660 });
+          const gm = window.__vovApp.gm, g = gm.world.g, at = (x, y) => g[y * 60 + x];
+          const rail = []; for (let x = 0; x < 60; x++) if (at(x, 32) === 12) rail.push(x);
+          const home = gm.world.buildings.find((b) => b.x === 24 && b.y === 29);
+          const c = document.createElement('canvas'); c.width = c.height = 32;
+          const k = c.getContext('2d'); if (rail.length) { k.translate(-rail[0] * 32, -32 * 32); sc.drawSpanKit(k, 'rail', rail[0], 32, 32, ch, g); }
+          const d = k.getImageData(0, 0, 32, 32).data; let stop = 0;
+          for (let i = 0; i < d.length; i += 4) if (d[i] === 0x8e && d[i + 1] === 0x3b && d[i + 2] === 0x2b) stop++;
+          out[ch] = { first: rail[0] ?? null, home: home && home.id, front: home && at(home.front.x, home.front.y), stop, mouth: [at(22, 33), at(23, 33)], lake: gm.world.places.lake, lakeG: at(gm.world.places.lake.x, gm.world.places.lake.y) };
+        }
+        return out;
+      });
+      t.equal(tracks[3].first, 30, 'Ch 3 rails start at x 30, east of the mill spur (x 29)');
+      t.equal([tracks[4].first, tracks[5].first], [29, 29], 'Ch 4-5 rails start at x 29, clear of the house at x 24..28');
+      for (const ch of [3, 4, 5]) {
+        t.expect(tracks[ch].stop > 20, `Ch ${ch}: a buffer stop closes the west end of the track (${tracks[ch].stop} px)`);
+        t.expect(tracks[ch].front !== 12, `Ch ${ch}: ${tracks[ch].home}'s front step is not on the rails`);
+      }
+      for (const ch of [4, 5, 6]) t.equal(tracks[ch].mouth, [4, 4], `Ch ${ch}: Gulpha Creek runs on into the lake at y 33 (no sand bar, no fake bridge)`);
+      for (const ch of [4, 5]) t.equal(tracks[ch].lakeG, 11, `Ch ${ch}: places.lake (${JSON.stringify(tracks[ch].lake)}) stays on dry sand`);
+      // 1931 lake still filling: drowned stumps and a sawmill offcut in the shallows, never walk-through scatter.
+      await chapter(t, 4, { at: 'lake', time: 660, day: 2, weather: 'clear' });
+      await waitArt(t);
+      await t.game('act', 'teleport', 33, 32, 'down');
+      await t.game('act', 'render');
+      const shore = await t.page.evaluate(() => { const R = window.__vovScene.R, g = window.__vovApp.gm.world.g; return { debris: R.lastShoreDebris || [], wet: (R.lastShoreDebris || []).every((e) => g[e.y * 60 + e.x] === 4), scatter: (R.lastScatter || []).filter((e) => /stump|logs/.test(e.name)).length }; });
+      t.expect(shore.debris.filter((e) => e.name === 'deco-stump').length >= 4 && shore.debris.some((e) => e.name === 'deco-logs'), `Ch 4 shows drowned stumps and sawmill debris (${JSON.stringify(shore.debris)})`);
+      t.expect(shore.wet, 'every stump and log stands in shallow lake water (G.WATER)');
+      t.equal(shore.scatter, 0, 'stumps and logs are not walk-through scatter (CD-WF2-05)');
+      await t.waitFrames(3);
+      await t.shot('w2-b18-ch4-drowned-stumps');
+      await chapter(t, 5, { at: 'lake', time: 660, day: 2, weather: 'clear' });
+      await t.game('act', 'render');
+      t.equal(await t.page.evaluate(() => (window.__vovScene.R.lastShoreDebris || []).length), 0, 'Ch 5 (1955): the lake is full, no drowned stumps');
+      // Cold Spring: a walled stone basin from Ch 2 on; Ch 1 keeps the open spring.
+      for (const ch of [1, 2, 6]) {
+        await chapter(t, ch, { at: 'coldspring', time: 660 });
+        await waitArt(t);
+        await t.game('act', 'render');
+        const cs = await t.page.evaluate(() => window.__vovScene.R.lastColdSpring || null);
+        if (ch === 1) t.equal(cs, null, 'Ch 1 (1807): the Cold Spring is still open water');
+        else t.equal(cs && cs.name, 'prop-coldspring', `Ch ${ch}: the Cold Spring is a stone basin`);
+        if (ch === 2) { await t.game('act', 'teleport', 6, 4, 'right'); await t.waitFrames(3); await t.shot('w2-b18-ch2-cold-spring'); }
+      }
+      // Back of Bathhouse Row, 1886: the hot-water trough line shows behind Row A in Ch 3 only.
+      const troughLine = async (ch) => {
+        await chapter(t, ch, { at: 'trail', time: 660 });
+        await waitArt(t);
+        await t.game('act', 'teleport', 37, 9, 'down');
+        await t.waitFrames(3);
+        return t.page.evaluate(() => {
+          const R = window.__vovScene.R, BR = window.__vovScene.BACK_ROW, u = R.u;
+          const y = Math.round((BR.y - R.cam.y) * u) + 1, want = [0x8e, 0xc5, 0xcc];
+          let n = 0, k = 0;
+          for (let wx = 27; wx < 36; wx += 0.25) { const x = Math.round((wx - R.cam.x) * u); if (x < 0 || x >= R.canvas.width) continue; const d = R.ctx.getImageData(x, y, 1, 1).data; n++; if (Math.abs(d[0] - want[0]) + Math.abs(d[1] - want[1]) + Math.abs(d[2] - want[2]) < 30) k++; }
+          return { n, k };
+        });
+      };
+      const ch3 = await troughLine(3);
+      t.expect(ch3.n > 10 && ch3.k / ch3.n >= 0.6, `Ch 3: the back-of-Row trough line runs behind the bathhouses (${ch3.k}/${ch3.n} samples)`);
+      await t.shot('w2-b18-ch3-back-of-row');
+      const ch4 = await troughLine(4);
+      t.expect(ch4.k / Math.max(1, ch4.n) < 0.2, `Ch 4 (1931): the 1880s troughs are gone (${ch4.k}/${ch4.n})`);
+    },
+  },
 ];

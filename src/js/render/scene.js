@@ -126,10 +126,10 @@ function chunkCanvas(gm, cx, cy, P) {
       const v = at(x, y);
       if (v === G.POOL && !springProp(S.ch, x, y, gm.world.special[x + ',' + y])) drawPool(ctx, x, y, u, S.ch, gm.world.special[x + ',' + y], at);
       else if (v === G.BRIDGE || v === G.DOCK || v === G.RAIL || v === G.QUARRY) tileOverlay(ctx, v, x, y, u, P, at);
-      else if (v === G.SAND && (x === 22 || x === 23) && at(x, y - 1) === G.WATER) { const wv = at(x, y + 1); if (wv === G.WATER || wv === G.DEEP) { ctx.fillStyle = shade(P.water, -0.1); ctx.fillRect(x * u, y * u, u, u); tileOverlay(ctx, G.BRIDGE, x, y, u, P, (xx, yy) => (yy === y && (xx === 22 || xx === 23) ? G.BRIDGE : G.GRASS)); } }
       else if (v === G.STREET && (at(x, y + 1) === G.WATER || at(x, y + 1) === G.DEEP)) boatRamp(ctx, x, y, u, P);
     }
     if (!snow) for (const p of wearPads(S.ch, gm.world.fixed)) wearPad(ctx, p, u);
+    if (PX.on && S.ch === 3) backRowTroughs(ctx, u);
   } else {
     for (let y = cy * CHUNK; y < Math.min(H, (cy + 1) * CHUNK); y++) for (let x = cx * CHUNK; x < Math.min(W, (cx + 1) * CHUNK); x++) {
       drawGround(ctx, at(x, y), x, y, u, P, { n: at(x, y - 1), s: at(x, y + 1), w: at(x - 1, y), e: at(x + 1, y) });
@@ -362,12 +362,23 @@ export function draw(gm, ui) {
   }
   // Pixel style, 1886 on: the springs as drawn props (stone spring boxes, the open display spring, the built soaking
   // pool) in the sorted layer; the chunk bake leaves those tiles to them.
+  R.lastColdSpring = null; R.lastMillrace = null; // test hooks (W3-S3-03)
   for (const k of Object.keys(gm.world.special)) {
     const [x, y] = k.split(',').map(Number), kind = gm.world.special[k], name = springProp(S.ch, x, y, kind);
     if (!name || !inView(x, y) || (kind === 'soak' && (gm.world.special[(x - 1) + ',' + y] === 'soak' || gm.world.special[x + ',' + (y - 1)] === 'soak'))) continue;
+    if (kind === 'cold' && gm.world.special[(x - 1) + ',' + y] === 'cold') continue; // one basin over the spring's two tiles
     const sp = PA.decoSprite(name, 1, u); if (!sp) continue;
-    const bx = kind === 'soak' ? (x + 1) * u : (x + 0.5) * u, by = kind === 'soak' ? (y + 2) * u : (y + 0.95) * u;
+    const bx = kind === 'soak' || kind === 'cold' ? (x + 1) * u : (x + 0.5) * u, by = kind === 'soak' ? (y + 2) * u : (y + 0.95) * u;
+    if (kind === 'cold') R.lastColdSpring = { name, x, y };
     list.push({ y: by / u, d: () => ctx.drawImage(sp.c, bx + sp.ox, by + sp.oy) });
+  }
+  R.lastShoreDebris = [];
+  if (PX.on) for (const [name, dx, dy, sink] of PA.SHORE_DEBRIS[S.ch] || []) {
+    const tx = Math.floor(dx), ty = Math.floor(dy - 0.05);
+    if (!inView(tx, ty) || gm.world.g[ty * W + tx] !== G.WATER) continue; // only ever standing in shallow water
+    const sp = PA.sunkSprite(name, sink); if (!sp) continue;
+    R.lastShoreDebris.push({ name, x: tx, y: ty });
+    list.push({ y: dy, d: () => ctx.drawImage(sp.c, Math.round(dx * u + sp.ox), Math.round(dy * u + sp.oy)) });
   }
   for (const [name, dx, dy, dw] of [...(PA.DECO[S.ch] || []), ...(PX.on ? PA.STREET_PROPS[S.ch] || [] : [])]) {
     const tx = Math.floor(dx), ty = Math.floor(dy - 0.05), k = tx + ',' + ty;
@@ -394,6 +405,7 @@ export function draw(gm, ui) {
       list.push({ y: b.y + b.h - 0.02, d: () => { ctx.drawImage(sp.c, sp.x, sp.y); drawBuildingCues(ctx, b, sp, u, S, cls, open); if (b.label) buildingLabel(ctx, b, sp, u, P, labels, S); } });
     }
     if (b.id === 'farmhouse' && sim.goalsDone(S) && !S.finished) list.push({ y: b.y + b.h + 0.01, d: () => drawDoorBeacon(ctx, b, u, now) });
+    if (PX.on && sp && b.id === 'mill') { const a = PA.buildingArt(S.ch, b); R.lastMillrace = { flip: a.flip, x0: MILLRACE.fromX, x1: (a.flip ? sp.x + MILLRACE.chute : sp.x + sp.w - MILLRACE.chute) / u }; list.push({ y: b.y + b.h - 0.03, d: () => drawMillrace(ctx, b, sp, a.flip, u) }); }
     // Corner bushes planted asymmetrically (W3-S4-04): one corner, the other, or both at different insets, picked per
     // building, and each bush a variant of its own (propSprite's strip cell), so the street never mirrors itself.
     const hb = (((b.x * 7 + b.y * 13) % 4) + 4) % 4;
@@ -924,7 +936,10 @@ function scatter(gm, list, ctx, sx0, sy0, sx1, sy1, u) {
 }
 // Which generated prop stands on a spring tile in the pixel style (1886 on, once its art has loaded), or null.
 function springProp(ch, x, y, kind) {
-  if (!PX.on || ch < 3) return null;
+  if (!PX.on) return null;
+  // The Cold Spring on the north ridge (8..9, 3), walled up as a fieldstone bottling basin from 1871 on (W3-S3-03).
+  if (kind === 'cold') return ch >= 2 && artImg('prop-coldspring') ? 'prop-coldspring' : null;
+  if (ch < 3) return null;
   const name = kind === 'soak' ? 'prop-pool' : kind === 'hotspring' ? (x === 52 && y === 9 ? 'prop-springdisplay' : 'prop-springbox') : null;
   return name && artImg(name) ? name : null;
 }
@@ -954,6 +969,44 @@ function buildingShadow(ctx, b, u, sun) {
     ctx.beginPath(); pts.forEach(([px, py], i) => { const qx = px - (px === x0 || px === x1 ? 0 : (1 - k) * ex), qy = py - (py === y0 || py === y1 ? 0 : (1 - k) * ey); return i ? ctx.lineTo(qx, qy) : ctx.moveTo(qx, qy); }); ctx.closePath(); ctx.fill();
   }
   ctx.globalAlpha = 1;
+}
+// Millrace (W3-S3-03): the mirrored Ch 2-3 gristmill's overshot wheel takes its water from a short timber flume that
+// leaves Gulpha Creek mid-channel (x 22.7) and runs east to the chute over the wheel (the sprite's top chute sits at
+// `fy` of its height, `chute` px in from its edge), on two trestle bents standing in the creek. Whole pixels on the
+// art grid, like the span kits; static, so reduced motion changes nothing.
+export const MILLRACE = Object.freeze({ fromX: 22.7, fy: 0.4, chute: 3, ink: '#2c1e14', side: '#8a6640', sideHi: '#b48c5e', post: '#5e4228', water: '#7fb6d0', waterDk: '#5d93b4' });
+function drawMillrace(ctx, b, sp, flip, u) {
+  const m = MILLRACE, q = Math.max(1, Math.round(u / 32));
+  const x0 = Math.round(m.fromX * u), x1 = flip ? sp.x + m.chute * q : sp.x + sp.w - m.chute * q, y0 = sp.y + Math.round(sp.h * m.fy);
+  const ground = (b.y + b.h) * u - 3 * q, L = Math.min(x0, x1), R2 = Math.max(x0, x1);
+  const r = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+  for (const bx of [L + 4 * q, Math.round((L + R2) / 2)]) { // trestle bents: a post and a cross brace down into the creek
+    r(bx - q, y0 + 6 * q, 4 * q, ground - y0 - 6 * q, m.ink); r(bx, y0 + 6 * q, 2 * q, ground - y0 - 6 * q, m.post);
+    const yb = Math.round((y0 + ground) / 2); r(bx - 3 * q, yb, 8 * q, 2 * q, m.ink); r(bx - 2 * q, yb, 6 * q, q, m.side);
+  }
+  r(L, y0, R2 - L, 7 * q, m.ink); // the trough: water on top, a plank side with a lit edge
+  r(L, y0 + q, R2 - L, q, m.water); r(L, y0 + 2 * q, R2 - L, q, m.waterDk);
+  r(L, y0 + 3 * q, R2 - L, q, m.sideHi); r(L, y0 + 4 * q, R2 - L, 2 * q, m.side);
+  r(x0 - 3 * q, y0 - 4 * q, 6 * q, 12 * q, m.ink); r(x0 - 2 * q, y0 - 3 * q, 4 * q, 10 * q, m.side); r(x0 - 2 * q, y0 - 3 * q, 4 * q, q, m.sideHi); // the head gate
+}
+// Back of Bathhouse Row, 1886 (W3-S3-03, research/visual-eras.md §2: "mazes of above-ground pipes and wooden troughs to
+// their rear"): a low wooden hot-water trough on short legs runs along y 7.3 behind Row A, from the spring slope (x 50)
+// west to x 26, with a downspout to each bathhouse and an elevated pipe over the Ridge Trailhead (x 37..38). Baked into
+// the Ch 3 pixel terrain chunks under everything else, so it stays a quiet background detail.
+export const BACK_ROW = Object.freeze({ y: 7.3, runs: [[26.2, 36.4], [38.6, 50.2]], spouts: [28.5, 33.5, 41.5, 46.5], ink: '#2c1e14', side: '#7a5634', sideHi: '#a37a4c', water: '#8ec5cc', pipe: '#4a3a2c' });
+function backRowTroughs(ctx, u) {
+  const m = BACK_ROW, q = Math.max(1, Math.round(u / 32)), y0 = Math.round(m.y * u);
+  const r = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+  for (const [a, b] of m.runs) {
+    const x0 = Math.round(a * u), x1 = Math.round(b * u);
+    for (let x = x0 + 3 * q; x < x1 - q; x += 24 * q) { r(x, y0 + 5 * q, 3 * q, 6 * q, m.ink); r(x + q, y0 + 5 * q, q, 5 * q, m.side); } // legs
+    r(x0, y0, x1 - x0, 6 * q, m.ink); r(x0, y0 + q, x1 - x0, q, m.water); r(x0, y0 + 2 * q, x1 - x0, q, m.sideHi); r(x0, y0 + 3 * q, x1 - x0, 2 * q, m.side);
+  }
+  const px0 = Math.round(m.runs[0][1] * u), pw = Math.round((m.runs[1][0] - m.runs[0][1]) * u);
+  r(px0, y0 - 3 * q, pw, 3 * q, m.ink); r(px0, y0 - 2 * q, pw, q, m.pipe); // the pipe carried over the trail
+  for (const sx of m.spouts) { const x = Math.round(sx * u); r(x - q, y0 + 6 * q, 4 * q, 14 * q, m.ink); r(x, y0 + 6 * q, 2 * q, 13 * q, m.pipe); }
+  const tx = Math.round(m.runs[1][1] * u) - 10 * q; // a cooling tank where the trough leaves the spring slope
+  r(tx, y0 - 9 * q, 14 * q, 12 * q, m.ink); r(tx + q, y0 - 8 * q, 12 * q, 10 * q, m.side); r(tx + q, y0 - 8 * q, 12 * q, q, m.sideHi);
 }
 // Ground-contact wear pads (W3-S3-09): the shipping bin, the trough and the parked town vehicles (TOWN_DECO) sit on
 // a patch of worn ground baked into the chunk, so props read as standing on the ground rather than pasted over it.

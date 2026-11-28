@@ -844,7 +844,8 @@ export const tests = [
       const same = (a, b) => a.filter((v, i) => v === b[i]).length / a.length;
       t.expect(same(dock.seam[0], dock.seam[2]) >= 0.95 && same(dock.seam[1], dock.seam[2]) >= 0.95, `the 2-tile dock has no stringer where its tiles meet (${same(dock.seam[0], dock.seam[2]).toFixed(2)}, ${same(dock.seam[1], dock.seam[2]).toFixed(2)})`);
       const has = (r, hex) => r[2].includes(hex);
-      const rail = await kit(3, 'rail', [[24, 32], [30, 32], [57, 32]]);
+      // Ch 3 track runs x 30..57 (W3-S3-03 moved its west end off the creek-side mill lot, which began at x 24).
+      const rail = await kit(3, 'rail', [[30, 32], [40, 32], [57, 32]]);
       const stop = '142,59,43';
       t.expect(has(rail.rows[0], stop) && has(rail.rows[2], stop) && !has(rail.rows[1], stop), 'rails end in buffer stops at both ends and run plain between');
       const br = await kit(3, 'bridge', [[22, 13], [23, 13]]);

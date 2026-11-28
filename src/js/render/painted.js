@@ -9,12 +9,14 @@ import { SKINS } from '../sim/data.js';
 // ---------- buildings ----------
 // [image, mirrored]. Same building types get different art per chapter; houses alternate mirror images, and the most
 // repeated residential kits (house2, ranchhouse, house6) alternate pack-time palette remaps (-b, -c: W3-S4-04).
+// The Ch 2-3 gristmill stands east of Gulpha Creek (x 24..28), so it is mirrored: its waterwheel hangs on the west wall
+// over the creek bank, fed by the millrace flume scene.js draws (W3-S3-03), not on the dry east side.
 const BLD = {
   1: { tradeCamp: 'tent', margauxHome: 'tent2', josiahHome: 'cabin', hut2: 'hut', ezraHome: ['hut', 1] },
   2: { bath1: 'plankbath', bath2: 'plankbath2', bath3: ['plankbath', 1], bath4: ['plankbath2', 1], store: 'plankstore', inn: 'plankhotel', stage: 'stage', drug: 'drug',
-       h1: 'house2', h2: ['house2-b', 1], h3: 'house2-c', mill: 'mill' },
+       h1: 'house2', h2: ['house2-b', 1], h3: 'house2-c', mill: ['mill', 1] },
   3: { freebath: 'vicbath-free', bathhouse: 'vicbath-1', bath3: 'vicbath-2', bath4: 'vicbath-3', store: 'brickstore', hattieHome: 'house3', hotel: 'grandhotel',
-       h1: ['house3', 1], h2: 'house3', depot: 'depot', mill: 'mill' },
+       h1: ['house3', 1], h2: 'house3', depot: 'depot', mill: ['mill', 1] },
   4: { bath1: 'row-1', bath2: 'row-2', bath3: 'row-3', bath4: 'row-4', store: 'brickstore4', club: 'club', hotel: 'twinhotel', court: 'court', radio: 'radio',
        juneHome: 'house4', salHome: ['house4', 1] },
   5: { bath1: 'row-1', bath2: 'row-2', bath3: 'row-3', bath4: 'row-4', store: 'modernstore', drivein: 'drivein', motel: 'motel', zoo: 'barn',
@@ -326,6 +328,23 @@ export const DECO = {
   5: [['deco-tractor', 10.0, 10.9, 2.4], ['deco-haybale', 8.9, 8.8, 1.2], ['deco-barrels', 1.0, 16.6, 1.1]],
   6: [['deco-greenhouse', 10.0, 10.9, 2.6], ['deco-beehives', 8.9, 8.8, 1.2], ['deco-raisedbeds', 1.0, 17.0, 1.9]],
 };
+// 1931 (Ch 4): Lake Hamilton is still filling (research/visual-eras.md §5, "drowned stump fields ... and sawmill
+// debris"). Drowned stumps stand in the shallows and a sawmill offcut floats, each on a G.WATER tile that already
+// blocks, so they never lie about collision and are not walk-through scatter (CD-WF2-05). [image, x, y (base, tiles),
+// art px below the waterline]. Kept off the fishing water by places.lake (x 33..35) and the overlook sign.
+export const SHORE_DEBRIS = {
+  4: [['deco-stump', 24.5, 34.7, 7], ['deco-stump', 26.6, 34.55, 8], ['deco-stump', 28.4, 35.7, 7], ['deco-logs', 37.6, 35.6, 9],
+      ['deco-stump', 39.5, 34.6, 8], ['deco-stump', 41.4, 35.65, 7], ['deco-stump', 43.4, 34.75, 8]],
+};
+// A packed sprite standing in water: its bottom `sink` art px are cut off under a one-pixel light waterline.
+export const WATERLINE = '#a8d4e0';
+export function sunkSprite(name, sink) {
+  const im = img(name);
+  if (!im || !isPx(name)) return null;
+  const w = im.naturalWidth, h = im.naturalHeight - sink;
+  const c = cached(`sunk|${name}|${sink}`, w, h + 1, (g) => { g.drawImage(im, 0, 0, w, h, 0, 0, w, h); g.fillStyle = WATERLINE; g.fillRect(2, h, w - 4, 1); });
+  return { c, ox: -Math.floor(w / 2), oy: -h };
+}
 // Town: vehicles and street furniture in the lots at the ends of the blocks, out of the walking lines. Parked cars are
 // full-size 82 px sprites like the farm's Model A (2.55 tiles, W3-S3-02); the creek-side one sits at x 25.3 so its
 // wheels stay on the bank (x >= 24), and the east one at 50.2 clears the Row C corner house (x < 49).

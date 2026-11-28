@@ -197,6 +197,7 @@
     "lamp-sodium": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 0.62, "target_w": 20, "shipped_w": 22, "shipped_h": 53, "outline": "selout", "key_holes": true},
     "outcrop": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1.05, "target_w": 34, "shipped_w": 36, "shipped_h": 20, "outline": "selout", "key_holes": true},
     "prop-chest": {"origin": "painted", "packer": "pack-px.py", "source": "icon-chest", "width_tiles": 0.85, "target_w": 27, "outline": "selout", "key_holes": true},
+    "prop-coldspring": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 2.05, "target_w": 66, "shipped_w": 68, "shipped_h": 34, "outline": "selout", "key_holes": true},
     "prop-drip": {"origin": "painted", "packer": "pack-px.py", "source": "icon-drip", "width_tiles": 0.75, "target_w": 24, "outline": "selout", "key_holes": true},
     "prop-fence": {"origin": "painted", "packer": "pack-px.py", "source": "icon-fence", "width_tiles": 1.0, "target_w": 30, "outline": "selout", "key_holes": true},
     "prop-fund": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1.3, "target_w": 42, "shipped_w": 44, "shipped_h": 48, "outline": "selout", "key_holes": true},

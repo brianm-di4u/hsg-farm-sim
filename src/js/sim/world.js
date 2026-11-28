@@ -75,7 +75,7 @@ export function buildWorld(seed, ch, opts = {}) {
   if (hasLake) for (let y = 30; y < H; y++) for (let x = 0; x < W; x++) {
     const m = lakeMask(x, y);
     if (m) { set(x, y, m === 2 ? G.DEEP : G.WATER); lake[y * W + x] = 1; }
-    else if (y >= 33 && lakeMask(x, y + 1)) set(x, y, G.SAND);
+    else if (y >= 33 && lakeMask(x, y + 1) && !CREEK.includes(x)) set(x, y, G.SAND); // Gulpha Creek runs on into the lake (W3-S3-03): no sand bar across its mouth
   }
   for (let y = 0; y < H; y++) for (const x of CREEK) if (lake[y * W + x] === 0 && y >= 30 && hasLake) lake[y * W + x] = 0;
   // Springs: tufa slope, hot pools, soak pool.
@@ -126,8 +126,11 @@ export function buildWorld(seed, ch, opts = {}) {
     set(30, 4, trail);
     set(42, 4, G.PATH);
   }
-  // Rails (chapters 3–5) along the south of town.
-  if (ch >= 3 && ch <= 5) for (let x = 24; x <= 57; x++) if (!isWater(get(x, 32))) set(x, 32, G.RAIL);
+  // Rails (chapters 3–5) along the south of town. The line ends at a buffer stop east of the creek-side lot (W3-S3-03):
+  // from x 29 it clears the porch and front steps of the house at x 24..28 (Ch 4-5), and in Ch 3 it starts at x 30, east
+  // of the mill's dirt spur (x 29), so the spur never runs into the bumper.
+  const railX0 = ch === 3 ? 30 : 29;
+  if (ch >= 3 && ch <= 5) for (let x = railX0; x <= 57; x++) if (!isWater(get(x, 32))) set(x, 32, G.RAIL);
   // Ballfield (chapter 3).
   if (ch === 3) for (let y = 33; y <= 41; y++) for (let x = 38; x <= 50; x++) set(x, y, ((x - 44) ** 2 + (y - 37) ** 2 < 10) ? G.DIRT : G.GRASS);
   // Docks and lakeside path (chapter 6): link x=37 street along y=32 directly to dock (30..31,33).
@@ -289,5 +292,8 @@ export function naturalObjects(world, seed, ch, keepFarm) {
   }
   // Guarantee a few novaculite outcrops on the ridge close to the trail.
   for (const [x, y] of [[30, 3], [35, 2], [37, 4], [46, 3]]) if (g[y * w + x] === G.FOREST) objs[x + ',' + y] = { t: 'outcrop', hp: 3 };
+  // Ch 2 on: a small clearing round the walled Cold Spring basin (8..9, 3) so it can be seen from its footpath
+  // (W3-S3-03). Trees and rocks are lifted after the seeded pass, so the rest of the forest keeps its seeded layout.
+  if (ch >= 2) for (let y = 3; y <= 6; y++) for (let x = 7; x <= 10; x++) delete objs[x + ',' + y];
   return objs;
 }
