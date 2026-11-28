@@ -7,19 +7,20 @@ import { composeCell, composePx, CELL_W, CELL_H } from './sprites.js';
 import { SKINS } from '../sim/data.js';
 
 // ---------- buildings ----------
-// [image, mirrored]. Same building types get different art per chapter; houses alternate mirror images.
+// [image, mirrored]. Same building types get different art per chapter; houses alternate mirror images, and the most
+// repeated residential kits (house2, ranchhouse, house6) alternate pack-time palette remaps (-b, -c: W3-S4-04).
 const BLD = {
   1: { tradeCamp: 'tent', margauxHome: 'tent2', josiahHome: 'cabin', hut2: 'hut', ezraHome: ['hut', 1] },
   2: { bath1: 'plankbath', bath2: 'plankbath2', bath3: ['plankbath', 1], bath4: ['plankbath2', 1], store: 'plankstore', inn: 'plankhotel', stage: 'stage', drug: 'drug',
-       h1: 'house2', h2: ['house2', 1], h3: 'house2', mill: 'mill' },
+       h1: 'house2', h2: ['house2-b', 1], h3: 'house2-c', mill: 'mill' },
   3: { freebath: 'vicbath-free', bathhouse: 'vicbath-1', bath3: 'vicbath-2', bath4: 'vicbath-3', store: 'brickstore', hattieHome: 'house3', hotel: 'grandhotel',
        h1: ['house3', 1], h2: 'house3', depot: 'depot', mill: 'mill' },
   4: { bath1: 'row-1', bath2: 'row-2', bath3: 'row-3', bath4: 'row-4', store: 'brickstore4', club: 'club', hotel: 'twinhotel', court: 'court', radio: 'radio',
        juneHome: 'house4', salHome: ['house4', 1] },
   5: { bath1: 'row-1', bath2: 'row-2', bath3: 'row-3', bath4: 'row-4', store: 'modernstore', drivein: 'drivein', motel: 'motel', zoo: 'barn',
-       rustyHome: 'ranchhouse', h4: ['ranchhouse', 1], h5: 'ranchhouse' },
-  6: { brewery: 'row-1r', spa: 'row-2r', center: 'row-3r', hale: 'row-4r', store: 'hardware', joHome: 'house6', priyaHome: ['house6', 1], marcusHome: 'house6',
-       h4: ['house6', 1], market: 'market', h5: 'house6' },
+       rustyHome: 'ranchhouse', h4: ['ranchhouse-b', 1], h5: 'ranchhouse-c' },
+  6: { brewery: 'row-1r', spa: 'row-2r', center: 'row-3r', hale: 'row-4r', store: 'hardware', joHome: 'house6', priyaHome: ['house6-b', 1], marcusHome: 'house6-c',
+       h4: ['house6-c', 1], market: 'market', h5: 'house6-b' },
 };
 export const BUILDING_META = {
   'bld-tent': { signY: 0.48 },
@@ -127,8 +128,27 @@ export function treeSprite(kind, sea, u, x = 0, y = 0) {
 }
 const PROP_IMG = { hut: 'bld-hut', stand: 'icon-stand', chest: 'icon-chest', sprinkler: 'icon-sprinkler', drip: 'icon-drip', fence: 'icon-fence', fund: 'icon-crate' };
 const PROP = { hut: 1.7, stand: 1.4, chest: 0.85, sprinkler: 0.7, drip: 0.75, fence: 1.0, fund: 0.85, rock: 0.95, outcrop: 1.05, crystal: 0.78, tuft: 0.85, bin: 1.0, trough: 1.5, sign: 1.0, campfire: 1.05, bush: 1.0 };
+// Integer-grid variety (W3-S4-04): rock, tuft and bush draw one cell of a packed variant strip (tools/pack-px.py
+// STRIPS), picked per tile by (x*7 + y*13) % N, never a runtime tint or rescale (CD-WF3-04). On snow days tufts use
+// the frost-dusted strip, so the blocking tufts stay visible (CD-WF2-05).
+const VARIANT_STRIP = { rock: 'rock-v', tuft: 'tuft-v', bush: 'bush-v' };
+export function variantIndex(t, x, y, snow = false) {
+  const name = t === 'tuft' && snow ? 'tuft-v-snow' : VARIANT_STRIP[t];
+  const e = name && isPx(name) ? manifest()[name] : null;
+  if (!e || !e.cells) return null;
+  return { name, e, i: (((x * 7 + y * 13) % e.cells) + e.cells) % e.cells };
+}
+function variantSprite(t, x, y, snow) {
+  const v = variantIndex(t, x, y, snow), im = v && img(v.name);
+  if (!im) return null;
+  const [cw, chh] = v.e.cell, flip = (x + y) % 2 === 1;
+  const c = cached(`var|${v.name}|${v.i}|${flip ? 1 : 0}`, cw, chh, (g) => { if (flip) { g.translate(cw, 0); g.scale(-1, 1); } g.drawImage(im, v.i * cw, 0, cw, chh, 0, 0, cw, chh); });
+  return { c, ox: -Math.floor(cw / 2), oy: -chh };
+}
 export function propSprite(t, u, x = 0, y = 0, snow = false) {
   const w0 = PROP[t];
+  const vs = w0 && VARIANT_STRIP[t] ? variantSprite(t, x, y, snow) : null;
+  if (vs) return vs;
   const dedicated = (t === 'hut' || t === 'stand' || t === 'fund') && img('prop-' + t) ? 'prop-' + t : null;
   const name = dedicated || PROP_IMG[t] || t;
   if (!w0 || !img(name)) return null;
@@ -148,29 +168,6 @@ export function propSprite(t, u, x = 0, y = 0, snow = false) {
   if (t === 'fund' && !dedicated && img('icon-coin') && !isPx('icon-coin')) { // legacy fallback (the pixel coin is a 32 px UI icon now, W3-P-N02, so Pixel mode shows the crate alone) until WF-3 ships grounded prop-fund.png (W2-S2-01 / W3-S3-02)
     const c = cached(`fund|${Math.round(w)}`, w, h, (g) => { g.drawImage(scaled(name, w, h), 0, 0); g.drawImage(scaled('icon-coin', w * 0.5, w * 0.5), w * 0.25, 0); });
     return { c, ox: -w / 2, oy: -h };
-  }
-  if (t === 'tuft' && snow) {
-    // Frost-dusted dry sedge tuft on snow days: preserve crisp blade shading & dark outline via 'color'
-    // blend into dry golden-brown, then add stepped frost caps across the upper blade tips (file://-safe).
-    const base = scaled(name, w, h, flip);
-    const c = cached(`tuft-snow|${flip ? 1 : 0}|${Math.round(w)}`, base.width, base.height, (g) => {
-      g.drawImage(base, 0, 0);
-      g.globalCompositeOperation = 'color';
-      g.globalAlpha = 0.88;
-      g.fillStyle = '#9a7846';
-      g.fillRect(0, 0, base.width, base.height);
-      g.globalAlpha = 1;
-      g.globalCompositeOperation = 'destination-in';
-      g.drawImage(base, 0, 0);
-      g.globalCompositeOperation = 'source-atop';
-      const yTop = Math.round(base.height * 0.25), yMid = Math.round(base.height * 0.52);
-      g.fillStyle = '#eef6fc';
-      for (let x = 2; x < base.width - 2; x += 4) g.fillRect(x, yTop, 2, Math.max(2, yMid - yTop - ((x >> 2) % 2) * 2));
-      g.fillStyle = 'rgba(220,238,250,0.65)';
-      for (let x = 4; x < base.width - 2; x += 4) g.fillRect(x, yTop + 1, 2, Math.max(2, Math.round((yMid - yTop) * 0.65)));
-      g.globalCompositeOperation = 'source-over';
-    });
-    return { c, ox: -Math.floor(w / 2), oy: -h };
   }
   return { c: scaled(name, w, h, flip), ox: -Math.floor(w / 2), oy: -h };
 }

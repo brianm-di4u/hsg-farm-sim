@@ -752,4 +752,51 @@ export const tests = [
       await t.game('act', 'closeAll');
     },
   },
+  {
+    name: 'W3-S4-04 integer-grid variety: rock/tuft/bush strips, frost tufts, asymmetric bushes and remapped houses',
+    viewports: ['desktop'],
+    async run(t) {
+      const man = await t.page.evaluate(() => ART_MANIFEST_PX['32']);
+      for (const [n, cells] of [['rock-v', 3], ['tuft-v', 2], ['tuft-v-snow', 2], ['bush-v', 2]]) {
+        const e = man[n];
+        t.expect(e && e.cells === cells && e.w === e.cell[0] * cells && e.h === e.cell[1], `${n} strip packs ${cells} whole-pixel cells (${e ? `${e.w}x${e.h}, cell ${e.cell}` : 'missing'})`);
+      }
+      for (const k of ['house6', 'house2', 'ranchhouse']) for (const v of ['b', 'c']) {
+        const e = man[`bld-${k}-${v}`], p = man[`bld-${k}`];
+        t.expect(e && man[`bld-${k}-${v}-snow`] && e.w === p.w && e.h === p.h, `bld-${k}-${v} palette remap (+ snow) keeps the ${p.w}x${p.h} kit footprint`);
+      }
+      // Tour each chapter's map, rendering every view, and collect the art drawn for buildings and corner bushes.
+      const tour = async (ch, opts = {}) => {
+        await chapter(t, ch, { at: 'town', time: 660, ...opts });
+        await waitArt(t);
+        return t.page.evaluate(() => {
+          const R = window.__vovScene.R, b = new Map(), bushes = new Map();
+          for (let y = 4; y < 44; y += 6) for (let x = 4; x < 60; x += 8) {
+            window.__game.act('teleport', x, y); window.__game.act('render');
+            for (const e of R.lastVariety.buildings) b.set(e.id, e.art);
+            for (const e of R.lastVariety.bushes) bushes.set(e.id + '@' + e.x, e);
+          }
+          return { buildings: [...b.entries()], bushes: [...bushes.values()], fallback: [...R.fallback] };
+        });
+      };
+      const houses = { 2: ['h1', 'h2', 'h3'], 5: ['rustyHome', 'h4', 'h5'], 6: ['joHome', 'priyaHome', 'marcusHome', 'h4', 'h5'] };
+      for (const ch of [2, 5, 6]) {
+        const r = await tour(ch);
+        const arts = r.buildings.filter(([id]) => houses[ch].includes(id)).map(([, a]) => a);
+        t.expect(arts.length >= 3 && new Set(arts).size >= 3, `Ch ${ch} repeated houses use 3 palette variants (${arts.join(', ')})`);
+        t.expect(!r.fallback.includes('rock') && !r.fallback.includes('tuft'), `Ch ${ch} rocks and tufts draw from their pixel strips (${r.fallback.join(', ')})`);
+        if (ch >= 3) {
+          const per = new Map();
+          for (const e of r.bushes) per.set(e.id, [...(per.get(e.id) || []), e]);
+          const shapes = new Set([...per.values()].map((l) => l.map((e) => (e.x % 1).toFixed(2)).sort().join('|') + '#' + l.length));
+          t.expect(per.size === 0 || shapes.size >= 2, `Ch ${ch} corner bushes are planted asymmetrically (${shapes.size} layouts over ${per.size} buildings)`);
+          const pairs = [...per.values()].filter((l) => l.length === 2);
+          t.expect(pairs.every((l) => l[0].cell !== l[1].cell), `Ch ${ch} paired corner bushes use different variants`);
+        }
+      }
+      await t.shot('80-variety-ch6-town');
+      const snow = await tour(1, { at: 'farmDoor', day: 23, weather: 'snow' });
+      t.expect(!snow.fallback.includes('tuft'), `snow-day tufts stay visible from the frost strip (${snow.fallback.join(', ')})`);
+    },
+  },
 ];

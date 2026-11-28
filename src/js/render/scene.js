@@ -370,9 +370,11 @@ export function draw(gm, ui) {
   if (PX.on) scatter(gm, list, ctx, sx0, sy0, sx1, sy1, u);
   const labels = { buildings: [], bubbles: [], tags: [] };
   R.lastLabels = labels;
+  R.lastVariety = { buildings: [], bushes: [] }; // test hook (W3-S4-04): art drawn per building and corner bush
   for (const b of gm.world.buildings) {
     if (b.x + b.w < sx0 - 1 || b.x > sx1 + 1 || b.y > sy1 + 1 || b.y + b.h < sy0 - 1) continue;
     const sp = PA.buildingSprite(S.ch, b, u, S.weather === 'snow');
+    if (sp) { const a = PA.buildingArt(S.ch, b); R.lastVariety.buildings.push({ id: b.id, art: a.name, flip: a.flip }); }
     // A building drawn over the player (its upper storeys rise above its footprint) leaves the player hidden:
     // the player is redrawn as a see-through silhouette on top (below), so the building stays solid.
     if (sp && pl.y < b.y + b.h - 0.02 && pl.y * u > sp.y + u * 0.5 && pl.x * u > sp.x + u * 0.3 && pl.x * u < sp.x + sp.w - u * 0.3) R.playerHidden = true;
@@ -383,8 +385,13 @@ export function draw(gm, ui) {
       list.push({ y: b.y + b.h - 0.02, d: () => { ctx.drawImage(sp.c, sp.x, sp.y); drawBuildingCues(ctx, b, sp, u, S, cls, open); if (b.label) buildingLabel(ctx, b, sp, u, P, labels, S); } });
     }
     if (b.id === 'farmhouse' && sim.goalsDone(S) && !S.finished) list.push({ y: b.y + b.h + 0.01, d: () => drawDoorBeacon(ctx, b, u, now) });
-    if (sp && S.ch >= 3 && b.id !== 'farmhouse' && b.w === 5 && !(PX.on && (sea === 'wi' || S.weather === 'snow'))) for (const fx of [b.x + 0.35, b.x + b.w - 0.35]) {
+    // Corner bushes planted asymmetrically (W3-S4-04): one corner, the other, or both at different insets, picked per
+    // building, and each bush a variant of its own (propSprite's strip cell), so the street never mirrors itself.
+    const hb = (((b.x * 7 + b.y * 13) % 4) + 4) % 4;
+    const corners = hb === 0 ? [b.x + 0.35] : hb === 1 ? [b.x + b.w - 0.35] : hb === 2 ? [b.x + 0.35, b.x + b.w - 0.85] : [b.x + 0.85, b.x + b.w - 0.35];
+    if (sp && S.ch >= 3 && b.id !== 'farmhouse' && b.w === 5 && !(PX.on && (sea === 'wi' || S.weather === 'snow'))) for (const fx of corners) {
       const bs = PA.propSprite('bush', u * 0.8, Math.round(fx), b.y);
+      R.lastVariety.bushes.push({ id: b.id, x: fx, cell: (PA.variantIndex('bush', Math.round(fx), b.y) || {}).i ?? null });
       if (bs) list.push({ y: b.y + b.h + 0.01, d: () => ctx.drawImage(bs.c, fx * u + bs.ox, (b.y + b.h - 0.02) * u + bs.oy) });
     }
   }

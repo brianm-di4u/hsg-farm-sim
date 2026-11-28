@@ -2,6 +2,11 @@
 """Pack the pixel-art asset set for one tile size from art-src/.
 
     python -I tools/pack-px.py [--tile 32] [--only name1,name2] [--group bld-] [--allow-painted-fallback]
+    python -I tools/pack-px.py --derived      # only rebuild the derived variant strips and building remaps
+
+Derived sprites (W3-S4-04): STRIPS (rock-v, tuft-v, tuft-v-snow, bush-v) and BLD_REMAPS (bld-house6/house2/
+ranchhouse -b and -c, with -snow) are made from the packed T=32 parents, so they need no raw sources. They are rebuilt
+after any pack that touches a parent, or alone with --derived.
 
 Single tier (CD-WF3-04, W3-S4-02): T=32 is the only shipped tier. The 16/ and 24/ diagnostic tiers are retired, so
 --tile accepts only 32, and the runtime manifest and inline.json keep only the "32" key.
@@ -181,6 +186,133 @@ def pack_icon(src, args):
     return out
 
 
+# ---------- derived sprites (W3-S4-04): integer-grid variety made at pack time from packed T=32 art ----------
+# No new source art and no runtime tinting or rescaling (CD-WF3-04). Each variant is an indexed-palette remap of a
+# packed sprite: every colour of the sprite maps to exactly one new colour, so pixel clusters and outlines stay
+# exactly as packed. Variant strips are cells side by side, bottom-centred, and the game picks one per tile.
+# A recolour rule takes the colours whose OKLab hue lies in `hue` (degrees), chroma >= minC and lightness in `L`, and
+# (and at most maxC, which keeps lit windows and solar panels) turns them to hue `to`, chroma x `c` (or `setC`), lightness + `dL`. `top` / `below` keep a rule to colours mostly
+# in (>= top) or mostly out of (< below) the upper 46% of the sprite, the roof band of the three-quarter view.
+REMAPS = {
+    # Ch 6 house6 (5 on the street): slate-blue clapboard repainted sage green, or warm putty under a russet roof.
+    'house6-sage': [dict(hue=(200, 275), minC=0.008, maxC=0.045, L=(0.24, 0.80), to=150, c=2.2, dL=0.02)],
+    'house6-putty': [dict(hue=(200, 275), minC=0.008, maxC=0.045, L=(0.24, 0.80), to=70, c=2.0, dL=0.06, below=0.55),
+                     dict(hue=(200, 275), minC=0.008, maxC=0.045, L=(0.24, 0.80), to=30, c=1.6, dL=-0.03, top=0.55)],
+    # Ch 2 house2 (3 in a row): the bare plank house whitewashed, or painted barn red; roofs kept.
+    'house2-white': [dict(hue=(40, 100), minC=0.010, maxC=0.085, L=(0.30, 0.80), to=95, c=0.35, dL=0.18, below=0.5)],
+    'house2-red': [dict(hue=(40, 100), minC=0.010, maxC=0.085, L=(0.30, 0.80), to=28, c=2.0, dL=-0.03, below=0.5)],
+    # Ch 5 ranch house (3 on the street): the teal roof in terracotta tile or slate grey; brick and trim kept.
+    'ranch-terracotta': [dict(hue=(140, 215), minC=0.02, L=(0.15, 0.70), to=42, c=1.5, dL=0.06, top=0.5)],
+    'ranch-slate': [dict(hue=(140, 215), minC=0.02, L=(0.15, 0.70), to=255, c=0.55, dL=0.04, top=0.5)],
+    # Props: a moss-capped rock, and summer grass gone to golden seed.
+    'moss': [dict(hue=(0, 360), minC=0.0, L=(0.46, 1.0), to=135, setC=0.07, dL=-0.08, top=0.6)],
+    'dry': [dict(hue=(90, 180), minC=0.02, L=(0.2, 0.95), to=85, c=1.0, dL=0.05)],
+}
+FROST = np.array([[244, 248, 252], [218, 230, 242], [182, 198, 216]], np.uint8)
+# Variant strips: name -> cells, each a packed sprite or (sprite, ops...), where an op is a REMAPS key or 'frost'
+# (snow dusted on the tips, for the visible blocking tufts of snow days, CD-WF2-05).
+STRIPS = {'rock-v': ['rock', 'deco-rocks', ('rock', 'moss')],
+          'tuft-v': ['tuft', ('tuft', 'dry')],
+          'tuft-v-snow': [('tuft', 'dry', 'frost'), ('tuft', 'frost')],
+          'bush-v': ['bush', 'deco-bush']}
+# Building remaps: name -> (parent, remap). Each also gets its snow-day variant, like every bld-*.
+BLD_REMAPS = {'bld-house6-b': ('bld-house6', 'house6-sage'), 'bld-house6-c': ('bld-house6', 'house6-putty'),
+              'bld-house2-b': ('bld-house2', 'house2-white'), 'bld-house2-c': ('bld-house2', 'house2-red'),
+              'bld-ranchhouse-b': ('bld-ranchhouse', 'ranch-terracotta'), 'bld-ranchhouse-c': ('bld-ranchhouse', 'ranch-slate')}
+DERIVED_PARENTS = {'rock', 'deco-rocks', 'tuft', 'bush', 'deco-bush', 'bld-house6', 'bld-house2', 'bld-ranchhouse'}
+
+
+def remap(rgba, rules):
+    """Indexed-palette remap: one new colour per old colour (see REMAPS)."""
+    out = rgba.copy()
+    h = rgba.shape[0]
+    m = rgba[..., 3] > 0
+    ys = np.nonzero(m)[0]
+    cols, inv = np.unique(rgba[m][:, :3], axis=0, return_inverse=True)
+    inv = inv.ravel()
+    lab = PZ.rgb_to_oklab(cols.astype(np.float64))
+    new = lab.copy()
+    L, C = lab[:, 0], np.hypot(lab[:, 1], lab[:, 2])
+    H = np.degrees(np.arctan2(lab[:, 2], lab[:, 1])) % 360
+    topf = np.array([(ys[inv == i] < h * 0.46).mean() for i in range(len(cols))])
+    done = np.zeros(len(cols), bool)
+    for r in rules:
+        lo, hi = r['hue']
+        sel = (H >= lo) & (H <= hi) & (C >= r['minC']) & (C <= r.get('maxC', 1)) & (L >= r['L'][0]) & (L <= r['L'][1]) & ~done
+        if 'top' in r:
+            sel &= topf >= r['top']
+        if 'below' in r:
+            sel &= topf < r['below']
+        c2 = np.full(len(cols), float(r['setC'])) if 'setC' in r else C * r['c']
+        t = np.radians(r['to'])
+        new[sel, 0] = np.clip(L[sel] + r['dL'], 0, 1)
+        new[sel, 1] = c2[sel] * np.cos(t)
+        new[sel, 2] = c2[sel] * np.sin(t)
+        done |= sel
+    out[m, :3] = PZ.oklab_to_rgb(new)[inv]
+    return out
+
+
+def frost(rgba):
+    """Snow on the tips: the first opaque pixel of each column takes the brightest frost shade, the next one (unless
+    it is outline-dark) the middle shade, and lit pixels in the upper third one of two shades by lightness."""
+    out = rgba.copy()
+    a = rgba[..., 3] > 0
+    h = rgba.shape[0]
+    L = PZ.rgb_to_oklab(rgba[..., :3].reshape(-1, 3).astype(np.float64)).reshape(h, -1, 3)[..., 0]
+    zone = a.copy()
+    zone[int(h * 0.34):] = False
+    m = zone & (L > 0.3)
+    out[m, :3] = FROST[np.where(L[m] > 0.55, 1, 2)]
+    for x in range(rgba.shape[1]):
+        ys = np.nonzero(a[:, x])[0]
+        if len(ys):
+            out[ys[0], x, :3] = FROST[0]
+        if len(ys) > 1 and L[ys[1], x] > 0.2:
+            out[ys[1], x, :3] = FROST[1]
+    return out
+
+
+def strip(cells):
+    cw = max(c.shape[1] for c in cells)
+    chh = max(c.shape[0] for c in cells)
+    out = np.zeros((chh, cw * len(cells), 4), np.uint8)
+    for i, c in enumerate(cells):
+        y0, x0 = chh - c.shape[0], i * cw + (cw - c.shape[1]) // 2
+        out[y0:y0 + c.shape[0], x0:x0 + c.shape[1]] = c
+    return out, cw, chh
+
+
+def load_packed(out_dir, name):
+    return np.asarray(Image.open(os.path.join(out_dir, name + '.png')).convert('RGBA')).copy()
+
+
+def make_derived(T, out_dir, mt):
+    """Writes every STRIPS and BLD_REMAPS sprite from the packed parents in out_dir and records them in mt."""
+    n = 0
+    for name, cells in STRIPS.items():
+        imgs = []
+        for c in cells:
+            base, ops = (c, ()) if isinstance(c, str) else (c[0], c[1:])
+            im = load_packed(out_dir, base)
+            for op in ops:
+                im = frost(im) if op == 'frost' else remap(im, REMAPS[op])
+            imgs.append(im)
+        sv, cw, chh = strip(imgs)
+        PZ.save_png(sv, os.path.join(out_dir, name + '.png'))
+        mt[name] = {'file': f'px/{T}/{name}.png', 'w': int(sv.shape[1]), 'h': int(sv.shape[0]), 'cell': [cw, chh], 'cells': len(cells)}
+        n += 1
+    for name, (parent, rule) in BLD_REMAPS.items():
+        im = remap(load_packed(out_dir, parent), REMAPS[rule])
+        PZ.save_png(im, os.path.join(out_dir, name + '.png'))
+        mt[name] = {'file': f'px/{T}/{name}.png', 'w': int(im.shape[1]), 'h': int(im.shape[0])}
+        sv = snow_variant(im)
+        PZ.save_png(sv, os.path.join(out_dir, name + '-snow.png'))
+        mt[name + '-snow'] = {'file': f'px/{T}/{name}-snow.png', 'w': int(sv.shape[1]), 'h': int(sv.shape[0])}
+        n += 2
+    return n
+
+
 def write_inline(T):
     """Terrain textures as data URLs (assets/px/inline.json, inlined into the HTML). Images from data URLs don't taint
     a canvas under file://, so the pixel style can read its baked terrain chunks back and clean their edges."""
@@ -221,6 +353,7 @@ def main():
     ap.add_argument('--group', default=None)
     ap.add_argument('--allow-painted-fallback', action='store_true',
                     help='Explicitly allow repacking a px-gen asset from retired art-src/painted/*.webp (requires --only)')
+    ap.add_argument('--derived', action='store_true', help='Only rebuild the derived variant strips and building remaps')
     a = ap.parse_args()
     T = a.tile
     only = [n.strip() for n in a.only.split(',') if n.strip()] if a.only else None
@@ -240,13 +373,18 @@ def main():
     pm_path = os.path.join(GAME, 'assets', 'px', 'manifest.json')
     pm = json.load(open(pm_path, encoding='utf-8')) if os.path.exists(pm_path) else {}
     pm = {k: v for k, v in pm.items() if k in {str(t) for t in TIERS}}  # drop retired tiers
+    if a.derived:
+        n = make_derived(T, out_dir, pm.setdefault(str(T), {}))
+        json.dump(pm, open(pm_path, 'w', encoding='utf-8'), indent=1, sort_keys=True)
+        print(json.dumps({'tile': T, 'derived': n}))
+        return 0
 
     items = {k: v for k, v in man.items() if k not in RETIRED}
     for name, wt in EXTRA.items():
         items.setdefault(name, {'file': None})
         DEFAULT_W[name] = wt
     for name, rec in px_man.items():
-        if rec.get('packer') == 'pack-chars-px.py' or name.startswith(SKIP):
+        if rec.get('packer') == 'pack-chars-px.py' or name.startswith(SKIP) or rec.get('derived_from'):
             continue
         items.setdefault(name, {'file': None})
 
@@ -376,6 +514,8 @@ def main():
             sv = snow_variant(out)
             PZ.save_png(sv, os.path.join(out_dir, name + '-snow.png'))
             mt[name + '-snow'] = {'file': f'px/{T}/{name}-snow.png', 'w': int(sv.shape[1]), 'h': int(sv.shape[0])}
+    if any(name in DERIVED_PARENTS for name, _ in selected):
+        done += make_derived(T, out_dir, mt)
     json.dump(pm, open(pm_path, 'w', encoding='utf-8'), indent=1, sort_keys=True)
     if any(name.startswith('tex-') for name, _ in selected):
         write_inline(T)

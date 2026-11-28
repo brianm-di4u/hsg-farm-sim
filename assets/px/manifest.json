@@ -195,6 +195,26 @@
    "h": 145,
    "w": 162
   },
+  "bld-house2-b": {
+   "file": "px/32/bld-house2-b.png",
+   "h": 145,
+   "w": 162
+  },
+  "bld-house2-b-snow": {
+   "file": "px/32/bld-house2-b-snow.png",
+   "h": 145,
+   "w": 162
+  },
+  "bld-house2-c": {
+   "file": "px/32/bld-house2-c.png",
+   "h": 145,
+   "w": 162
+  },
+  "bld-house2-c-snow": {
+   "file": "px/32/bld-house2-c-snow.png",
+   "h": 145,
+   "w": 162
+  },
   "bld-house2-snow": {
    "file": "px/32/bld-house2-snow.png",
    "h": 145,
@@ -222,6 +242,26 @@
   },
   "bld-house6": {
    "file": "px/32/bld-house6.png",
+   "h": 115,
+   "w": 162
+  },
+  "bld-house6-b": {
+   "file": "px/32/bld-house6-b.png",
+   "h": 115,
+   "w": 162
+  },
+  "bld-house6-b-snow": {
+   "file": "px/32/bld-house6-b-snow.png",
+   "h": 115,
+   "w": 162
+  },
+  "bld-house6-c": {
+   "file": "px/32/bld-house6-c.png",
+   "h": 115,
+   "w": 162
+  },
+  "bld-house6-c-snow": {
+   "file": "px/32/bld-house6-c-snow.png",
    "h": 115,
    "w": 162
   },
@@ -332,6 +372,26 @@
   },
   "bld-ranchhouse": {
    "file": "px/32/bld-ranchhouse.png",
+   "h": 69,
+   "w": 162
+  },
+  "bld-ranchhouse-b": {
+   "file": "px/32/bld-ranchhouse-b.png",
+   "h": 69,
+   "w": 162
+  },
+  "bld-ranchhouse-b-snow": {
+   "file": "px/32/bld-ranchhouse-b-snow.png",
+   "h": 69,
+   "w": 162
+  },
+  "bld-ranchhouse-c": {
+   "file": "px/32/bld-ranchhouse-c.png",
+   "h": 69,
+   "w": 162
+  },
+  "bld-ranchhouse-c-snow": {
+   "file": "px/32/bld-ranchhouse-c-snow.png",
    "h": 69,
    "w": 162
   },
@@ -504,6 +564,16 @@
    "file": "px/32/bush.png",
    "h": 20,
    "w": 28
+  },
+  "bush-v": {
+   "cell": [
+    31,
+    26
+   ],
+   "cells": 2,
+   "file": "px/32/bush-v.png",
+   "h": 26,
+   "w": 62
   },
   "campfire": {
    "file": "px/32/campfire.png",
@@ -1190,6 +1260,16 @@
    "h": 22,
    "w": 32
   },
+  "rock-v": {
+   "cell": [
+    32,
+    22
+   ],
+   "cells": 3,
+   "file": "px/32/rock-v.png",
+   "h": 22,
+   "w": 96
+  },
   "sign": {
    "file": "px/32/sign.png",
    "h": 29,
@@ -1389,6 +1469,26 @@
    "file": "px/32/tuft.png",
    "h": 21,
    "w": 29
+  },
+  "tuft-v": {
+   "cell": [
+    29,
+    21
+   ],
+   "cells": 2,
+   "file": "px/32/tuft-v.png",
+   "h": 21,
+   "w": 58
+  },
+  "tuft-v-snow": {
+   "cell": [
+    29,
+    21
+   ],
+   "cells": 2,
+   "file": "px/32/tuft-v-snow.png",
+   "h": 21,
+   "w": 58
   },
   "vista-1": {
    "file": "px/32/vista-1.png",
