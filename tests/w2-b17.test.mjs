@@ -182,4 +182,61 @@ export const tests = [
       for (const n of ['tree-pine', 'tree-oak-wi', 'tree-magnolia', 'bush-v']) t.equal(String(sizes[n + '-snow']), String(sizes[n]), `${n}-snow keeps the ${sizes[n]} footprint`);
     },
   },
+  {
+    name: 'W3-S3-09 sealed building holes (radio lattice kept), pack-time hydrant saturation cap, two-tone wear pads',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 5, { at: 'town', time: 660 });
+      await waitArt(t);
+      const res = await t.page.evaluate(async () => {
+        const load = (n) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = `assets/px/32/${n}.png`; });
+        const data = async (n) => { const im = await load(n); const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return { w: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data }; };
+        // Enclosed transparent pixels: transparent and not 4-connected to the sprite border.
+        const enclosed = ({ w, h, d }) => {
+          const t = (i) => d[i * 4 + 3] === 0, seen = new Uint8Array(w * h), st = [];
+          for (let x = 0; x < w; x++) for (const y of [0, h - 1]) if (t(y * w + x)) { seen[y * w + x] = 1; st.push(y * w + x); }
+          for (let y = 0; y < h; y++) for (const x of [0, w - 1]) if (t(y * w + x) && !seen[y * w + x]) { seen[y * w + x] = 1; st.push(y * w + x); }
+          while (st.length) { const i = st.pop(), x = i % w, y = (i - x) / w; for (const [xx, yy] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) { if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const j = yy * w + xx; if (!seen[j] && t(j)) { seen[j] = 1; st.push(j); } } }
+          let n = 0; for (let i = 0; i < w * h; i++) if (t(i) && !seen[i]) n++;
+          return n;
+        };
+        const holes = {};
+        for (const n of ['bld-farm-plank', 'bld-farm-brick', 'bld-ranchhouse', 'bld-ranchhouse-b', 'bld-ranchhouse-c', 'bld-farm-plank-snow', 'bld-radio']) holes[n] = enclosed(await data(n));
+        const motel = await data('bld-motel');
+        const motelFace = motel.d[(14 * motel.w + 160) * 4 + 3], motelPosts = motel.d[(34 * motel.w + 160) * 4 + 3];
+        // Hydrant: max HSL saturation over its opaque pixels, straight from the packed sprite.
+        const hy = await data('street-hydrant');
+        let satMax = 0;
+        for (let i = 0; i < hy.d.length; i += 4) {
+          if (!hy.d[i + 3]) continue;
+          const r = hy.d[i] / 255, g = hy.d[i + 1] / 255, b = hy.d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+          satMax = Math.max(satMax, mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)));
+        }
+        // Wear pads.
+        const sc = window.__vovScene, gm = window.__vovApp.gm;
+        const pads = sc.wearPads(5, gm.world.fixed).map((p) => p.id);
+        const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); sc.drawTileKit(g, 'wear', 0, 0, 32, 5);
+        const pd = g.getImageData(0, 0, 32, 32).data, alphas = new Set();
+        for (let i = 3; i < pd.length; i += 4) if (pd[i]) alphas.add(pd[i]);
+        return { holes, motelFace, motelPosts, satMax: +satMax.toFixed(3), pads, padAlphas: [...alphas].sort((a, b) => a - b) };
+      });
+      for (const n of ['bld-farm-plank', 'bld-farm-brick', 'bld-ranchhouse', 'bld-ranchhouse-b', 'bld-ranchhouse-c', 'bld-farm-plank-snow']) t.equal(res.holes[n], 0, `${n} has no see-through hole in its walls`);
+      t.equal(res.motelFace, 255, 'motel marquee face is sealed');
+      t.equal(res.motelPosts, 0, 'open sky between the motel sign posts stays open');
+      t.expect(res.holes['bld-radio'] > 800, `bld-radio keeps its open tower lattice (${res.holes['bld-radio']} px, key_holes allowlist)`);
+      t.expect(res.satMax <= 0.45, `packed street-hydrant saturation <= 45% S (${res.satMax})`);
+      t.expect(['bin', 'trough', 'street-car55a', 'street-car55b'].every((id) => res.pads.includes(id)), `wear pads under the bin, trough and parked Ch 5 cars (${res.pads.join(', ')})`);
+      t.equal(res.padAlphas.length, 2, `wear pad is exactly two tones (${res.padAlphas.join(',')})`);
+      await t.game('act', 'teleport', 25, 20, 'down');
+      await t.waitFrames(3);
+      await t.shot('w2-b17-ch5-parking-pad');
+      await chapter(t, 5, { at: 'motel', time: 660 });
+      await t.waitFrames(3);
+      await t.shot('w2-b17-motel-marquee');
+      await chapter(t, 1, { at: 'farmDoor', time: 660 });
+      await t.game('act', 'teleport', 12, 13, 'down');
+      await t.waitFrames(3);
+      await t.shot('w2-b17-bin-trough-pads');
+    },
+  },
 ];

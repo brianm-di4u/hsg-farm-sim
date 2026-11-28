@@ -129,6 +129,7 @@ function chunkCanvas(gm, cx, cy, P) {
       else if (v === G.SAND && (x === 22 || x === 23) && at(x, y - 1) === G.WATER) { const wv = at(x, y + 1); if (wv === G.WATER || wv === G.DEEP) { ctx.fillStyle = shade(P.water, -0.1); ctx.fillRect(x * u, y * u, u, u); tileOverlay(ctx, G.BRIDGE, x, y, u, P, (xx, yy) => (yy === y && (xx === 22 || xx === 23) ? G.BRIDGE : G.GRASS)); } }
       else if (v === G.STREET && (at(x, y + 1) === G.WATER || at(x, y + 1) === G.DEEP)) boatRamp(ctx, x, y, u, P);
     }
+    if (!snow) for (const p of wearPads(S.ch, gm.world.fixed)) wearPad(ctx, p, u);
   } else {
     for (let y = cy * CHUNK; y < Math.min(H, (cy + 1) * CHUNK); y++) for (let x = cx * CHUNK; x < Math.min(W, (cx + 1) * CHUNK); x++) {
       drawGround(ctx, at(x, y), x, y, u, P, { n: at(x, y - 1), s: at(x, y + 1), w: at(x - 1, y), e: at(x + 1, y) });
@@ -952,6 +953,25 @@ function buildingShadow(ctx, b, u, sun) {
   }
   ctx.globalAlpha = 1;
 }
+// Ground-contact wear pads (W3-S3-09): the shipping bin, the trough and the parked town vehicles (TOWN_DECO) sit on
+// a patch of worn ground baked into the chunk, so props read as standing on the ground rather than pasted over it.
+// Outline-free and two-tone (an outer worn band and a deeper inner patch), hard-edged on the art-pixel grid; hidden
+// under snow. Render-only: nothing blocks.
+const WEAR_VEHICLES = new Set(['street-buggy', 'street-carriage', 'street-sedan31', 'street-coupe31', 'street-car55a', 'street-car55b', 'street-car26a']);
+export const WEAR_PAD = { outer: 'rgba(52,38,22,0.16)', inner: 'rgba(52,38,22,0.16)' };
+export function wearPads(ch, fixed) {
+  const pads = [];
+  for (const f of fixed) if (f.t === 'bin' || f.t === 'trough') pads.push({ id: f.t, x: f.x + 0.5, y: f.y + 0.9, w: f.t === 'trough' ? 1.5 : 1.0 });
+  for (const [name, dx, dy, dw] of PA.TOWN_DECO[ch] || []) if (WEAR_VEHICLES.has(name)) pads.push({ id: name, x: dx, y: dy, w: dw });
+  return pads;
+}
+function wearPad(ctx, p, u) {
+  const S = PX.on ? PX.S * Math.max(1, Math.round(u / 32)) : Math.max(1, Math.round(u / 16)), snap = (v) => Math.round(v / S) * S;
+  const w = Math.max(4 * S, snap(p.w * u * 1.05)), h = Math.max(3 * S, snap(u * 0.28)), x0 = snap(p.x * u - w / 2), y0 = snap(p.y * u - h * 0.7);
+  ctx.fillStyle = WEAR_PAD.outer; // notched corners, no overlapping fills: exactly two tones
+  ctx.fillRect(x0 + S, y0, w - 2 * S, S); ctx.fillRect(x0, y0 + S, w, h - 2 * S); ctx.fillRect(x0 + S, y0 + h - S, w - 2 * S, S);
+  ctx.fillStyle = WEAR_PAD.inner; ctx.fillRect(x0 + 2 * S, y0 + S, w - 4 * S, h - 2 * S);
+}
 // Baked under a painted building: a soft dark contact band where the walls meet the ground.
 function footing(ctx, b, u) {
   // Three stacked, slightly smaller bands: a soft edge without a blur filter.
@@ -1209,6 +1229,7 @@ export function drawTileKit(ctx, kind, x, y, u, ch, world) {
   if (kind === 'pool') drawPool(ctx, x, y, u, ch, 'soak', null);
   else if (kind === 'quarry') pxQuarry(ctx, x, y, u);
   else if (kind === 'tufa') drawTufaPx(ctx, world, x, y, 16, u);
+  else if (kind === 'wear') wearPad(ctx, { x: x + 0.5, y: y + 0.9, w: 1 }, u);
 }
 function tileOverlay(ctx, v, x, y, u, P, at) {
   const px = x * u, py = y * u;

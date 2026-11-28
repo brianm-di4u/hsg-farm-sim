@@ -3,6 +3,7 @@
 
     python -I tools/pack-px.py [--tile 32] [--only name1,name2] [--group bld-] [--allow-painted-fallback]
     python -I tools/pack-px.py --derived      # only rebuild the derived variant strips and building remaps
+    python -I tools/pack-px.py --patch-packed # seal HOLE_FILLS building holes and apply SAT_CAPS to the packed sprites
 
 World placeables (W3-S3-12, CD-WF3-05): prop-* entries in art-src/px-manifest.json with a "source" are packed from
 that painted source at their own world size (width_tiles / target_w), never shared with the bld-* or icon-* sprite
@@ -122,6 +123,89 @@ def snow_variant(rgba):
     m = a & zone & (L > 0.22) & ~warm
     shade = np.where(L > 0.62, 0, np.where(L > 0.42, 1, 2))
     out[m, :3] = SNOW[shade[m]]
+    return out
+
+
+# Sealed building holes (W3-S3-09, CD-WF3-06): the blanket key_holes=True pack punched see-through holes into solid
+# walls (the lawn showed through the motel marquee, the ranch-house garage door and the farmhouse doorways). Each
+# enclosed transparent region of these sprites is filled from the sprite's own palette: 'panel' = the sign face
+# (lightest common colour, a mid-tone shadow row on top), 'interior' = a dark doorway/garage interior in two tones
+# (the deep shade above, a lighter shade below). An optional fraction limits the fill to holes that start in the top
+# part of the sprite: the motel's marquee face (top 20%) is sealed while the open sky between its two sign posts stays
+# open. Re-running is a no-op. bld-radio keeps its open tower lattice (key_holes: true).
+HOLE_FILLS = {'bld-motel': ('panel', 0.2), 'bld-ranchhouse': 'interior', 'bld-farm-plank': 'interior', 'bld-farm-brick': 'interior'}
+
+
+def enclosed_holes(rgba):
+    """Transparent 4-connected regions that do not touch the sprite's border, as lists of (y, x)."""
+    t = rgba[..., 3] == 0
+    h, w = t.shape
+    seen = np.zeros_like(t)
+    out = []
+    for y0, x0 in zip(*np.nonzero(t)):
+        if seen[y0, x0]:
+            continue
+        seen[y0, x0] = True
+        st, pts, border = [(y0, x0)], [], False
+        while st:
+            y, x = st.pop()
+            pts.append((y, x))
+            if y in (0, h - 1) or x in (0, w - 1):
+                border = True
+            for yy, xx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if 0 <= yy < h and 0 <= xx < w and t[yy, xx] and not seen[yy, xx]:
+                    seen[yy, xx] = True
+                    st.append((yy, xx))
+        if not border:
+            out.append(pts)
+    return out
+
+
+def fill_holes(rgba, mode):
+    """Fill the enclosed holes (see HOLE_FILLS) with colours the sprite already uses: no new palette entries."""
+    mode, limit = mode if isinstance(mode, tuple) else (mode, None)
+    out = rgba.copy()
+    a = rgba[..., 3] > 0
+    cols, counts = np.unique(rgba[a][:, :3], axis=0, return_counts=True)
+    L = PZ.rgb_to_oklab(cols.astype(np.float64))[:, 0]
+
+    def pick(lo, hi):
+        sel = np.nonzero((L >= lo) & (L <= hi))[0]
+        return cols[sel[np.argmax(counts[sel])]] if len(sel) else cols[np.argmin(np.abs(L - (lo + hi) / 2))]
+    top, body = (pick(0.55, 0.72), pick(0.82, 1.0)) if mode == 'panel' else (pick(0.16, 0.27), pick(0.27, 0.38))
+    for pts in enclosed_holes(rgba):
+        if limit is not None and min(y for y, _ in pts) >= rgba.shape[0] * limit:
+            continue
+        ys = np.array([y for y, _ in pts])
+        y0, y1 = ys.min(), ys.max()
+        cut = y0 + (1 if mode == 'panel' else max(1, int((y1 - y0 + 1) * 0.4)))
+        for y, x in pts:
+            out[y, x, :3] = top if y < cut else body
+            out[y, x, 3] = 255
+    return out
+
+
+# L3 saturation caps (W3-S3-09): street furniture that must stay a backdrop is capped at pack time, one new colour per
+# old colour (HSL saturation clamped, hue and lightness kept), instead of a runtime 'saturation' composite (CD-WF3-04).
+SAT_CAPS = {'street-hydrant': 0.45}
+
+
+def cap_saturation(rgba, smax):
+    import colorsys
+    out = rgba.copy()
+    m = rgba[..., 3] > 0
+    cols, inv = np.unique(rgba[m][:, :3], axis=0, return_inverse=True)
+    new = []
+    for c in cols:
+        h, l, s_ = colorsys.rgb_to_hls(*(c / 255.0))
+        t = min(s_, smax)
+        while True:  # 8-bit rounding can push saturation back up: step down until the stored colour is under the cap
+            rgb = np.clip(np.round(np.array(colorsys.hls_to_rgb(h, l, t)) * 255), 0, 255)
+            if colorsys.rgb_to_hls(*(rgb / 255.0))[2] <= smax - 0.005 or t <= 0:
+                break
+            t -= 0.005
+        new.append(rgb)
+    out[m, :3] = np.array(new, np.uint8)[inv.ravel()]
     return out
 
 
@@ -414,6 +498,8 @@ def main():
     ap.add_argument('--allow-painted-fallback', action='store_true',
                     help='Explicitly allow repacking a px-gen asset from retired art-src/painted/*.webp (requires --only)')
     ap.add_argument('--derived', action='store_true', help='Only rebuild the derived variant strips and building remaps')
+    ap.add_argument('--patch-packed', action='store_true',
+                    help='Apply HOLE_FILLS and SAT_CAPS to the packed sprites in place (no raw sources), then rebuild snow variants and derived sprites')
     a = ap.parse_args()
     T = a.tile
     only = [n.strip() for n in a.only.split(',') if n.strip()] if a.only else None
@@ -433,6 +519,19 @@ def main():
     pm_path = os.path.join(GAME, 'assets', 'px', 'manifest.json')
     pm = json.load(open(pm_path, encoding='utf-8')) if os.path.exists(pm_path) else {}
     pm = {k: v for k, v in pm.items() if k in {str(t) for t in TIERS}}  # drop retired tiers
+    if a.patch_packed:
+        mt = pm.setdefault(str(T), {})
+        for name, smax in SAT_CAPS.items():
+            PZ.save_png(cap_saturation(load_packed(out_dir, name), smax), os.path.join(out_dir, name + '.png'))
+        for name, mode in HOLE_FILLS.items():
+            im = fill_holes(load_packed(out_dir, name), mode)
+            PZ.save_png(im, os.path.join(out_dir, name + '.png'))
+            sv = snow_variant(im)
+            PZ.save_png(sv, os.path.join(out_dir, name + '-snow.png'))
+        n = make_derived(T, out_dir, mt)
+        json.dump(pm, open(pm_path, 'w', encoding='utf-8'), indent=1, sort_keys=True)
+        print(json.dumps({'tile': T, 'sealed': len(HOLE_FILLS), 'capped': len(SAT_CAPS), 'derived': n}))
+        return 0
     if a.derived:
         n = make_derived(T, out_dir, pm.setdefault(str(T), {}))
         json.dump(pm, open(pm_path, 'w', encoding='utf-8'), indent=1, sort_keys=True)
@@ -570,6 +669,10 @@ def main():
             tw = rec['target_w'] if (T == 32 and rec and 'target_w' in rec) else max(3, round(wt * T))
             args = A(width=tw, key_holes=kh, **{k: v for k, v in o.items() if k in ('colors', 'smooth', 'outline', 'key', 'line_weight')})
             out = PZ.run(src, args)
+            if name in HOLE_FILLS:
+                out = fill_holes(out, HOLE_FILLS[name])
+            if name in SAT_CAPS:
+                out = cap_saturation(out, SAT_CAPS[name])
             if rec and rec.get('overlay'):
                 out = overlay_on(out, rec['overlay'], man, o)
         PZ.save_png(out, os.path.join(out_dir, name + '.png'))
