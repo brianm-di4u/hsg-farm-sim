@@ -36,8 +36,9 @@ export function resize() {
   // Phones get a 1.5× canvas: sharp enough for 34 px tiles, 44% fewer pixels to fill each frame.
   R.dpr = Math.min(R.mobile ? 1.5 : 2, window.devicePixelRatio || 1);
   c.width = Math.round(R.cssW * R.dpr); c.height = Math.round(R.cssH * R.dpr);
-  // Desktop is zoomed in (the review found the old 44 px view too far out); phones keep a close view.
-  const ts = R.mobile ? 38 : (R.cssW >= 1100 ? 64 : 56);
+  // Desktop is zoomed in (the review found the old 44 px view too far out); phones keep a close view
+  // (34 CSS px/tile in landscape yields ~11.5 vertical tiles while preserving >=30x45 chibi readability).
+  const ts = R.mobile ? (R.cssW > R.cssH ? 34 : 38) : (R.cssW >= 1100 ? 64 : 56);
   if (ts !== R.ts || Math.round(ts * R.dpr) !== R.u) {
     R.ts = ts; R.u = Math.round(ts * R.dpr);
     // Terrain chunks are baked at no more than 1.5x the CSS tile size, which caps their memory on 2x screens.
@@ -217,6 +218,50 @@ export function propSize(t, u = R.u) {
 }
 export function screenToTile(sx, sy) { return { x: Math.floor(R.cam.x + sx / R.ts), y: Math.floor(R.cam.y + sy / R.ts) }; }
 export function tileToScreen(x, y) { return { x: (x - R.cam.x) * R.ts, y: (y - R.cam.y) * R.ts }; }
+
+// Codified mobile safe-framing bounds (WF-2 W2-S3-09, CD-WF2-08, CD-WF6-03).
+export const SAFE_FRAME = Object.freeze({
+  shortSideThreshold: 520,
+  widthThreshold: 700,
+  landscapeTileRange: Object.freeze([32, 36]),
+  landscapeMinVerticalTiles: 10.5,
+  chibiMinCss: Object.freeze([30, 45]),
+  portraitOffsetYRatio: -0.1,
+  landscapeOffsetY: 0,
+});
+export function safeFrame() {
+  const landscape = R.cssW > R.cssH;
+  const hudEl = typeof document !== 'undefined' ? document.getElementById('hud') : null;
+  const hotEl = typeof document !== 'undefined' ? document.getElementById('hotbar') : null;
+  const padEl = typeof document !== 'undefined' ? document.getElementById('pad') : null;
+  const abtnsEl = typeof document !== 'undefined' ? document.querySelector('.abtns') : null;
+  const visRect = (el) => {
+    if (!el || el.hidden) return null;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 ? r : null;
+  };
+  const hud = visRect(hudEl), hot = visRect(hotEl), pad = visRect(padEl), abtns = visRect(abtnsEl);
+  const top = hud ? hud.bottom : (R.mobile ? (landscape ? 52 : 168) : 84);
+  let bottom = R.cssH;
+  if (hot) bottom = Math.min(bottom, hot.top);
+  if (!landscape) {
+    if (pad) bottom = Math.min(bottom, pad.top);
+    if (abtns) bottom = Math.min(bottom, abtns.top);
+  }
+  const left = landscape && pad ? pad.right : 0;
+  const right = landscape && abtns ? abtns.left : R.cssW;
+  return {
+    mobile: R.mobile,
+    landscape,
+    cssW: R.cssW,
+    cssH: R.cssH,
+    ts: R.ts,
+    offsetY: R.offsetY,
+    verticalTiles: +(R.cssH / R.ts).toFixed(2),
+    chibiCss: [+(R.ts).toFixed(1), +(R.ts * 1.5).toFixed(1)],
+    clearRect: { top: Math.round(top), bottom: Math.round(bottom), left: Math.round(left), right: Math.round(right) },
+  };
+}
 
 // ---------- particles ----------
 export function addPop(x, y, item, n) { R.pops.push({ x: x + 0.5, y: y + 0.2, item, n, t: 0 }); }

@@ -94,3 +94,12 @@ Readback of loaded images is impossible under file://, so all pixel processing h
 The campaign stopped after loop 8 under the stop rule (best 50.5/80 at loop 6; loops 7 and 8 scored 50.0 and
 49.5). Pixel art is now the only art style. The painted set moved to `art-src/painted/` as pack sources, and the
 Simple vector fallback stays. Results, gaps and process notes: `VISUAL-REPORT.md`, pixel-art campaign section.
+
+---
+
+## WF-2 Locked Concept Constraints & Safe-Framing Bible (Wave 2)
+
+### 1. Short-Edge Camera & Mobile Safe-Framing Bounds (`W2-S3-09`, `CD-WF2-08`, `CD-WF6-03`)
+- **Responsive Mobile Gate**: Both `resize()` and `resizePixel()` (`src/js/render/scene.js`) compute `shortSide = Math.min(R.cssW, R.cssH)` and set `R.mobile = R.cssW < 700 || shortSide < 520`.
+- **Landscape Phone Scale (`844×390`)**: Selects `32–36 CSS px/tile` (`32 px/tile` in Pixel mode = `12.19` vertical tiles; `34 px/tile` in Simple mode = `11.47` vertical tiles), keeping `R.offsetY = 0` and preserving `1×1.5`-tile chibi scale `>= 30×45 CSS px` (`CD-WF6-03`). Coordinates with WF-5's `@media (max-height: 500px)` single-row `#hud` and side-flanked `108 px` `#pad` / `54–62 px` `#abtns` around the `44 px` `#hotbar`.
+- **Portrait Phone Safe-Framing (`390×844`)**: Sets `R.offsetY = -R.cssH * 0.1` so Day-1 focal landmarks — cabin door `(4, 13)`, garden gate `(4, 14)`, Ada `(4.5, 14.9)`, target tile `(4, 15)`, staked `3×2` starter bed `(3..5, 17..18)`, east path `y=13`, and west Cold Spring spur `x=1` — sit cleanly inside the unobstructed center window between `#hud.bottom` and `#touch.top` (exported via `scene.SAFE_FRAME` / `scene.safeFrame()`).

@@ -285,4 +285,112 @@ export const tests = [
       }
     },
   },
+  {
+    name: 'W2-S3-09 mobile safe-framing bounds and landscape vertical tiles (Pixel)',
+    viewports: ['mobile'],
+    async run(t) {
+      const restoreVp = async () => {
+        await t.page.setViewportSize({ width: t.vp.width, height: t.vp.height });
+        await t.page.evaluate(() => window.dispatchEvent(new Event('resize')));
+        await t.waitFrames(2);
+      };
+      try {
+        // 1. Portrait 390x844 Day-1 safe-framing: cabin door, gate, Ada, target tile, starter bed, east path, Cold Spring spur inside clear center window.
+        await t.seed(3);
+        await t.game('newGame', { skipIntro: true });
+        await t.game('pause');
+        await t.waitFrames(2);
+        const port = await t.page.evaluate(() => {
+          const sc = window.__vovScene;
+          const sf = sc.safeFrame();
+          const pt = (x, y) => sc.tileToScreen(x, y);
+          const pts = {
+            cabinDoor: pt(4.5, 13.0),
+            gate: pt(4.5, 14.5),
+            ada: pt(4.5, 14.9),
+            target: pt(4.5, 15.5),
+            starterBedTop: pt(4.5, 17.0),
+            starterBedBot: pt(4.5, 18.9),
+            eastPath: pt(8.5, 13.5),
+            westSpur: pt(1.5, 13.5),
+          };
+          return { sf, pts, hasConst: !!sc.SAFE_FRAME };
+        });
+        t.equal(port.hasConst, true, 'exports scene.SAFE_FRAME bounds');
+        t.equal(port.sf.mobile, true, 'portrait 390x844 sets R.mobile = true');
+        t.expect(port.sf.offsetY < 0, `portrait applies upward safe offsetY (${port.sf.offsetY})`);
+        t.expect(port.sf.chibiCss[0] >= 30 && port.sf.chibiCss[1] >= 45, `portrait chibi >= 30x45 CSS px (${port.sf.chibiCss.join('x')})`);
+        for (const [name, p] of Object.entries(port.pts)) {
+          t.expect(
+            p.x >= 0 && p.x <= port.sf.cssW && p.y >= port.sf.clearRect.top && p.y <= port.sf.clearRect.bottom,
+            `portrait Day-1 ${name} (${Math.round(p.x)},${Math.round(p.y)}) inside clear window y=${port.sf.clearRect.top}..${port.sf.clearRect.bottom}`,
+          );
+        }
+
+        // 2. Landscape 844x390 Day-1 camera: short-edge R.mobile=true, 32-36 CSS px/tile, >=11 vertical tiles, chibi >=30x45, R.offsetY=0, focal landmarks clear.
+        await t.page.setViewportSize({ width: 844, height: 390 });
+        await t.page.evaluate(() => window.dispatchEvent(new Event('resize')));
+        await t.game('act', 'render');
+        await t.waitFrames(2);
+        const land = await t.page.evaluate(() => {
+          const sc = window.__vovScene;
+          const sf = sc.safeFrame();
+          const pt = (x, y) => sc.tileToScreen(x, y);
+          return {
+            sf,
+            pts: {
+              cabinDoor: pt(4.5, 13.0),
+              ada: pt(4.5, 14.9),
+              target: pt(4.5, 15.5),
+              campfire: pt(6.5, 14.2),
+              eastPath: pt(10.5, 13.5),
+            },
+          };
+        });
+        t.equal(land.sf.mobile, true, '844x390 landscape sets short-edge R.mobile = true');
+        t.expect(land.sf.ts >= 32 && land.sf.ts <= 36, `844x390 Pixel tile size in 32-36 CSS px (${land.sf.ts})`);
+        t.expect(land.sf.verticalTiles >= 11, `844x390 shows >= 11 vertical tiles (${land.sf.verticalTiles}, vs broken 6.96)`);
+        t.expect(land.sf.chibiCss[0] >= 30 && land.sf.chibiCss[1] >= 45, `844x390 chibi >= 30x45 CSS px (${land.sf.chibiCss.join('x')})`);
+        t.equal(land.sf.offsetY, 0, '844x390 landscape sets R.offsetY = 0');
+        for (const [name, p] of Object.entries(land.pts)) {
+          t.expect(
+            p.x >= 0 && p.x <= land.sf.cssW && p.y >= land.sf.clearRect.top && p.y <= land.sf.clearRect.bottom,
+            `landscape Day-1 ${name} (${Math.round(p.x)},${Math.round(p.y)}) inside clear band y=${land.sf.clearRect.top}..${land.sf.clearRect.bottom}`,
+          );
+        }
+        await t.checkLayout();
+        await t.shot('04c-game-844x390-day1');
+      } finally {
+        await restoreVp();
+      }
+    },
+  },
+  {
+    name: 'W2-S3-09 Simple mode (?art=0) 844x390 landscape short-edge camera',
+    url: 'index.html?art=0',
+    viewports: ['mobile'],
+    async run(t) {
+      const restoreVp = async () => {
+        await t.page.setViewportSize({ width: t.vp.width, height: t.vp.height });
+        await t.page.evaluate(() => window.dispatchEvent(new Event('resize')));
+        await t.waitFrames(2);
+      };
+      try {
+        await t.seed(3);
+        await t.game('newGame', { skipIntro: true });
+        await t.page.setViewportSize({ width: 844, height: 390 });
+        await t.page.evaluate(() => window.dispatchEvent(new Event('resize')));
+        await t.game('act', 'render');
+        await t.waitFrames(2);
+        const sf = await t.page.evaluate(() => window.__vovScene.safeFrame());
+        t.equal(sf.mobile, true, 'Simple 844x390 sets short-edge R.mobile = true');
+        t.expect(sf.ts >= 32 && sf.ts <= 36, `Simple 844x390 selects 32-36 CSS px/tile (${sf.ts})`);
+        t.expect(sf.verticalTiles >= 11, `Simple 844x390 shows >= 11 vertical tiles (${sf.verticalTiles})`);
+        t.expect(sf.chibiCss[0] >= 30 && sf.chibiCss[1] >= 45, `Simple 844x390 preserves chibi >= 30x45 CSS px (${sf.chibiCss.join('x')})`);
+        t.equal(sf.offsetY, 0, 'Simple 844x390 sets R.offsetY = 0');
+      } finally {
+        await restoreVp();
+      }
+    },
+  },
 ];
