@@ -222,4 +222,59 @@ export const tests = [
       t.expect(minFont >= 11, `HUD text ≥ 11 px (${minFont})`);
     },
   },
+  {
+    name: 'Tab navigates inside Pack and Crafting modal',
+    async run(t) {
+      await chapter(t, 1);
+      let s = await t.state();
+      t.equal(s.settings.keys.inv, ['KeyI', 'KeyB'], 'DEFAULT_KEYS.inv is KeyI + KeyB');
+      await t.page.evaluate(() => localStorage.setItem('vov-farm-settings', JSON.stringify({ keys: { inv: ['KeyI', 'Tab'] } })));
+      await t.reload();
+      await chapter(t, 1);
+      s = await t.state();
+      t.equal(s.settings.keys.inv, ['KeyI', 'KeyB'], 'legacy default [KeyI, Tab] migrates to [KeyI, KeyB]');
+      await t.page.keyboard.press('KeyB');
+      s = await t.state();
+      t.equal(s.modal, 'inventory', 'B opens Pack modal');
+      const snapFocus = () => t.page.evaluate(() => {
+        const ae = document.activeElement;
+        const sc = document.getElementById('screen');
+        return {
+          inScreen: !!(sc && ae && sc.contains(ae)),
+          act: ae?.dataset?.act || null,
+          arg: ae?.dataset?.arg || null,
+        };
+      });
+      const f0 = await snapFocus();
+      t.expect(f0.inScreen, 'initial focus starts inside modal');
+      let reachedCraft = false;
+      for (let i = 0; i < 6; i++) {
+        await t.page.keyboard.press('Tab');
+        s = await t.state();
+        t.equal(s.modal, 'inventory', `Tab #${i + 1} keeps Pack open`);
+        const f = await snapFocus();
+        t.expect(f.inScreen, `Tab #${i + 1} keeps focus trapped inside #screen`);
+        if (f.act === 'invtab' && f.arg === 'craft') { reachedCraft = true; break; }
+      }
+      t.expect(reachedCraft, 'Tab reaches the Crafting tab inside Pack');
+      await t.page.keyboard.press('Enter');
+      await t.waitFrames(2);
+      s = await t.state();
+      t.equal(s.modal, 'inventory', 'Enter switches to Crafting tab inside Pack');
+      t.expect(await t.page.$('[data-act="invtab"][data-arg="craft"].on'), 'Crafting tab is active');
+      await t.page.keyboard.press('Shift+Tab');
+      s = await t.state();
+      t.equal(s.modal, 'inventory', 'Shift+Tab keeps Pack open');
+      t.expect((await snapFocus()).inScreen, 'Shift+Tab keeps focus trapped inside #screen');
+      await t.page.evaluate(() => { window.__vovApp.settings.keys.inv = ['Tab']; });
+      await t.page.keyboard.press('Tab');
+      s = await t.state();
+      t.equal(s.modal, 'inventory', 'Tab never closes Pack even when rebound to inv');
+      t.expect((await snapFocus()).inScreen, 'focus remains inside #screen when Tab is rebound to inv');
+      await t.page.keyboard.press('Escape');
+      s = await t.state();
+      t.equal(s.modal, null, 'Escape closes Pack');
+      await t.page.evaluate(() => localStorage.removeItem('vov-farm-settings'));
+    },
+  },
 ];

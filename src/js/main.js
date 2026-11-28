@@ -13,7 +13,7 @@ import * as PA from './render/painted.js';
 import { terrainReady } from './render/terrain.js';
 
 const T0 = performance.now();
-const DEFAULT_KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], use: ['Space', 'KeyJ'], talk: ['KeyE', 'KeyK'], eat: ['KeyF'], prev: ['KeyQ'], next: ['KeyR'], inv: ['KeyI', 'Tab'], journal: ['KeyL'], pause: ['Escape'] };
+const DEFAULT_KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], use: ['Space', 'KeyJ'], talk: ['KeyE', 'KeyK'], eat: ['KeyF'], prev: ['KeyQ'], next: ['KeyR'], inv: ['KeyI', 'KeyB'], journal: ['KeyL'], pause: ['Escape'] };
 const app = {
   gm: null, settings: null, storageOK: true, paused: false, seed: null, toastLog: [], held: new Set(), queue: [], modalQueue: [],
   ui: { scene: 'title', modal: null, data: null, invTab: 'items', invPick: null, shopTab: 'buy', jTab: 'goals', rebinding: null },
@@ -30,6 +30,9 @@ function loadSettings() {
   let s = {};
   try { s = JSON.parse(load(save.SETTINGS_KEY) || '{}') || {}; } catch { s = {}; }
   const keys = { ...DEFAULT_KEYS, ...(s.keys || {}) };
+  if (Array.isArray(keys.inv) && keys.inv.length === 2 && keys.inv[0] === 'KeyI' && keys.inv[1] === 'Tab') {
+    keys.inv = ['KeyI', 'KeyB'];
+  }
   return { text: s.text || 1, motion: s.motion || 'auto', touch: s.touch || 'auto', mute: !!s.mute, volume: s.volume ?? 0.5, assist: !!s.assist, contrast: !!s.contrast, gfx: s.gfx === 'simple' ? 'simple' : 'pixel', keys }; // 'painted' (retired) reads as pixel
 }
 function saveSettings() { store(save.SETTINGS_KEY, JSON.stringify(app.settings)); }
@@ -315,6 +318,20 @@ function onKeyDown(e) {
   }
   const act = keyAction(e.code);
   if (app.ui.modal) {
+    if (e.code === 'Tab') {
+      const sc = document.getElementById('screen');
+      const focusables = sc ? [...sc.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])')]
+        .filter((el) => el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden') : [];
+      if (focusables.length) {
+        const i = focusables.indexOf(document.activeElement);
+        const next = e.shiftKey
+          ? (i <= 0 ? focusables[focusables.length - 1] : focusables[i - 1])
+          : (i < 0 || i >= focusables.length - 1 ? focusables[0] : focusables[i + 1]);
+        e.preventDefault();
+        next.focus();
+      }
+      return;
+    }
     if (e.code === 'Escape' || (act === 'pause' && e.code !== 'Space')) {
       e.preventDefault();
       if (['card', 'summary'].includes(app.ui.modal)) return cardNext();
@@ -322,7 +339,6 @@ function onKeyDown(e) {
       return closeModal();
     }
     if ((act === 'inv' && app.ui.modal === 'inventory') || (act === 'journal' && app.ui.modal === 'journal')) { e.preventDefault(); return closeModal(); }
-    if (e.code === 'Tab') return; // keep focus navigation in panels
     return;
   }
   if (app.ui.scene !== 'game') return;
