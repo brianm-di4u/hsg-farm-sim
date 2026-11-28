@@ -5,7 +5,7 @@ import { hash } from './sim/rng.js';
 import * as save from './sim/save.js';
 import * as scene from './render/scene.js';
 import * as ui from './ui.js';
-import { play, unlock, setVolume, suspend as suspendAudio, resume as resumeAudio, contextState as audioContextState, audioState } from './audio.js';
+import { play, unlock, setVolume, suspend as suspendAudio, resume as resumeAudio, contextState as audioContextState, audioState, audioList, audioRender } from './audio.js';
 import { artCacheSize, clearArt } from './render/art.js';
 import { FONT_FAMILIES } from './render/palette.js';
 import { ART, want, allNames } from './render/assets.js';
@@ -567,6 +567,7 @@ let acc = 0, lastT = 0;
 function onHide() {
   app.hidden = true;
   app.held.clear();
+  app.queue.length = 0;
   app.pad.x = app.pad.y = 0;
   lastT = 0;
   acc = 0;
@@ -629,7 +630,7 @@ function renderTitle() {
 // ---------- test hooks ----------
 function compact() {
   const gm = app.gm;
-  const base = { scene: app.ui.scene, modal: app.ui.modal, paused: app.paused, hidden: app.hidden, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveMode: app.saveMode, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, audioSuspended: audioState.suspended, audioContextState: audioContextState(), audioLimiter: audioState.hasLimiter, artCache: artCacheSize() };
+  const base = { scene: app.ui.scene, modal: app.ui.modal, paused: app.paused, hidden: app.hidden, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveMode: app.saveMode, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, audioSuspended: audioState.suspended, audioContextState: audioContextState(), audioLimiter: audioState.hasLimiter, audioSoftClip: audioState.hasSoftClip, audioNoiseBuffers: audioState.noiseBufferCount, audioNoiseAllocs: audioState.noiseBufferAllocs, artCache: artCacheSize() };
   if (!gm) return base;
   const S = gm.S;
   const t = sim.target(gm);
@@ -658,6 +659,8 @@ function deepMerge(t, p) {
 }
 const hooks = {
   seed(n) { app.seed = n >>> 0; if (app.gm) app.gm.S.rs = hash(n, 'run') | 0; return n; },
+  audioList() { return audioList(); },
+  audioRender(name, seconds, wantWav, opts) { return audioRender(name, seconds, wantWav, opts); },
   getState: compact,
   setState(p = {}) {
     const gm = app.gm; if (!gm) return compact();

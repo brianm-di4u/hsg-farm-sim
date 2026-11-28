@@ -364,4 +364,82 @@ export const tests = [
       });
     },
   },
+  {
+    name: 'offline audio DSP graph, shared noise buffers, and async resume queue',
+    async run(t) {
+      await chapter(t, 1);
+      const list = await t.game('audioList');
+      t.equal(list.music, [], 'no looping BGM tracks (CD-WF6-02)');
+      t.equal(list.ambience.length, 6, 'all 6 era ambience scenes listed');
+      t.expect(list.sfx.length >= 24 && list.sfx.includes('till') && list.sfx.includes('era'), `all SFX cues listed (${list.sfx.length})`);
+
+      // Offline renders never inflate audioState.played (explicit play() count).
+      const playedBeforeRender = (await t.state()).audioPlayed;
+      const amb30 = await t.game('audioRender', 'ch1-farm-day', 30, true, { volume: 0.5, seed: 42 });
+      t.equal(amb30.seconds, 30, 'ambience renders full 30 seconds');
+      t.equal(amb30.longestSilence, 0, '30-second ambience has zero trailing or internal silence');
+      t.expect(amb30.peak > 0.005 && amb30.peak < 0.95, `30s ambience peak in range (${amb30.peak})`);
+      t.equal(amb30.clipped, 0, '30s ambience has zero clipped samples');
+      t.expect(amb30.stereo > 0, `30s ambience has stereo width (${amb30.stereo})`);
+      t.equal(amb30.built.limiter, true, 'offline graph includes DynamicsCompressorNode limiter');
+      t.equal(amb30.built.softClip, true, 'offline graph includes 0.94 soft-clip WaveShaperNode');
+      t.expect(amb30.built.continuousNoiseNodes <= 2, `<= 2 continuous noise nodes (${amb30.built.continuousNoiseNodes})`);
+      t.expect(typeof amb30.wav === 'string' && amb30.wav.startsWith('UklGR'), 'WAV preview starts with RIFF header');
+
+      // Determinism: identical seed renders bit-identical peak and rms.
+      const sfxA = await t.game('audioRender', 'chop', 1.0, false, { volume: 1.0, seed: 777 });
+      const sfxB = await t.game('audioRender', 'chop', 1.0, false, { volume: 1.0, seed: 777 });
+      t.equal(sfxA.peak, sfxB.peak, 'seeded SFX render is deterministic (peak)');
+      t.equal(sfxA.rms, sfxB.rms, 'seeded SFX render is deterministic (rms)');
+      t.expect(sfxA.peak > 0.05 && sfxA.peak < 0.95, `loud chop SFX stays under 0.95 (${sfxA.peak})`);
+      t.equal(sfxA.clipped, 0, 'loud chop SFX has 0 clipped samples');
+
+      // Busiest simultaneous ambience + SFX stack at Loud (1.0) stays strictly < 0.95 with 0 clips.
+      const mix = await t.game('audioRender', 'mix', 3.0, false, {
+        volume: 1.0,
+        seed: 101,
+        ambience: 'ch5-farm-rain',
+        cues: ['chop', 'till', 'splash', 'quest', 'era', 'catch', 'coin'],
+      });
+      t.expect(mix.peak > 0.1 && mix.peak < 0.95, `loud busiest mix peak < 0.95 (${mix.peak})`);
+      t.equal(mix.clipped, 0, 'loud busiest mix has 0 clipped samples');
+      t.equal((await t.state()).audioPlayed, playedBeforeRender, 'offline renders do not increment audioState.played');
+
+      // Shared pre-baked noise buffers on live AudioContext: multiple noise cues allocate 0 extra buffers.
+      await t.page.mouse.click(5, 300);
+      await t.page.waitForFunction(() => window.__game.getState().audioContextState === 'running', null, { timeout: 4000 });
+      const s0 = await t.state();
+      t.equal(s0.audioLimiter, true, 'live graph has DynamicsCompressorNode');
+      t.equal(s0.audioSoftClip, true, 'live graph has soft-clip WaveShaperNode');
+      t.equal(s0.audioNoiseBuffers, 2, 'live graph pre-baked 2 noise buffers (white/pink)');
+      const allocs0 = s0.audioNoiseAllocs;
+      t.equal(allocs0, 2, 'exactly 2 noise buffers allocated at context init');
+      await t.game('act', 'select', 0);
+      const [f] = await freeField(t);
+      await t.game('act', 'teleport', f.x, f.y - 1, 'down');
+      await t.game('act', 'use');
+      await t.game('act', 'selectItem', 'jug');
+      await t.game('act', 'use');
+      const s1 = await t.state();
+      t.expect(s1.audioPlayed > s0.audioPlayed, 'live noise cues played');
+      t.equal(s1.audioNoiseAllocs, allocs0, 'noiseBurst reuses pre-baked buffers (0 new allocations)');
+
+      // W4-P-N01 async resume queue: clicking immediately after waking from suspended tab does not drop the cue.
+      await t.page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await t.page.waitForFunction(() => window.__game.getState().audioContextState === 'suspended', null, { timeout: 4000 });
+      const beforeWake = (await t.state()).audioPlayed;
+      await t.page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+        document.dispatchEvent(new Event('visibilitychange'));
+        // Trigger a UI action synchronously while ac.resume() is still in flight.
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2', bubbles: true }));
+      });
+      await t.page.waitForFunction((n) => window.__game.getState().audioPlayed > n, beforeWake, { timeout: 4000 });
+      const afterWake = (await t.state()).audioPlayed;
+      t.equal(afterWake, beforeWake + 1, `queued cue fired on async resume without silent drop (${beforeWake} -> ${afterWake})`);
+    },
+  },
 ];
