@@ -103,6 +103,9 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--ui-acc
 .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
 .tab { min-height: 44px; padding: 6px 12px; border-radius: 9px; border: 2px solid var(--ui-border); background: transparent; font-weight: 700; }
 .tab.on { background: var(--ui-accent); color: var(--ui-accent-fg); border-color: var(--ui-accent); }
+.q-badge { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--ui-accent); color: var(--ui-accent-fg); font-size: 0.8em; font-weight: 800; vertical-align: middle; }
+.tab.on .q-badge { background: var(--ui-bg); color: var(--ui-fg); }
+.px .q-badge { border-radius: 0; padding: 0 4px; border: 2px solid var(--ui-fg); }
 .grid { display: grid; grid-template-columns: repeat(8, 52px); gap: 6px; justify-content: center; }
 .grid .slot { background: rgba(0,0,0,.1); border-color: rgba(0,0,0,.15); }
 .grid .slot.pick { border-color: var(--ui-accent); background: rgba(255,255,255,.25); }

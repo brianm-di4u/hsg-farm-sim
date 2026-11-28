@@ -374,7 +374,14 @@ export function shopScreen(gm, tab = 'buy') {
 // ---------- journal ----------
 export function journalScreen(gm, tab = 'goals') {
   const S = gm.S, C = D.CHAPTERS[S.ch];
-  const tabs = ['goals', 'quests', 'people', 'almanac'].map((t) => `<button class="tab ${tab === t ? 'on' : ''}" data-act="jtab" data-arg="${t}">${{ goals: 'Goals', quests: 'Quests', people: 'People', almanac: 'Almanac' }[t]}</button>`).join('');
+  const openSide = D.QUESTS.filter((q) => q.ch === S.ch && !q.goal && S.quests[q.id] && !S.quests[q.id].done).length;
+  const tabLabel = {
+    goals: 'Goals',
+    quests: `Quests${openSide ? ` <span class="q-badge" aria-label="${openSide} open">${openSide}</span>` : ''}`,
+    people: 'People',
+    almanac: 'Almanac',
+  };
+  const tabs = ['goals', 'quests', 'people', 'almanac'].map((t) => `<button class="tab ${tab === t ? 'on' : ''}" data-act="jtab" data-arg="${t}">${tabLabel[t]}</button>`).join('');
   let body = '';
   const qli = (q) => { const st = S.quests[q.id]; return `<li class="li ${st.done ? 'done' : ''}"><div class="grow"><b>${st.done ? '✓' : '◇'} ${esc(q.title)}</b> ${q.giver ? `<span class="small muted">· ${esc(D.PEOPLE[q.giver].name)}</span>` : ''}<div class="small">${esc(q.desc)}</div></div><span class="small">${st.done ? 'Done' : esc(sim.progressText(gm, q))}</span></li>`; };
   if (tab === 'goals') {

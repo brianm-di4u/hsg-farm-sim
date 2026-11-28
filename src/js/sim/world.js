@@ -89,8 +89,11 @@ export function buildWorld(seed, ch, opts = {}) {
   for (let x = 40; x <= 44; x++) for (let y = 2; y <= 3; y++) if (!(x === 42 && y === 3)) set(x, y, G.QUARRY);
   // Roads.
   const road = ch === 1 ? G.PATH : G.STREET;
-  for (let x = 4; x <= 21; x++) set(x, 13, G.PATH);
+  for (let x = 1; x <= 21; x++) set(x, 13, G.PATH);
   for (let y = 12; y <= 14; y++) set(4, y, G.PATH);
+  // NW Cold Spring footpath cleanly west of HOUSE (x=2..7), clear of BIN (8,12) and x=9..11 yard centerpieces.
+  for (let y = 4; y <= 13; y++) set(1, y, G.PATH);
+  for (let x = 1; x <= 8; x++) set(x, 4, G.PATH);
   for (const x of CREEK) { set(x, 13, G.BRIDGE); set(x, 27, G.BRIDGE); }
   set(21, 27, G.PATH); set(20, 27, G.PATH);
   for (let x = 24; x <= 50; x++) { set(x, 13, road); if (ch > 1) set(x, 14, road); }
@@ -101,6 +104,11 @@ export function buildWorld(seed, ch, opts = {}) {
   } else {
     for (let y = 14; y <= 27; y++) set(28, y, G.PATH);
     for (let x = 24; x <= 28; x++) set(x, 27, G.PATH);
+  }
+  // Short dirt spur from y=27 south bridge/street to the Ch 2-3 Creek Mill door (26,33).
+  if (ch === 2 || ch === 3) {
+    for (let y = 28; y <= 33; y++) set(29, y, G.DIRT);
+    for (let x = 26; x <= 29; x++) set(x, 33, G.DIRT);
   }
   // Trail up to the ridge and the quarry.
   const trail = ch >= 6 ? G.DIRT : G.PATH;
@@ -122,8 +130,11 @@ export function buildWorld(seed, ch, opts = {}) {
   if (ch >= 3 && ch <= 5) for (let x = 24; x <= 57; x++) if (!isWater(get(x, 32))) set(x, 32, G.RAIL);
   // Ballfield (chapter 3).
   if (ch === 3) for (let y = 33; y <= 41; y++) for (let x = 38; x <= 50; x++) set(x, y, ((x - 44) ** 2 + (y - 37) ** 2 < 10) ? G.DIRT : G.GRASS);
-  // Docks (chapter 6).
-  if (ch === 6) for (let y = 33; y <= 37; y++) { set(30, y, G.DOCK); set(31, y, G.DOCK); }
+  // Docks and lakeside path (chapter 6): link x=37 street along y=32 directly to dock (30..31,33).
+  if (ch === 6) {
+    for (let x = 30; x <= 36; x++) set(x, 32, G.PATH);
+    for (let y = 33; y <= 37; y++) { set(30, y, G.DOCK); set(31, y, G.DOCK); }
+  }
   if (ch >= 4) for (let y = 28; y <= 33; y++) if (!isWater(get(37, y))) { set(37, y, road); set(38, y, road); }
 
   // Buildings.

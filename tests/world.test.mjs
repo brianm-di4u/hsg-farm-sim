@@ -450,4 +450,130 @@ export const tests = [
       t.equal((await t.game('act', 'objAt', 19, 14))?.t, 'stand', 'stand places cleanly at (19,14) when (19,15) is clear');
     },
   },
+  {
+    name: 'W2-S1-16 footpath spurs (Cold Spring, Creek Mill, Ch 6 Lake Dock), trailhead breadcrumbs, and Journal Quests badge',
+    viewports: ['desktop'],
+    async run(t) {
+      const waitArt = () => t.page.waitForFunction(() => { const s = window.__game.getState(); return s.artPending === 0 && s.artLoaded > 0; }, null, { timeout: 15000 });
+      // 1. NW Cold Spring footpath (x=1, y=4..13 -> y=4, x=1..8, linked via y=13, x=1..4) across all 6 chapters.
+      for (const ch of [1, 2, 3, 4, 5, 6]) {
+        await chapter(t, ch, { at: 'farmDoor', time: 600 });
+        const check = await t.page.evaluate(() => {
+          const gm = window.__vovApp.gm, g = gm.world.g, bmap = gm.bmap;
+          const tiles = [];
+          for (let x = 1; x <= 4; x++) tiles.push([x, 13]);
+          for (let y = 4; y <= 13; y++) tiles.push([1, y]);
+          for (let x = 1; x <= 8; x++) tiles.push([x, 4]);
+          const allPath = tiles.every(([x, y]) => g[y * 60 + x] === 2 && !window.__game.act('blocked', x, y) && bmap[y * 60 + x] === -1);
+          // BFS strictly along G.PATH (2) from (4,13) to places.coldspring (8,4).
+          const seen = new Set(['4,13']), q = [[4, 13]];
+          while (q.length) {
+            const [cx, cy] = q.shift();
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              const nx = cx + dx, ny = cy + dy, k = nx + ',' + ny;
+              if (nx >= 0 && ny >= 0 && nx < 60 && ny < 44 && !seen.has(k) && g[ny * 60 + nx] === 2 && !window.__game.act('blocked', nx, ny)) {
+                seen.add(k); q.push([nx, ny]);
+              }
+            }
+          }
+          return { allPath, reachesColdSpring: seen.has('8,4') };
+        });
+        t.expect(check.allPath, `Ch ${ch}: NW Cold Spring footpath is 100% unblocked G.PATH clear of HOUSE/BIN/yard`);
+        t.expect(check.reachesColdSpring, `Ch ${ch}: continuous path connects cabin road (4,13) to places.coldspring (8,4)`);
+      }
+
+      // 2. Ch 2-3 Creek Mill dirt spur from y=27 south street to mill door (26,33), plus cairn & x=37 novaculite spoil chips.
+      for (const ch of [2, 3]) {
+        await chapter(t, ch, { at: 'mill', time: 600 });
+        const millCheck = await t.page.evaluate(() => {
+          const gm = window.__vovApp.gm, g = gm.world.g;
+          const spurTiles = [[29, 28], [29, 29], [29, 30], [29, 31], [29, 33], [28, 33], [27, 33], [26, 33]];
+          const allDirt = spurTiles.every(([x, y]) => g[y * 60 + x] === 13 && !window.__game.act('blocked', x, y));
+          const walkable = (x, y) => {
+            if (x < 0 || y < 0 || x >= 60 || y >= 44) return false;
+            const v = g[y * 60 + x];
+            return (v === 2 || v === 3 || v === 12 || v === 13) && !window.__game.act('blocked', x, y);
+          };
+          const seen = new Set(['24,27']), q = [[24, 27]];
+          while (q.length) {
+            const [cx, cy] = q.shift();
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              const nx = cx + dx, ny = cy + dy, k = nx + ',' + ny;
+              if (!seen.has(k) && walkable(nx, ny)) { seen.add(k); q.push([nx, ny]); }
+            }
+          }
+          return { allDirt, reachesMill: seen.has('26,33') };
+        });
+        t.expect(millCheck.allDirt, `Ch ${ch}: Creek Mill dirt spur tiles are unblocked G.DIRT`);
+        t.expect(millCheck.reachesMill, `Ch ${ch}: continuous road/dirt path links y=27 south bridge to mill door (26,33)`);
+      }
+
+      await chapter(t, 2, { at: 'coldspring', time: 600 });
+      await waitArt();
+      await t.waitFrames(2);
+      await t.shot('25f-coldspring-spur');
+      const crumbs = await t.page.evaluate(() => {
+        const R = window.__vovScene.R, u = R.u;
+        const getChunk = (cx, cy) => {
+          for (const [k, c] of R.chunks.entries()) if (k.includes(`|${cx},${cy}|`)) return c;
+          return null;
+        };
+        const countPale = (c, x0, y0, w, h) => {
+          const d = c.getContext('2d', { willReadFrequently: true }).getImageData(x0, y0, w, h).data;
+          let pale = 0;
+          for (let i = 0; i < d.length; i += 4) if (d[i] >= 225 && d[i + 1] >= 220 && d[i + 2] >= 205) pale++;
+          return pale;
+        };
+        const c00 = getChunk(0, 0), c20 = getChunk(2, 0);
+        const cairnPale = countPale(c00, Math.round(7.05 * u), Math.round(3.45 * u), Math.round(0.5 * u), Math.round(0.45 * u));
+        const chipPale = countPale(c20, Math.round((37 - 32 + 0.05) * u), Math.round(10.5 * u), Math.round(0.9 * u), Math.round(2.3 * u));
+        return { cairnPale, chipPale };
+      });
+      t.expect(crumbs.cairnPale > 0, `Cold Spring stone cairn renders pale cap pixels (${crumbs.cairnPale})`);
+      t.expect(crumbs.chipPale > 0, `Ch 2 x=37 Ridge Trailhead renders pale novaculite spoil chips (${crumbs.chipPale})`);
+
+      // 3. Ch 6 lakeside path along y=32 linking x=37 street to dock (30..31,33).
+      await chapter(t, 6, { at: 'lake', time: 600 });
+      const ch6Dock = await t.page.evaluate(() => {
+        const gm = window.__vovApp.gm, g = gm.world.g;
+        const pathOk = [30, 31, 32, 33, 34, 35, 36].every((x) => g[32 * 60 + x] === 2 && !window.__game.act('blocked', x, 32));
+        const walkable = (x, y) => {
+          if (x < 0 || y < 0 || x >= 60 || y >= 44) return false;
+          const v = g[y * 60 + x];
+          return (v === 2 || v === 3 || v === 15) && !window.__game.act('blocked', x, y);
+        };
+        const seen = new Set(['37,32']), q = [[37, 32]];
+        while (q.length) {
+          const [cx, cy] = q.shift();
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = cx + dx, ny = cy + dy, k = nx + ',' + ny;
+            if (!seen.has(k) && walkable(nx, ny)) { seen.add(k); q.push([nx, ny]); }
+          }
+        }
+        return { pathOk, reachesDock: seen.has('30,33') && seen.has('31,33') };
+      });
+      t.expect(ch6Dock.pathOk, 'Ch 6: lakeside path along y=32, x=30..36 is unblocked G.PATH');
+      t.expect(ch6Dock.reachesDock, 'Ch 6: continuous path links x=37 street to dock (30..31,33)');
+      await t.game('act', 'teleport', 33, 32, 'down');
+      await t.waitFrames(2);
+      await t.shot('54b-ch6-lakeside-path');
+
+      // 4. Open-count badge on Journal -> Quests reflects open side quests and disappears when all are complete.
+      await chapter(t, 1, { at: 'farmDoor', time: 600 });
+      await t.game('scene', 'journal');
+      const badge3 = await t.page.textContent('[data-act="jtab"][data-arg="quests"] .q-badge');
+      t.equal(badge3?.trim(), '3', 'Ch 1 Journal Quests tab shows open-count badge 3');
+      await t.game('act', 'closeAll');
+      await t.game('setState', { quests: { 'c1-springs': { done: true } } });
+      await t.game('scene', 'journal');
+      const badge2 = await t.page.textContent('[data-act="jtab"][data-arg="quests"] .q-badge');
+      t.equal(badge2?.trim(), '2', 'Journal Quests badge decrements to 2 after completing one side quest');
+      await t.game('act', 'closeAll');
+      await t.game('setState', { quests: { 'c1-quarry': { done: true }, 'c1-friend': { done: true } } });
+      await t.game('scene', 'journal');
+      const badgeNone = await t.page.$('[data-act="jtab"][data-arg="quests"] .q-badge');
+      t.equal(badgeNone, null, 'Journal Quests badge hides when all side quests are complete');
+      await t.game('act', 'closeAll');
+    },
+  },
 ];

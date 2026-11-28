@@ -237,6 +237,54 @@ export function bakeTerrain(ctx, world, tx0, ty0, size, u, P, opts = {}) {
   }
   // 9. Ch 1 non-blocking rustic wooden stakes marking FIELD corners and the (4,14) garden-gate entry.
   if (ch === 1) fieldStakes(ctx, u, !!opts.snow);
+  // 10. Subtle non-blocking trailhead breadcrumbs: Cold Spring stone cairns and Ridge Trailhead novaculite spoil chips.
+  trailBreadcrumbs(ctx, world, tx0, ty0, size, u, !!opts.snow);
+}
+
+function trailBreadcrumbs(ctx, world, tx0, ty0, size, u, snow) {
+  const q = PX.on ? PX.S : Math.max(1, Math.round(u / 16));
+  const inChunk = (tx, ty) => tx >= tx0 - 1 && tx <= tx0 + size + 1 && ty >= ty0 - 1 && ty <= ty0 + size + 1;
+  ctx.save();
+  // 1) Subtle trailside stone cairns along the NW Cold Spring footpath (ridge-entry shoulder and spring approach).
+  const cairns = [[1.92, 7.35], [7.28, 3.72]];
+  for (const [cx, cy] of cairns) {
+    if (!inChunk(cx, cy)) continue;
+    const X = Math.round(cx * u), Y = Math.round(cy * u);
+    // Flat, outline-free stacked river/ridge stones (base, middle, cap) so they read as trail cairns without fake collision outlines.
+    ctx.fillStyle = '#5c5850';
+    ctx.fillRect(X - 4 * q, Y - q, 8 * q, 2 * q);
+    ctx.fillStyle = snow ? '#e4edf4' : '#9c968a';
+    ctx.fillRect(X - 3 * q, Y - 2 * q, 6 * q, 2 * q);
+    ctx.fillStyle = '#787268';
+    ctx.fillRect(X - 2 * q, Y - 3 * q, 5 * q, q);
+    ctx.fillStyle = snow ? '#f4f8fc' : '#d8d2c6';
+    ctx.fillRect(X - 2 * q, Y - 4 * q, 4 * q, 2 * q);
+    ctx.fillStyle = snow ? '#ffffff' : '#f2eee4';
+    ctx.fillRect(X - q, Y - 5 * q, 2 * q, q);
+  }
+  // 2) Pale novaculite spoil chips flanking the Ridge Trailhead (x=37 in Ch 2-6; x=33 in Ch 1).
+  const txTrail = world.ch >= 2 ? 37 : 33;
+  if (txTrail >= tx0 - 1 && txTrail <= tx0 + size + 1 && ty0 <= 13 && ty0 + size >= 6) {
+    const chips = [
+      [txTrail + 0.16, 12.62, 3, 2], [txTrail + 0.78, 12.24, 2, 2],
+      [txTrail + 0.22, 11.45, 2, 1], [txTrail + 0.76, 10.72, 3, 2],
+      [txTrail + 0.18, 9.85, 3, 2],  [txTrail + 0.80, 9.15, 2, 1],
+      [txTrail + 0.24, 8.32, 3, 2],  [txTrail + 0.75, 7.64, 2, 2],
+      [txTrail + 0.20, 6.45, 3, 2],  [txTrail + 0.72, 5.75, 2, 2],
+    ];
+    for (let i = 0; i < chips.length; i++) {
+      const [fx, fy, cw, ch2] = chips[i];
+      if (!inChunk(fx, fy)) continue;
+      const X = Math.round(fx * u), Y = Math.round(fy * u);
+      ctx.fillStyle = snow ? '#d4dce2' : '#c6bfb2';
+      ctx.fillRect(X, Y + q, cw * q, ch2 * q);
+      ctx.fillStyle = i % 2 === 0 ? '#f2eee4' : '#e4ded2';
+      ctx.fillRect(X, Y, cw * q, ch2 * q);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(X, Y, q, q);
+    }
+  }
+  ctx.restore();
 }
 
 // Walkable stepped grassy embankment along the north ridge edge (y=6 -> y=7): preserves the north-ridge
