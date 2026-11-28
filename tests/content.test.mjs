@@ -192,7 +192,8 @@ export const tests = [
       await t.game('act', 'interact');
       s = await t.state();
       t.equal(s.modal, 'sign', 'East Upper Vent opens nook modal');
-      t.expect(s.almanacIds.includes('f-143') && s.almanacIds.includes('f-47-springs'), 'East Upper Vent logs f-143 & f-47-springs');
+      // W2-B19-hotfix: the "USGS says" count (f-47-springs) is kept off the 1807 vent; tests/w2-b19 checks it from Ch 4.
+      t.expect(s.almanacIds.includes('f-143') && s.almanacIds.includes('f-tufa') && !s.almanacIds.includes('f-47-springs'), 'Ch 1 East Upper Vent logs f-143 & f-tufa, not the USGS f-47-springs');
       await t.game('act', 'closeAll');
 
       t.equal(await t.game('act', 'blocked', 16, 4), false, 'Maple-Leaf Oak clearing approach (16,4) is open');

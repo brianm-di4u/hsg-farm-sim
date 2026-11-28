@@ -1,7 +1,25 @@
 // W2-B19-hotfix (wave-2 follow-up): fixes the second verifier and the first verifier asked for before re-audit.
 // 1. Pre-wave saves no longer load with the player frozen on a tile wave 2 made solid (yard centerpieces
 //    x=9..11 y=9..10 from W2-S3-01 / W1-S5-01, crossroads signposts from W2-S5-01).
+// 2. Plaque and nook text (W2-S5-02, W1-S5-04, W2-S5-03; CD-WF0-05): unsupported history removed, citations on topic,
+//    and no in-world sign quotes a source (USGS, the Park Service, the Encyclopedia of Arkansas) before it existed.
+import fs from 'node:fs';
+import * as D from '../src/js/sim/data.js';
 import { chapter, holdKey } from './helpers.mjs';
+
+const FACTS = JSON.parse(fs.readFileSync(new URL('../data/facts.json', import.meta.url), 'utf8')).facts;
+const FACT = Object.fromEntries(FACTS.map((f) => [f.id, f]));
+// A fact that quotes a source by name, and the first chapter whose year is after that source existed and is
+// clear of the frontier/gilded eras (Ch 4, 1931: the Park Service dates from 1916; the Encyclopedia is present-day).
+const SOURCE_FROM_CH = [[/\bUSGS says\b/, 4], [/\bNational Park Service says\b/, 4], [/\bEncyclopedia of Arkansas calls\b/, 6]];
+const sourceCh = (id) => Math.max(1, ...SOURCE_FROM_CH.filter(([re]) => re.test(FACT[id]?.text || '')).map(([, ch]) => ch));
+// Every in-world sign a chapter shows: building plaques, the five nooks and the hot-springs slope sign.
+function signs(ch) {
+  const out = Object.entries(D.BUILDING_PLAQUES[ch] || {}).map(([id, p]) => ({ where: `Ch ${ch} plaque ${id}`, ...p }));
+  for (const k of Object.keys(D.NOOK_PLAQUES)) { const n = D.nookPlaque(ch, k); if (n) out.push({ where: `Ch ${ch} nook ${k}`, ...n }); }
+  out.push({ where: `Ch ${ch} spring sign`, note: '', facts: D.springFactsFor(ch) });
+  return out;
+}
 
 // A save as the wave-base build wrote it (v1, without the fields wave 2 added), with the player on tile (x, y).
 async function baseSaveAt(t, ch, x, y) {
@@ -61,6 +79,67 @@ export const tests = [
         t.equal(s.player.x, x + 0.5, `Ch ${ch} player x unchanged`);
         t.equal(s.player.y, y + 0.9, `Ch ${ch} player y unchanged`);
       }
+    },
+  },
+  {
+    name: 'W2-B19 plaques and nooks: no source quoted before it existed, corrected notes and citations pinned',
+    viewports: ['desktop'],
+    async run(t) {
+      // a) No in-world sign quotes USGS / the Park Service before Ch 4, or the Encyclopedia of Arkansas before Ch 6.
+      let attributed = 0;
+      for (let ch = 1; ch <= 6; ch++) {
+        for (const sg of signs(ch)) for (const id of sg.facts) {
+          if (sourceCh(id) > 1) attributed++;
+          t.expect(ch >= sourceCh(id), `${sg.where}: ${id} quotes a source that did not exist in Ch ${ch} ("${FACT[id]?.text}")`);
+        }
+      }
+      t.expect(attributed > 0, `the attributed facts still show where they fit (${attributed} sign citations from Ch 4/6)`);
+      // b) The corrected notes no longer state the unsupported history, and their citations stay on topic.
+      const P = D.BUILDING_PLAQUES;
+      t.expect(!/fire|rebuil/i.test(P[4].bath4.note) && /1890s/.test(P[4].bath4.note), `Ch 4 Hale note: built in the early 1890s, not rebuilt after the fire ("${P[4].bath4.note}")`);
+      t.expect(!/gristmill|settlement/i.test(P[3].mill.note), `Ch 3 mill note claims no historical gristmill ("${P[3].mill.note}")`);
+      const pinned = {
+        '2.stage': ['f-percival', 'f-belding'], '2.bath1': ['f-reservation'],
+        '3.mill': ['f-calfait'], '3.bath3': ['f-143', 'f-temp-1804'], '3.bath4': ['f-yellowstone'], '3.bathhouse': ['f-great-american-spa', 'f-malvern-rail'],
+        '4.bath4': ['f-lamar', 'f-buckstaff'], '4.club': ['f-great-american-spa'], '4.radio': ['f-arlington-1875'],
+      };
+      for (const [k, want] of Object.entries(pinned)) {
+        const [ch, id] = k.split('.');
+        t.equal(JSON.stringify(P[ch][id].facts), JSON.stringify(want), `Ch ${ch} ${id} cites ${want.join(', ')}`);
+      }
+      const offTopic = [['2.stage', 'f-capital-1862'], ['2.stage', 'f-prudhomme'], ['3.mill', 'f-prudhomme'], ['4.club', 'f-white-stockings'], ['4.radio', 'f-lamar']];
+      for (const [k, id] of offTopic) { const [ch, b] = k.split('.'); t.expect(!P[ch][b].facts.includes(id), `Ch ${ch} ${b} no longer cites the off-topic ${id}`); }
+      // c) Every fact a plaque or nook dropped is still collectable somewhere (Almanac X/84 stays reachable).
+      const used = new Set();
+      for (let ch = 1; ch <= 6; ch++) {
+        for (const sg of signs(ch)) sg.facts.forEach((id) => used.add(id));
+        const C = D.CHAPTERS[ch];
+        [...(C.introFacts || []), ...(C.closing || [])].forEach((id) => used.add(id));
+      }
+      for (const q of D.QUESTS) (q.facts || []).forEach((id) => used.add(id));
+      for (const p of Object.values(D.PEOPLE)) for (const l of p.lines || []) [l.fact, l.ref].filter(Boolean).forEach((id) => used.add(id));
+      for (const id of ['f-fire-1913', 'f-shingle-ban', 'f-white-stockings', 'f-capital-1862', 'f-prudhomme', 'f-garland-county', 'f-47-springs', 'f-700000', 'f-first-reservation']) {
+        t.expect(used.has(id), `${id} is still shown somewhere in the game`);
+      }
+
+      // d) In the game: the 1807 vent and the 1871 slope sign quote no agency; Ch 4 and Ch 6 do.
+      const readAt = async (ch, x, y, face) => {
+        await chapter(t, ch, { at: 'springs', time: 600 });
+        await t.game('act', 'teleport', x, y, face);
+        await t.game('act', 'interact');
+        const s = await t.state();
+        await t.game('act', 'closeAll');
+        return s;
+      };
+      let s = await readAt(1, 55, 11, 'right');
+      t.equal(s.modal, 'sign', 'Ch 1 East Upper Vent opens its marker');
+      t.expect(!s.almanacIds.includes('f-47-springs'), 'Ch 1 East Upper Vent does not log the USGS count');
+      s = await readAt(6, 55, 11, 'right');
+      t.expect(s.almanacIds.includes('f-47-springs') && s.almanacIds.includes('f-143'), 'Ch 6 East Upper Vent logs f-143 and the USGS f-47-springs');
+      s = await readAt(2, 51, 13, 'up');
+      t.expect(s.almanacIds.includes('f-143') && !s.almanacIds.includes('f-700000'), 'Ch 2 slope sign logs f-143 but not the Park Service f-700000');
+      s = await readAt(4, 51, 13, 'up');
+      t.expect(s.almanacIds.includes('f-700000'), 'Ch 4 slope sign logs the Park Service f-700000');
     },
   },
 ];

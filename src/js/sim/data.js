@@ -761,40 +761,44 @@ export const FUND_REACTIONS = {
 };
 
 // Cross-chapter spring facts shown at the hot spring sign (f-cold-ozone gated strictly to Ch 6 per CD-WF2-07).
+// In-world signs never quote a source that did not exist yet in their chapter: facts that say "USGS says" or
+// "The National Park Service says" show from Ch 4 (1931; the Park Service dates from 1916), and "the
+// Encyclopedia of Arkansas calls" only in Ch 6 (W2-B19-hotfix, CD-WF0-05).
+export const SOURCE_SAYS_FROM_CH = { 'f-47-springs': 4, 'f-700000': 4, 'f-first-reservation': 6 };
 export const SPRING_FACTS = ['f-143', 'f-700000', 'f-tufa', 'f-faults', 'f-cold-ozone'];
-export const springFactsFor = (ch) => (ch >= 6 ? SPRING_FACTS : SPRING_FACTS.filter((id) => id !== 'f-cold-ozone'));
+export const springFactsFor = (ch) => SPRING_FACTS.filter((id) => (id !== 'f-cold-ozone' || ch >= 6) && ch >= (SOURCE_SAYS_FROM_CH[id] || 1));
 export const SKINS = ['#f2d6c0', '#e0b896', '#c08a62', '#8a5a3a', '#5a3a26'];
 
 // Chronologically gated audited plaques for every named Bathhouse Row & historic town landmark (W2-S5-02 / W1-S5-04).
 // Every cited fact satisfies fact.year <= CHAPTERS[ch].year (verified by tools/check-facts.mjs).
 export const BUILDING_PLAQUES = {
   2: {
-    bath1: { title: 'Valley Street Hot Baths', note: 'Plank bathhouses lined Valley Street along the steaming hillside.', facts: ['f-reservation', 'f-first-reservation'] },
+    bath1: { title: 'Valley Street Hot Baths', note: 'Rows of hotels and bathhouses lined Valley Street below the steaming hillside.', facts: ['f-reservation'] },
     bath2: { title: 'Vapor Baths', note: 'Early bathhouses drew mineral water directly from the tufa slope.', facts: ['f-temp-1804', 'f-tufa'] },
     bath3: { title: 'Plank Bathhouse', note: 'Health seekers traveled miles by stagecoach to soak in the thermal springs.', facts: ['f-percival', 'f-four-springs'] },
     bath4: { title: 'Reservation Bath House', note: 'Claimants contested the hot springs land for decades after the federal reservation.', facts: ['f-new-madrid', 'f-quapaw-1818'] },
     inn: { title: 'Valley Street Boardinghouse', note: 'Boardinghouses and early timber hotels housed bathers arriving by stage.', facts: ['f-belding', 'f-enslaved-1860'] },
-    stage: { title: 'Malvern Stage Office', note: 'Before the railroad reached the valley, stagecoaches ran the rough road from Malvern.', facts: ['f-capital-1862', 'f-prudhomme'] },
+    stage: { title: 'Malvern Stage Office', note: 'The stage from Malvern took most of a day over the rough road to the springs.', facts: ['f-percival', 'f-belding'] },
     drug: { title: 'Valley Street Drugstore', note: 'Local druggists supplied bathers and began bottling cold spring water for shipment.', facts: ['f-bottling-1871', 'f-cold-spring'] },
   },
   3: {
     freebath: { title: 'Government Free Bathhouse', note: 'Federal policy set aside free thermal baths for visitors who could not pay.', facts: ['f-free-bathhouse', 'f-reservation'] },
-    bathhouse: { title: 'Central Avenue Bathhouse', note: 'Brick bathhouses rose along Central Avenue as rail travel expanded the spa.', facts: ['f-great-american-spa', 'f-garland-county'] },
-    bath3: { title: 'Brick Hot Baths', note: 'Covered spring boxes and pipes carried mineral water down the hillside to the Row.', facts: ['f-47-springs', 'f-700000'] },
-    bath4: { title: 'Victorian Bath House', note: 'The federal hot springs reservation predated the national parks.', facts: ['f-yellowstone', 'f-first-reservation'] },
+    bathhouse: { title: 'Central Avenue Bathhouse', note: 'Larger Victorian bathhouses rose along Central Avenue as rail travel expanded the spa.', facts: ['f-great-american-spa', 'f-malvern-rail'] },
+    bath3: { title: 'Brick Hot Baths', note: 'Hot Springs Creek now runs through an underground arch beneath the avenue.', facts: ['f-143', 'f-temp-1804'] },
+    bath4: { title: 'Victorian Bath House', note: 'The federal hot springs reservation predated the national parks.', facts: ['f-yellowstone'] },
     hotel: { title: 'Grand Hotel', note: 'Resort hotels on Central Avenue welcomed guests stepping off the Malvern train.', facts: ['f-arlington-1875', 'f-baden-baden'] },
     depot: { title: 'Hot Springs Railroad Depot', note: 'The rail line from Malvern turned a rough stagecoach trip into a resort arrival.', facts: ['f-malvern-rail', 'f-narrow-gauge'] },
-    mill: { title: 'Old Gulpha Creek Mill', note: 'The timber gristmill from the creek-bottom settlement years now stands as a quiet landmark.', facts: ['f-calfait', 'f-prudhomme'] },
+    mill: { title: 'Old Gulpha Creek Mill', note: 'This mill wheel turns on Gulpha Creek, the stream the Dunbar–Hunter party called Calfait Creek.', facts: ['f-calfait'] },
   },
   4: {
     bath1: { title: 'Superior Bathhouse', note: 'Part of the masonry Bathhouse Row completed along Central Avenue.', facts: ['f-lamar', 'f-course'] },
     bath2: { title: 'Quapaw Bathhouse', note: 'Tiled dome and arched facade on the finished Bathhouse Row promenade.', facts: ['f-buckstaff', 'f-free-baths-1919'] },
     bath3: { title: 'Ozark Bathhouse', note: 'Spanish Revival stucco facade along Bathhouse Row during the spa heyday.', facts: ['f-crystal', 'f-pythian'] },
-    bath4: { title: 'Hale Bathhouse', note: 'Masonry architecture shaped by the rebuilding rules after the Great Fire.', facts: ['f-fire-1913', 'f-shingle-ban'] },
-    club: { title: 'Central Avenue Club', note: 'Late-night clubs and music halls glowed along Central Avenue after dusk.', facts: ['f-great-american-spa', 'f-white-stockings'] },
+    bath4: { title: 'Hale Bathhouse', note: 'Built in the early 1890s, the Hale is older than its neighbors on the finished Row.', facts: ['f-lamar', 'f-buckstaff'] },
+    club: { title: 'Central Avenue Club', note: 'Late-night clubs and music halls glowed along Central Avenue after dusk.', facts: ['f-great-american-spa'] },
     hotel: { title: 'Central Avenue Hotel', note: 'Multi-story resort hotels overlooked the Row and drew travelers from across the country.', facts: ['f-arlington-1875', 'f-army-navy'] },
-    court: { title: 'Highway Tourist Court', note: 'Motor travelers arriving for the new reservoirs stopped at roadside courts and barbecue pits.', facts: ['f-mcclards', 'f-mcclards-goat'] },
-    radio: { title: 'Valley Radio Station', note: 'Broadcast music and farm reports carried from downtown across the new lake.', facts: ['f-arlington-1875', 'f-lamar'] },
+    court: { title: 'Highway Tourist Court', note: 'Motor travelers stayed at roadside tourist courts, and one court\'s goat barbecue grew famous.', facts: ['f-mcclards', 'f-mcclards-goat'] },
+    radio: { title: 'Valley Radio Station', note: 'Live big-band music went out over the air from the Arlington Hotel ballroom.', facts: ['f-arlington-1875'] },
   },
   5: {
     bath1: { title: 'Superior Bathhouse', note: 'A brick Bathhouse Row landmark standing beside the busy mid-century highway.', facts: ['f-lamar', 'f-course'] },
@@ -843,10 +847,10 @@ export const NOOK_PLAQUES = {
       facts,
     };
   },
-  upperVent: () => ({
+  upperVent: (ch) => ({
     title: 'East Upper Thermal Vent',
-    note: 'Steaming mineral water rises directly out of the upper tufa terrace above the Row.',
-    facts: ['f-143', 'f-47-springs'],
+    note: 'Steaming mineral water seeps out of the tufa high on the hillside.',
+    facts: ['f-143', 'f-tufa', 'f-47-springs'].filter((id) => ch >= (SOURCE_SAYS_FROM_CH[id] || 1)),
   }),
   mapleOak: () => ({
     title: 'Maple-Leaf Oak Clearing',
