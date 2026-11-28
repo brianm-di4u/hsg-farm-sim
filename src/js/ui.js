@@ -418,7 +418,7 @@ export function dialogScreen(d, gm) {
     ${(d.reminders || []).map((r) => `<p class="text small"><span class="tag">Request</span>${esc(r)}</p>`).join('')}
     ${d.giftText ? `<p class="text"><i>${esc(d.giftText)}</i></p>` : ''}
     ${facts ? `<details><summary class="small">Source</summary>${facts}</details>` : ''}
-    <div class="row">${canGive && !d.giftText ? `<button class="btn" data-act="give" data-arg="${d.npc}">Give ${esc(D.itemName(sel.id).toLowerCase())}</button>` : ''}<button class="btn primary" data-act="close" data-focus>Bye</button></div></div></div>`, 'dlg');
+    <div class="row">${d.confirmDeliver && !d.done ? `<button class="btn" data-act="deliver" data-arg="${esc(d.npc)}|${esc(d.confirmDeliver.questId)}">Deliver anyway</button>` : ''}${canGive && !d.giftText ? `<button class="btn" data-act="give" data-arg="${d.npc}">Give ${esc(D.itemName(sel.id).toLowerCase())}</button>` : ''}<button class="btn primary" data-act="close" data-focus>Bye</button></div></div></div>`, 'dlg');
   const c = document.querySelector('.dialog .portrait');
   if (c) { const ctx = c.getContext('2d'); ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(0, 0, 84, 112); portrait(ctx, d.npc, 84, 112, 160) || ctx.drawImage(personSprite(d.npc, D.PEOPLE[d.npc].look, 'down', 0, 80), 2, -6, 80, 120); }
 }

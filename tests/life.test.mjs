@@ -294,4 +294,62 @@ export const tests = [
       await t.shot('28-animals');
     },
   },
+  {
+    name: 'reserve-aware wildcard and variety delivery prevents cross-NPC confiscation',
+    viewports: ['desktop'],
+    async run(t) {
+      // 1. Ch 6: Marcus (c6-market: kind:crop x20) must not auto-confiscate Priya's 10 hops + 10 wheat (c6-brew).
+      await chapter(t, 6, { at: 'market', time: 600 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'hops', n: 10 }, { id: 'wheat', n: 10 }] });
+      let d = await t.game('act', 'talk', 'marcus');
+      let s = await t.state();
+      t.expect(!s.quests.find((q) => q.id === 'c6-market').done, 'Marcus holds off when only Priya-reserved hops/wheat are carried');
+      t.equal(s.inv.find((i) => i.id === 'hops')?.n, 10, 'Priya hops preserved');
+      t.equal(s.inv.find((i) => i.id === 'wheat')?.n, 10, 'Priya wheat preserved');
+      t.equal(d.confirmDeliver?.questId, 'c6-market', 'dialogue exposes confirmDeliver for c6-market');
+      t.expect(await t.page.$('[data-act="deliver"][data-arg="marcus|c6-market"]'), 'Deliver anyway button shown in dialogue');
+      await t.checkLayout();
+      await t.game('act', 'closeAll');
+
+      // Adding 20 unreserved crops (heirloom) lets Marcus auto-deliver consuming ONLY heirloom, leaving Priya's hops/wheat intact.
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'hops', n: 10 }, { id: 'wheat', n: 10 }, { id: 'heirloom', n: 20 }] });
+      await t.game('act', 'talk', 'marcus');
+      s = await t.state();
+      t.expect(s.quests.find((q) => q.id === 'c6-market').done, 'Marcus auto-delivers when 20 unreserved crops are available');
+      t.equal(s.inv.find((i) => i.id === 'hops')?.n, 10, 'hops untouched after unreserved wildcard delivery');
+      t.equal(s.inv.find((i) => i.id === 'wheat')?.n, 10, 'wheat untouched after unreserved wildcard delivery');
+      t.expect(!s.inv.some((i) => i.id === 'heirloom'), 'unreserved heirloom consumed first');
+      await t.game('act', 'closeAll');
+
+      // Explicit "Deliver anyway" button completes c6-market using reserved items when player chooses it.
+      await chapter(t, 6, { at: 'market', time: 600 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'hops', n: 10 }, { id: 'wheat', n: 10 }] });
+      await t.game('act', 'talk', 'marcus');
+      await click(t, 'deliver', 'marcus|c6-market');
+      s = await t.state();
+      t.expect(s.quests.find((q) => q.id === 'c6-market').done, 'clicking Deliver anyway completes c6-market');
+      t.expect(!s.inv.some((i) => i.id === 'hops') && !s.inv.some((i) => i.id === 'wheat'), 'Deliver anyway consumes reserved crops');
+      await t.game('act', 'closeAll');
+
+      // 2. Ch 4: June (c4-report: 4 distinct crops) must not confiscate Sal's 8 peppers (c4-sal) or Ora's 6 sweet potatoes (c4-court).
+      await chapter(t, 4, { at: 'radio', time: 600 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'pepper', n: 8 }, { id: 'sweetpotato', n: 6 }, { id: 'peanut', n: 2 }, { id: 'collards', n: 2 }] });
+      d = await t.game('act', 'talk', 'june');
+      s = await t.state();
+      t.expect(!s.quests.find((q) => q.id === 'c4-report').done, 'June holds off when variety delivery would steal Sal peppers or Ora sweet potatoes');
+      t.equal(s.inv.find((i) => i.id === 'pepper')?.n, 8, 'Sal 8 peppers preserved');
+      t.equal(s.inv.find((i) => i.id === 'sweetpotato')?.n, 6, 'Ora 6 sweet potatoes preserved');
+      t.expect(await t.page.$('[data-act="deliver"][data-arg="june|c4-report"]'), 'Deliver anyway button shown for June variety quest');
+      await t.game('act', 'closeAll');
+
+      // With 4 unreserved crops (peanut, collards, tomato, corn), June auto-delivers without touching Sal's 8 peppers or Ora's 6 sweet potatoes.
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'pepper', n: 8 }, { id: 'sweetpotato', n: 6 }, { id: 'peanut', n: 2 }, { id: 'collards', n: 2 }, { id: 'tomato', n: 1 }, { id: 'corn', n: 1 }] });
+      await t.game('act', 'talk', 'june');
+      s = await t.state();
+      t.expect(s.quests.find((q) => q.id === 'c4-report').done, 'June auto-delivers with 4 unreserved crops');
+      t.equal(s.inv.find((i) => i.id === 'pepper')?.n, 8, 'Sal 8 peppers still untouched');
+      t.equal(s.inv.find((i) => i.id === 'sweetpotato')?.n, 6, 'Ora 6 sweet potatoes still untouched');
+      await t.game('act', 'closeAll');
+    },
+  },
 ];

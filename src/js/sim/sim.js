@@ -897,12 +897,16 @@ export function talk(gm, id) {
     if (q.ch !== S.ch || q.giver !== id || S.quests[q.id].done) continue;
     if (q.type === 'deliver' || q.type === 'variety') {
       if (q.at && S.time < q.at) { reminders.push(`Come find me after ${clockOf(q.at)}. ${q.desc}`); continue; }
-      if (canDeliver(S, q)) {
-        if (q.type === 'deliver') for (const [it, k] of Object.entries(q.items)) removeItem(S, it, k);
-        else varietyTake(S, q.n, true);
+      if (canDeliver(S, q, false)) {
+        takeDeliverItems(S, q, false);
         completeQuest(gm, q);
         out.lines.push(thanks(p, q));
         out.done = q.id;
+      } else if (canDeliver(S, q, true)) {
+        const conflicts = reservedConflictsForQuest(S, q);
+        out.confirmDeliver = { questId: q.id, title: q.title, items: conflicts };
+        const names = conflicts.map((x) => D.itemName(x).toLowerCase()).join(', ');
+        reminders.push(`Holding off on ${q.title}: delivering now would use ${names || 'items'} needed for another goal.`);
       } else reminders.push(`${q.desc} ${progressText(gm, q)}`);
     }
   }
@@ -944,15 +948,122 @@ export function talk(gm, id) {
 }
 const clockOf = (m) => `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, '0')}`;
 function thanks(p, q) { return `${['Perfect.', 'Wonderful.', 'Just what I needed.', 'Thank you kindly.'][q.id.length % 4]} Here, this is yours. (+$${q.reward.money})`; }
-export function canDeliver(S, q) {
-  if (q.type === 'variety') return varietyTake(S, q.n, false);
-  return Object.entries(q.items).every(([it, k]) => count(S, it) >= k);
+export function reservedForOtherQuests(S, excludeQuestId = null) {
+  const res = {};
+  for (const q of D.QUESTS) {
+    if (q.ch !== S.ch || q.id === excludeQuestId || !S.quests[q.id] || S.quests[q.id].done) continue;
+    if (q.type === 'deliver' && q.items) {
+      for (const [it, k] of Object.entries(q.items)) {
+        if (!it.startsWith('kind:')) res[it] = (res[it] || 0) + k;
+      }
+    }
+  }
+  return res;
 }
-function varietyTake(S, n, take) {
+function wildcardAvailable(S, want, reserved) {
+  const seen = new Set();
+  let avail = 0;
+  for (const it of S.inv) {
+    if (!it || seen.has(it.id) || !matches(it.id, want)) continue;
+    seen.add(it.id);
+    avail += Math.max(0, count(S, it.id) - (reserved[it.id] || 0));
+  }
+  return avail;
+}
+function takeWildcard(S, want, n, reserved, allowReserved = false) {
+  const ids = [...new Set(S.inv.filter((it) => it && matches(it.id, want)).map((it) => it.id))];
+  const unreserved = ids.filter((id) => !(reserved[id] > 0));
+  const reservedIds = ids.filter((id) => reserved[id] > 0);
+  // 1. Consume completely unreserved matching items first.
+  for (const id of unreserved) {
+    if (n <= 0) break;
+    const k = Math.min(n, count(S, id));
+    if (k > 0) { removeItem(S, id, k); n -= k; }
+  }
+  // 2. Consume surplus above reserved counts next.
+  for (const id of reservedIds) {
+    if (n <= 0) break;
+    const surplus = Math.max(0, count(S, id) - (reserved[id] || 0));
+    const k = Math.min(n, surplus);
+    if (k > 0) { removeItem(S, id, k); n -= k; }
+  }
+  // 3. Only if explicitly confirmed, consume remaining reserved items.
+  if (allowReserved && n > 0) {
+    for (const id of reservedIds) {
+      if (n <= 0) break;
+      const k = Math.min(n, count(S, id));
+      if (k > 0) { removeItem(S, id, k); n -= k; }
+    }
+  }
+  return n === 0;
+}
+function varietyPlan(S, reserved) {
   const ids = [...new Set(S.inv.filter((it) => it && D.ITEMS[it.id].kind === 'crop').map((it) => it.id))];
-  if (ids.length < n) return false;
-  if (take) ids.slice(0, n).forEach((id) => removeItem(S, id, 1));
+  const clean = [], surplus = [], reservedOnly = [];
+  for (const id of ids) {
+    const keep = reserved[id] || 0;
+    if (!keep) clean.push(id);
+    else if (count(S, id) > keep) surplus.push(id);
+    else reservedOnly.push(id);
+  }
+  return { unreserved: [...clean, ...surplus], all: [...clean, ...surplus, ...reservedOnly], reservedOnly };
+}
+function varietyTake(S, n, take, excludeQuestId = null, allowReserved = false) {
+  const res = reservedForOtherQuests(S, excludeQuestId);
+  const { unreserved, all } = varietyPlan(S, res);
+  const pool = allowReserved ? all : unreserved;
+  if (pool.length < n) return false;
+  if (take) pool.slice(0, n).forEach((id) => removeItem(S, id, 1));
   return true;
+}
+export function canDeliver(S, q, allowReserved = false) {
+  if (q.type === 'variety') return varietyTake(S, q.n, false, q.id, allowReserved);
+  const res = allowReserved ? {} : reservedForOtherQuests(S, q.id);
+  const ownRes = { ...res };
+  for (const [it, k] of Object.entries(q.items)) {
+    if (!it.startsWith('kind:')) {
+      if (count(S, it) < k) return false;
+      ownRes[it] = (ownRes[it] || 0) + k;
+    }
+  }
+  for (const [it, k] of Object.entries(q.items)) {
+    if (it.startsWith('kind:')) {
+      if (wildcardAvailable(S, it, ownRes) < k) return false;
+    }
+  }
+  return true;
+}
+function takeDeliverItems(S, q, allowReserved = false) {
+  if (q.type === 'variety') return varietyTake(S, q.n, true, q.id, allowReserved);
+  const res = reservedForOtherQuests(S, q.id);
+  for (const [it, k] of Object.entries(q.items)) if (!it.startsWith('kind:')) removeItem(S, it, k);
+  for (const [it, k] of Object.entries(q.items)) if (it.startsWith('kind:')) takeWildcard(S, it, k, res, allowReserved);
+  return true;
+}
+function reservedConflictsForQuest(S, q) {
+  const res = reservedForOtherQuests(S, q.id);
+  if (q.type === 'variety') {
+    const { unreserved, reservedOnly } = varietyPlan(S, res);
+    return reservedOnly.slice(0, Math.max(0, q.n - unreserved.length));
+  }
+  const out = [];
+  for (const [want] of Object.entries(q.items)) {
+    if (!want.startsWith('kind:')) continue;
+    for (const [id, k] of Object.entries(res)) {
+      if (k > 0 && matches(id, want) && count(S, id) > 0 && !out.includes(id)) out.push(id);
+    }
+  }
+  return out;
+}
+export function deliverQuest(gm, id, questId, opts = {}) {
+  const S = gm.S, p = D.PEOPLE[id], q = QUEST[questId];
+  if (!p || !q || q.ch !== S.ch || q.giver !== id || !S.quests[q.id] || S.quests[q.id].done) return null;
+  if (q.at && S.time < q.at) return null;
+  const allow = !!opts.allowReserved;
+  if (!canDeliver(S, q, allow)) return null;
+  takeDeliverItems(S, q, allow);
+  completeQuest(gm, q);
+  return { done: q.id, text: thanks(p, q), hearts: hearts(S.npcs[id].pts) };
 }
 export function addPts(gm, id, k) {
   const n = gm.S.npcs[id]; if (!n) return;

@@ -547,6 +547,17 @@ function onClick(e) {
     case 'pslot': { const it = gm.S.inv[+arg]; if (it && D.ITEMS[it.id].kind !== 'tool') { const j = gm.S.chest.findIndex((c) => !c || (c.id === it.id && c.n + it.n <= 99)); if (j >= 0) { if (gm.S.chest[j]) gm.S.chest[j].n += it.n; else gm.S.chest[j] = { ...it }; gm.S.inv[+arg] = null; } } refreshModal(); break; }
     case 'jtab': app.ui.jTab = arg; refreshModal(); break;
     case 'give': { const sel = sim.selected(gm.S); const r = sim.give(gm, arg, sel && sel.id); drainEvents(); if (r && r.text) { const d = { ...app.ui.data, giftText: r.text, hearts: sim.hearts(gm.S.npcs[arg].pts) }; openModal('dialog', d); } break; }
+    case 'deliver': {
+      const [npcId, qid] = arg.split('|');
+      const r = sim.deliverQuest(gm, npcId, qid, { allowReserved: true });
+      drainEvents();
+      if (r && r.done) {
+        const prev = app.ui.data || {};
+        const d = { ...prev, lines: [...(prev.lines || []), r.text], reminders: [], confirmDeliver: null, done: r.done, hearts: r.hearts };
+        openModal('dialog', d);
+      }
+      break;
+    }
     case 'sleep': closeModal(); sim.sleep(gm); drainEvents(); break;
     case 'sleepturn': closeModal(); sim.sleep(gm, { turn: !gm.S.finished }); drainEvents(); break;
     case 'donate': sim.donate(gm, +arg); drainEvents(); refreshModal(); break;
