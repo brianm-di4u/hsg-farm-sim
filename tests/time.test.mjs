@@ -148,4 +148,66 @@ export const tests = [
       t.equal(s.energy, 70, 'soaking on Ch 2 Day 2 succeeds instead of being blocked by Ch 1 Day 2');
     },
   },
+  {
+    name: 'snow-day blocking tufts stay visible and walk-through ghost scatter is purged',
+    viewports: ['desktop'],
+    async run(t) {
+      // 1. Snow-day blocking tuft inside FIELD renders visibly (frost-dusted dry tuft) while blocking canTill().
+      await chapter(t, 2, { at: 'field', day: 22, weather: 'snow', time: 600 });
+      await t.waitForStable();
+      await t.page.evaluate(() => {
+        const S = window.__vovApp.gm.S;
+        delete S.objs['10,20'];
+        delete S.soil['10,20'];
+        delete S.crops['10,20'];
+        S.objs['10,20'] = { t: 'tuft' };
+      });
+      await t.game('act', 'teleport', 10, 19, 'down');
+      await t.game('act', 'render');
+      await t.shot('22b-snow-tuft');
+      // Hoeing the tuft still refuses cleanly.
+      await t.game('act', 'select', 0);
+      await t.game('act', 'use');
+      let s = await t.state();
+      t.expect(s.toasts.some((x) => /Clear the grass with the scythe first/.test(x)), 'snow-day tuft still blocks canTill()');
+      // Inspect rendered pixels at (10,20) before and after scything: frost-dusted dry tuft must have clear dark contrast on white snow.
+      const countDark = () => t.page.evaluate(() => {
+        const R = window.__vovScene.R, u = R.u;
+        const x0 = Math.round((10 - R.cam.x) * u), y0 = Math.round((20 - R.cam.y) * u);
+        const d = R.ctx.getImageData(x0 + 2, y0 + 2, u - 4, u - 4).data;
+        let dark = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          if (lum < 155) dark++;
+        }
+        return dark;
+      });
+      const darkWithTuft = await countDark();
+      t.expect(darkWithTuft >= 40, `snow-day blocking tuft renders visible contrast pixels on white snow (${darkWithTuft})`);
+      await t.game('act', 'selectItem', 'scythe');
+      await t.game('act', 'use');
+      await t.game('act', 'render');
+      const darkAfterScythe = await countDark();
+      t.expect(darkAfterScythe < darkWithTuft - 30, `scything clears the snow-day tuft pixels (${darkWithTuft} -> ${darkAfterScythe})`);
+      // Zero scatter props on snow days.
+      const snowScatter = await t.page.evaluate(() => window.__vovScene.R.lastScatter || []);
+      t.equal(snowScatter.length, 0, 'zero walk-through scatter props render on snow days');
+
+      // 2. Clear Spring farm & Ch 4 lake shore: zero ghost stumps/rocks/logs/yard tools/rowboats/flowers/bushes in scatter().
+      const banned = new Set(['deco-stump', 'deco-rocks', 'deco-logs', 'deco-barrow', 'deco-plow', 'deco-milkcans', 'deco-rowboat', 'deco-flowers', 'deco-bush']);
+      for (const [ch, at, tx, ty] of [[1, 'farmDoor', 10, 18], [1, 'field', 14, 24], [1, 'farmGate', 18, 13], [4, 'lake', 28, 32]]) {
+        await chapter(t, ch, { at, day: 2, weather: 'clear', time: 600 });
+        await t.waitForStable();
+        await t.game('act', 'teleport', tx, ty, 'down');
+        await t.game('act', 'render');
+        const sc = await t.page.evaluate(() => window.__vovScene.R.lastScatter || []);
+        const badNames = sc.filter((e) => banned.has(e.name));
+        const inField = sc.filter((e) => e.x >= 1 && e.x <= 21 && e.y >= 14 && e.y <= 32);
+        const withShadow = sc.filter((e) => e.sh);
+        t.equal(badNames.length, 0, `Ch ${ch} (${tx},${ty}): zero ghost scatter props (${badNames.map((e) => e.name).join(',')})`);
+        t.equal(inField.length, 0, `Ch ${ch} (${tx},${ty}): zero scatter props inside FIELD + 1-tile apron`);
+        t.equal(withShadow.length, 0, `Ch ${ch} (${tx},${ty}): zero cast shadows on non-blocking scatter`);
+      }
+    },
+  },
 ];

@@ -283,7 +283,8 @@ export function draw(gm, ui) {
   const pl = S.player;
   if (!gm.world._fences) gm.world._fences = new Set(gm.world.fixed.filter((f) => f.t === 'pen').map((f) => f.x + ',' + f.y));
   R.fenceAt = (x, y) => gm.world._fences.has(x + ',' + y) || (S.objs[x + ',' + y] && S.objs[x + ',' + y].t === 'fence');
-  for (const [k, o] of Object.entries(S.objs)) { const [x, y] = k.split(',').map(Number); if (inView(x, y) && !(o.t === 'tuft' && S.weather === 'snow' && ART.on)) list.push(objEntry(ctx, o, x, y, P, u, pl)); }
+  const snow = S.weather === 'snow';
+  for (const [k, o] of Object.entries(S.objs)) { const [x, y] = k.split(',').map(Number); if (inView(x, y)) list.push(objEntry(ctx, o, x, y, P, u, pl, snow)); }
   for (const f of gm.world.fixed) if (inView(f.x, f.y)) list.push(objEntry(ctx, f, f.x, f.y, P, u, pl));
   for (const l of gm.world.lamps) {
     if (l.door && l.k === 'lantern' && inView(Math.floor(l.x), Math.floor(l.y))) {
@@ -313,6 +314,7 @@ export function draw(gm, ui) {
     const sp = PA.decoSprite(name, dw, u);
     if (sp) list.push({ y: dy, sh: [dx, dy + 0.02, dw * 0.46], d: () => ctx.drawImage(sp.c, dx * u + sp.ox, dy * u + sp.oy) });
   }
+  R.lastScatter = [];
   if (PX.on) scatter(gm, list, ctx, sx0, sy0, sx1, sy1, u);
   for (const b of gm.world.buildings) {
     if (b.x + b.w < sx0 - 1 || b.x > sx1 + 1 || b.y > sy1 + 1 || b.y + b.h < sy0 - 1) continue;
@@ -600,37 +602,34 @@ function blobShadow(ctx, x, y, r, u, sun) {
   else { ctx.beginPath(); ctx.ellipse((x + sun.sx * 0.12) * u, (y - 0.04) * u, r * u, r * u * 0.38, 0, 0, 7); ctx.fill(); }
   ctx.globalAlpha = 1;
 }
-// Pixel style: render-only dressing scattered on grass so the farm and the shore aren't bare lawn: stumps, field
-// stones, logs, shrubs and wildflowers round the farm (only flowers and stones, sparse, in the unworked field), era
-// tools in the yard, reeds
-// along creek and lake edges. Placement is a fixed function of the tile; a prop shows only once its art exists.
-const SCATTER = { all: ['deco-stump', 'deco-rocks', 'deco-bush', 'deco-flowers', 'deco-logs', 'deco-flowers', 'deco-bush', 'deco-rocks'],
-  yard: { 1: 'deco-barrow', 2: 'deco-plow', 3: 'deco-plow', 4: 'deco-milkcans', 5: 'deco-milkcans', 6: 'deco-barrow' } };
-const SCATTER_W = { 'deco-stump': 0.8, 'deco-rocks': 0.9, 'deco-logs': 1.3, 'deco-bush': 0.9, 'deco-flowers': 0.9, 'deco-barrow': 1.0, 'deco-plow': 1.2, 'deco-reeds': 0.75, 'deco-milkcans': 0.65, 'deco-rowboat': 1.7 };
+// Pixel style: shadowless shoreline reeds along creek and lake edges outside FIELD and snow/winter.
+// All dark-outlined/cast-shadowed walk-through props (stumps, rocks, logs, yard tools, rowboats, bushes,
+// flowers) are stripped so outlines and shadows belong strictly to physical/interactive entities (CD-WF2-05);
+// quiet meadow texture stays in flat, outline-free terrain.js pxDecals() (snow-gated).
+const SCATTER_W = { 'deco-reeds': 0.75 };
 function scatter(gm, list, ctx, sx0, sy0, sx1, sy1, u) {
-  const S = gm.S, g = gm.world.g, at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? -1 : g[y * W + x]);
+  const S = gm.S;
+  if (S.weather === 'snow' || sim.season(S) === 'wi') return;
+  const g = gm.world.g, at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? -1 : g[y * W + x]);
   const water = (v) => v === G.WATER || v === G.DEEP;
-  const taken = new Set([...(PA.DECO[S.ch] || []), ...(PA.STREET_PROPS[S.ch] || [])].flatMap(([, dx, dy, dw]) => [-1, 0, 1].map((o) => Math.floor(dx + o * dw * 0.5) + ',' + Math.floor(dy - 0.05))));
+  const taken = new Set([...(PA.DECO[S.ch] || []), ...(PA.STREET_PROPS[S.ch] || [])].flatMap(([, dx, dy, dw]) => {
+    const out = [];
+    for (let oy = -1; oy <= 1; oy++) for (const ox of [-1, 0, 1]) out.push(Math.floor(dx + ox * dw * 0.5) + ',' + (Math.floor(dy - 0.05) + oy));
+    return out;
+  }));
   for (let y = Math.max(1, sy0); y <= Math.min(H - 2, sy1); y++) for (let x = Math.max(1, sx0); x <= Math.min(W - 2, sx1); x++) {
     if (at(x, y) !== G.GRASS) continue;
+    if (x >= FIELD.x0 - 1 && x <= FIELD.x1 + 1 && y >= FIELD.y0 - 1 && y <= FIELD.y1 + 1) continue;
     const k = x + ',' + y;
     if (S.objs[k] || S.crops[k] || S.soil[k] || gm.world.special[k] || taken.has(k)) continue;
-    let name = null;
     const n = noise(x, y, 731);
-    if (x >= FIELD.x0 - 1 && x <= FIELD.x1 + 1 && y >= FIELD.y0 - 1 && y <= FIELD.y1 + 1) {
-      // Unworked field: only wildflowers and the odd field stone, sparse, and never beside worked soil (tilling clears them).
-      let near = false; for (let j = -1; j <= 1 && !near; j++) for (let i = -1; i <= 1; i++) if (S.soil[(x + i) + ',' + (y + j)] || S.crops[(x + i) + ',' + (y + j)]) { near = true; break; }
-      name = !near && n < 0.06 ? (noise(x, y, 735) < 0.7 ? 'deco-flowers' : 'deco-rocks') : null;
-      if (!name || !artImg(name)) continue;
-    }
-    const lake = (i, j) => water(at(i, j)) && gm.world.lake[j * W + i];
-    if (name) { /* chosen above */ } else if ((lake(x, y + 1) || lake(x + 1, y) || lake(x - 1, y)) && n < 0.06) name = 'deco-rowboat'; // a boat pulled up here and there
-    else if ((water(at(x + 1, y)) || water(at(x - 1, y)) || water(at(x, y + 1))) && n < 0.4) name = 'deco-reeds';
-    else if (x < 24 && n < 0.05) name = n < 0.006 ? SCATTER.yard[S.ch] : SCATTER.all[Math.floor(noise(x, y, 732) * SCATTER.all.length)];
-    if (!name || !artImg(name)) continue;
+    if (!((water(at(x + 1, y)) || water(at(x - 1, y)) || water(at(x, y + 1))) && n < 0.4)) continue;
+    const name = 'deco-reeds';
+    if (!artImg(name)) continue;
     const w = SCATTER_W[name] || 1, sp = PA.decoSprite(name, w, u); if (!sp) continue;
     const bx = x + 0.3 + noise(x, y, 733) * 0.4, by = y + 0.75 + noise(x, y, 734) * 0.2;
-    list.push({ y: by, sh: name === 'deco-flowers' || name === 'deco-reeds' ? null : [bx, by + 0.02, w * 0.4], d: () => ctx.drawImage(sp.c, Math.round(bx * u + sp.ox), Math.round(by * u + sp.oy)) });
+    R.lastScatter.push({ name, x, y, sh: false });
+    list.push({ y: by, sh: null, d: () => ctx.drawImage(sp.c, Math.round(bx * u + sp.ox), Math.round(by * u + sp.oy)) });
   }
 }
 // Which generated prop stands on a spring tile in the pixel style (1886 on, once its art has loaded), or null.
@@ -672,7 +671,7 @@ function footing(ctx, b, u) {
   ctx.fillStyle = 'rgba(12,16,10,0.12)';
   for (let i = 0; i < 3; i++) ctx.fillRect((b.x + 0.02 + i * 0.06) * u, (b.y + b.h - 0.6 + i * 0.04) * u, (b.w - 0.04 - i * 0.12) * u, (0.74 - i * 0.08) * u);
 }
-function objEntry(ctx, o, x, y, P, u, pl) {
+function objEntry(ctx, o, x, y, P, u, pl, snow = false) {
   if (PX.on && (o.t === 'pen' || o.t === 'fence')) return { y: y + 0.95, d: () => pxFence(ctx, x, y, u, P.ch) };
   if (o.t === 'tree') {
     const sp = PA.treeSprite(o.k || 'pine', P.sea, u, x, y);
@@ -684,7 +683,7 @@ function objEntry(ctx, o, x, y, P, u, pl) {
       return { y: y + 0.95, sil: { c: sp.c, bx, by, ox: sp.ox, oy: sp.oy }, d: () => { if (behind) seeThrough(ctx, sp.c, bx + sp.ox, by + sp.oy); else ctx.drawImage(sp.c, bx + sp.ox, by + sp.oy); } };
     }
   } else if (o.t !== 'pen') {
-    const sp = PA.propSprite(o.t, u, x, y);
+    const sp = PA.propSprite(o.t, u, x, y, snow);
     if (sp) {
       const bx = (x + 0.5) * u, by = (y + 0.9) * u;
       return { y: y + 0.95, sil: o.t === 'tuft' ? null : { c: sp.c, bx, by, ox: sp.ox, oy: sp.oy }, d: () => ctx.drawImage(sp.c, bx + sp.ox, by + sp.oy) };

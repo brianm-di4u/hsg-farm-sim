@@ -110,7 +110,7 @@ export function treeSprite(kind, sea, u, x = 0, y = 0) {
 }
 const PROP_IMG = { hut: 'bld-hut', stand: 'icon-stand', chest: 'icon-chest', sprinkler: 'icon-sprinkler', drip: 'icon-drip', fence: 'icon-fence', fund: 'icon-crate' };
 const PROP = { hut: 1.7, stand: 1.4, chest: 0.85, sprinkler: 0.7, drip: 0.75, fence: 1.0, fund: 0.85, rock: 0.95, outcrop: 1.05, crystal: 0.78, tuft: 0.85, bin: 1.0, trough: 1.5, sign: 1.0, campfire: 1.05, bush: 1.0 };
-export function propSprite(t, u, x = 0, y = 0) {
+export function propSprite(t, u, x = 0, y = 0, snow = false) {
   const w0 = PROP[t], name = PROP_IMG[t] || t;
   if (!w0 || !img(name)) return null;
   const [w, h] = size(name, w0 * u * (t === 'rock' || t === 'tuft' ? 0.9 + ((x * 7 + y * 3) % 5) / 20 : 1));
@@ -118,6 +118,29 @@ export function propSprite(t, u, x = 0, y = 0) {
   if (t === 'fund' && img('icon-coin')) { // the restoration-fund box: a crate with a coin on its lid
     const c = cached(`fund|${Math.round(w)}`, w, h, (g) => { g.drawImage(scaled(name, w, h), 0, 0); g.drawImage(scaled('icon-coin', w * 0.5, w * 0.5), w * 0.25, 0); });
     return { c, ox: -w / 2, oy: -h };
+  }
+  if (t === 'tuft' && snow) {
+    // Frost-dusted dry sedge tuft on snow days: preserve crisp blade shading & dark outline via 'color'
+    // blend into dry golden-brown, then add stepped frost caps across the upper blade tips (file://-safe).
+    const base = scaled(name, w, h, flip);
+    const c = cached(`tuft-snow|${flip ? 1 : 0}|${Math.round(w)}`, base.width, base.height, (g) => {
+      g.drawImage(base, 0, 0);
+      g.globalCompositeOperation = 'color';
+      g.globalAlpha = 0.88;
+      g.fillStyle = '#9a7846';
+      g.fillRect(0, 0, base.width, base.height);
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = 'destination-in';
+      g.drawImage(base, 0, 0);
+      g.globalCompositeOperation = 'source-atop';
+      const yTop = Math.round(base.height * 0.25), yMid = Math.round(base.height * 0.52);
+      g.fillStyle = '#eef6fc';
+      for (let x = 2; x < base.width - 2; x += 4) g.fillRect(x, yTop, 2, Math.max(2, yMid - yTop - ((x >> 2) % 2) * 2));
+      g.fillStyle = 'rgba(220,238,250,0.65)';
+      for (let x = 4; x < base.width - 2; x += 4) g.fillRect(x, yTop + 1, 2, Math.max(2, Math.round((yMid - yTop) * 0.65)));
+      g.globalCompositeOperation = 'source-over';
+    });
+    return { c, ox: -Math.floor(w / 2), oy: -h };
   }
   return { c: scaled(name, w, h, flip), ox: -Math.floor(w / 2), oy: -h };
 }
