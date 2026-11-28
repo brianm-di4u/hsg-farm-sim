@@ -152,4 +152,34 @@ export const tests = [
       await t.shot('w2-b17-fire-night');
     },
   },
+  {
+    name: 'W3-S2-05 snow days: snow-capped pines and winter oaks, frosted bushes; wilted/ripe cues and snow-gated scatter stay',
+    viewports: ['desktop'],
+    async run(t) {
+      // Snow day on the Ch 2 farm (day 22 = winter): every tree drawn is a snow variant, never a green canopy.
+      await chapter(t, 2, { at: 'field', day: 22, weather: 'snow', time: 600 });
+      await waitArt(t);
+      await t.page.waitForFunction(() => window.__vovScene.R.lastTreeArt && window.__vovScene.R.lastTreeArt.size > 0, null, { timeout: 15000 });
+      await t.page.waitForFunction(() => [...window.__vovScene.R.lastTreeArt].every((n) => n.endsWith('-snow')), null, { timeout: 15000 }).catch(() => {});
+      await t.waitFrames(2);
+      let trees = await t.page.evaluate(() => [...window.__vovScene.R.lastTreeArt]);
+      t.expect(trees.length > 0 && trees.every((n) => /^tree-(pine|oak-wi|magnolia)-snow$/.test(n)), `snow-day trees all snow-capped (${trees.join(', ')})`);
+      const scatter = await t.page.evaluate(() => window.__vovScene.R.lastScatter || []);
+      t.equal(scatter.length, 0, 'no walk-through scatter on a snow day (CD-WF2-05)');
+      await t.shot('w2-b17-snow-trees');
+      // Clear spring day: the plain canopies come back.
+      await chapter(t, 2, { at: 'field', day: 2, weather: 'clear', time: 600 });
+      await t.waitFrames(3);
+      trees = await t.page.evaluate(() => [...window.__vovScene.R.lastTreeArt]);
+      t.expect(trees.length > 0 && trees.every((n) => !n.endsWith('-snow')), `clear spring day trees are not snowy (${trees.join(', ')})`);
+      // The packed snow sprites keep their parents' footprints (no rescale).
+      const sizes = await t.page.evaluate(async () => {
+        const dims = (n) => new Promise((res) => { const im = new Image(); im.onload = () => res([im.naturalWidth, im.naturalHeight]); im.onerror = () => res(null); im.src = `assets/px/32/${n}.png`; });
+        const out = {};
+        for (const n of ['tree-pine', 'tree-pine-snow', 'tree-oak-wi', 'tree-oak-wi-snow', 'tree-magnolia', 'tree-magnolia-snow', 'bush-v', 'bush-v-snow']) out[n] = await dims(n);
+        return out;
+      });
+      for (const n of ['tree-pine', 'tree-oak-wi', 'tree-magnolia', 'bush-v']) t.equal(String(sizes[n + '-snow']), String(sizes[n]), `${n}-snow keeps the ${sizes[n]} footprint`);
+    },
+  },
 ];

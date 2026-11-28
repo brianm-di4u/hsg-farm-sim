@@ -159,22 +159,30 @@ function snowy(name, w, h, flip) {
 
 // ---------- trees and props ----------
 const TREE = { oak: { w: 2.3 }, pine: { w: 1.75 }, magnolia: { w: 1.9 } };
-export function treeArt(kind, sea) {
+// Snow days (W3-S2-05): snow-capped evergreens and bare winter oaks (tools/pack-px.py SNOW_TREES), never a green
+// spring or summer canopy under falling snow.
+export function treeArt(kind, sea, snow = false) {
+  if (snow) {
+    const n = kind === 'oak' ? 'tree-oak-wi-snow' : kind === 'pine' ? 'tree-pine-snow' : kind === 'magnolia' ? 'tree-magnolia-snow' : null;
+    if (n && isPx(n)) return n;
+    if (kind === 'oak') return 'tree-oak-wi';
+  }
   if (kind === 'oak') return 'tree-oak-' + (sea || 'su');
   if (kind === 'pine') return 'tree-pine';
   if (kind === 'magnolia') return 'tree-magnolia';
   return null;
 }
 // Returns { c, ox, oy } with (ox, oy) the offset of the sprite's top-left from the base point, in pixels.
-export function treeSprite(kind, sea, u, x = 0, y = 0) {
-  const name = treeArt(kind, sea);
+export function treeSprite(kind, sea, u, x = 0, y = 0, snow = false) {
+  let name = treeArt(kind, sea, snow);
+  if (snow && name && !img(name)) name = treeArt(kind, sea); // snow art still loading: the plain tree meanwhile
   if (!name || !img(name)) return null;
   const vary = 0.88 + ((x * 7 + y * 13) % 9) / 36; // a little size variety
   const [w, h] = size(name, (TREE[kind] || TREE.oak).w * u * vary);
   const flip = (x * 5 + y * 3) % 2 === 1;
   // The painted summer oak leans yellow; pull it toward the valley's deep summer green.
   const tint = name === 'tree-oak-su' ? ['#3f7a2a', 0.38] : name === 'tree-oak-sp' ? ['#7cc048', 0.45] : null;
-  return { c: scaled(name, w, h, flip, tint), ox: -Math.floor(w / 2), oy: -h };
+  return { c: scaled(name, w, h, flip, tint), ox: -Math.floor(w / 2), oy: -h, name };
 }
 // Placed world props use their own prop-* sprites, packed at world size (tools/pack-px.py, W3-S3-12): never a 5-tile
 // bld-* building or a 32 px UI icon-* (CD-WF3-05). Without one the vector art in art.js is drawn instead.
@@ -182,10 +190,11 @@ export const PROP_IMG = { hut: 'prop-hut', stand: 'prop-stand', chest: 'prop-che
 const PROP = { hut: 1.7, stand: 1.4, chest: 0.85, sprinkler: 0.7, drip: 0.75, fence: 1.0, fund: 0.85, rock: 0.95, outcrop: 1.05, crystal: 0.78, tuft: 0.85, bin: 1.0, trough: 1.5, sign: 1.0, campfire: 1.05, bush: 1.0 };
 // Integer-grid variety (W3-S4-04): rock, tuft and bush draw one cell of a packed variant strip (tools/pack-px.py
 // STRIPS), picked per tile by (x*7 + y*13) % N, never a runtime tint or rescale (CD-WF3-04). On snow days tufts use
-// the frost-dusted strip, so the blocking tufts stay visible (CD-WF2-05).
+// the frost-dusted strip, so the blocking tufts stay visible (CD-WF2-05); bushes take their frosted strip (W3-S2-05).
 const VARIANT_STRIP = { rock: 'rock-v', tuft: 'tuft-v', bush: 'bush-v' };
+const SNOW_STRIP = { tuft: 'tuft-v-snow', bush: 'bush-v-snow' };
 export function variantIndex(t, x, y, snow = false) {
-  const name = t === 'tuft' && snow ? 'tuft-v-snow' : VARIANT_STRIP[t];
+  const name = snow && SNOW_STRIP[t] && isPx(SNOW_STRIP[t]) ? SNOW_STRIP[t] : VARIANT_STRIP[t];
   const e = name && isPx(name) ? manifest()[name] : null;
   if (!e || !e.cells) return null;
   return { name, e, i: (((x * 7 + y * 13) % e.cells) + e.cells) % e.cells };

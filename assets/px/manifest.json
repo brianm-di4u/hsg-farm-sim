@@ -575,6 +575,16 @@
    "h": 26,
    "w": 62
   },
+  "bush-v-snow": {
+   "cell": [
+    31,
+    26
+   ],
+   "cells": 2,
+   "file": "px/32/bush-v-snow.png",
+   "h": 26,
+   "w": 62
+  },
   "campfire": {
    "file": "px/32/campfire.png",
    "h": 35,
@@ -1470,6 +1480,11 @@
    "h": 73,
    "w": 61
   },
+  "tree-magnolia-snow": {
+   "file": "px/32/tree-magnolia-snow.png",
+   "h": 73,
+   "w": 61
+  },
   "tree-oak-fa": {
    "file": "px/32/tree-oak-fa.png",
    "h": 67,
@@ -1490,8 +1505,18 @@
    "h": 88,
    "w": 75
   },
+  "tree-oak-wi-snow": {
+   "file": "px/32/tree-oak-wi-snow.png",
+   "h": 88,
+   "w": 75
+  },
   "tree-pine": {
    "file": "px/32/tree-pine.png",
+   "h": 122,
+   "w": 57
+  },
+  "tree-pine-snow": {
+   "file": "px/32/tree-pine-snow.png",
    "h": 122,
    "w": 57
   },

@@ -336,6 +336,7 @@ export function draw(gm, ui) {
   if (!gm.world._fences) gm.world._fences = new Set(gm.world.fixed.filter((f) => f.t === 'pen').map((f) => f.x + ',' + f.y));
   R.fenceAt = (x, y) => gm.world._fences.has(x + ',' + y) || (S.objs[x + ',' + y] && S.objs[x + ',' + y].t === 'fence');
   const snow = S.weather === 'snow';
+  R.lastTreeArt = new Set(); // test hook: tree sprite names drawn this frame (W3-S2-05)
   R.lastTroughState = null;
   for (const [k, o] of Object.entries(S.objs)) { const [x, y] = k.split(',').map(Number); if (inView(x, y)) list.push(objEntry(ctx, o, x, y, P, u, pl, snow, S, now)); }
   for (const f of gm.world.fixed) if (f.t !== 'yard' && inView(f.x, f.y)) list.push(objEntry(ctx, f, f.x, f.y, P, u, pl, snow, S, now));
@@ -1014,8 +1015,9 @@ function drawTroughOverlay(ctx, S, bx, by, sp, u, now) {
 function objEntry(ctx, o, x, y, P, u, pl, snow = false, S = null, now = 0) {
   if (PX.on && (o.t === 'pen' || o.t === 'fence')) return { y: y + 0.95, d: () => pxFence(ctx, x, y, u, P.ch) };
   if (o.t === 'tree') {
-    const sp = PA.treeSprite(o.k || 'pine', P.sea, u, x, y);
+    const sp = PA.treeSprite(o.k || 'pine', P.sea, u, x, y, snow);
     if (sp) {
+      if (R.lastTreeArt) R.lastTreeArt.add(sp.name);
       const bx = (x + 0.5) * u, by = (y + 0.92) * u;
       // See-through when the player walks behind the canopy.
       const px = pl.x * u, py = (pl.y - 0.6) * u;

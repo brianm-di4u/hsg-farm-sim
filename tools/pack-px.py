@@ -125,6 +125,26 @@ def snow_variant(rgba):
     return out
 
 
+def snow_caps(rgba, below=0.8):
+    """Snow on a tree (W3-S2-05): every top-facing lit pixel of the canopy (the pixel above it is transparent or
+    outline-dark) takes the brightest snow shade and the lit pixel under it the middle one, so each branch tier and
+    bough carries a cap while the dark foliage between stays. Rows below `below` x height (the trunk) are left alone."""
+    out = rgba.copy()
+    h, w = rgba.shape[:2]
+    a = rgba[..., 3] > 0
+    L = PZ.rgb_to_oklab(rgba[..., :3].reshape(-1, 3).astype(np.float64)).reshape(h, w, 3)[..., 0]
+    lit = a & (L > 0.2)
+    top = np.zeros_like(a)
+    top[1:] = lit[1:] & ~lit[:-1]
+    top[0] = lit[0]
+    top[int(h * below):] = False
+    under = np.zeros_like(a)
+    under[1:] = top[:-1] & lit[1:]
+    out[under, :3] = FROST[1]
+    out[top, :3] = FROST[0]
+    return out
+
+
 def seamless_dither(ix):
     """Make an index image tile seamlessly without blending colours: each pixel takes the original or a half-offset
     copy (whose edges are the original's continuous middle), choosing the copy more often near the edges. The
@@ -246,12 +266,15 @@ FROST = np.array([[244, 248, 252], [218, 230, 242], [182, 198, 216]], np.uint8)
 STRIPS = {'rock-v': ['rock', 'deco-rocks', ('rock', 'moss')],
           'tuft-v': ['tuft', ('tuft', 'dry')],
           'tuft-v-snow': [('tuft', 'dry', 'frost'), ('tuft', 'frost')],
-          'bush-v': ['bush', 'deco-bush']}
+          'bush-v': ['bush', 'deco-bush'],
+          'bush-v-snow': [('bush', 'frost'), ('deco-bush', 'frost')]}  # frosted corner bushes on snow days (W3-S2-05)
 # Building remaps: name -> (parent, remap). Each also gets its snow-day variant, like every bld-*.
 BLD_REMAPS = {'bld-house6-b': ('bld-house6', 'house6-sage'), 'bld-house6-c': ('bld-house6', 'house6-putty'),
               'bld-house2-b': ('bld-house2', 'house2-white'), 'bld-house2-c': ('bld-house2', 'house2-red'),
               'bld-ranchhouse-b': ('bld-ranchhouse', 'ranch-terracotta'), 'bld-ranchhouse-c': ('bld-ranchhouse', 'ranch-slate')}
-DERIVED_PARENTS = {'rock', 'deco-rocks', 'tuft', 'bush', 'deco-bush', 'bld-house6', 'bld-house2', 'bld-ranchhouse'}
+# Snow-day trees (W3-S2-05): snow caps on the packed evergreen and bare winter canopies.
+SNOW_TREES = {'tree-pine-snow': 'tree-pine', 'tree-oak-wi-snow': 'tree-oak-wi', 'tree-magnolia-snow': 'tree-magnolia'}
+DERIVED_PARENTS = {'rock', 'deco-rocks', 'tuft', 'bush', 'deco-bush', 'bld-house6', 'bld-house2', 'bld-ranchhouse', *SNOW_TREES.values()}
 
 
 def remap(rgba, rules):
@@ -320,8 +343,13 @@ def load_packed(out_dir, name):
 
 
 def make_derived(T, out_dir, mt):
-    """Writes every STRIPS and BLD_REMAPS sprite from the packed parents in out_dir and records them in mt."""
+    """Writes every STRIPS, BLD_REMAPS and SNOW_TREES sprite from the packed parents in out_dir and records them in mt."""
     n = 0
+    for name, parent in SNOW_TREES.items():
+        im = snow_caps(load_packed(out_dir, parent))
+        PZ.save_png(im, os.path.join(out_dir, name + '.png'))
+        mt[name] = {'file': f'px/{T}/{name}.png', 'w': int(im.shape[1]), 'h': int(im.shape[0])}
+        n += 1
     for name, cells in STRIPS.items():
         imgs = []
         for c in cells:
