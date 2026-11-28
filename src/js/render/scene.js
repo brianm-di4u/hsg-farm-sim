@@ -320,13 +320,15 @@ export function draw(gm, ui) {
   }
   R.lastScatter = [];
   if (PX.on) scatter(gm, list, ctx, sx0, sy0, sx1, sy1, u);
+  const labels = { buildings: [], bubbles: [], tags: [] };
+  R.lastLabels = labels;
   for (const b of gm.world.buildings) {
     if (b.x + b.w < sx0 - 1 || b.x > sx1 + 1 || b.y > sy1 + 1 || b.y + b.h < sy0 - 1) continue;
     const sp = PA.buildingSprite(S.ch, b, u, S.weather === 'snow');
     // A building drawn over the player (its upper storeys rise above its footprint) leaves the player hidden:
     // the player is redrawn as a see-through silhouette on top (below), so the building stays solid.
     if (sp && pl.y < b.y + b.h - 0.02 && pl.y * u > sp.y + u * 0.5 && pl.x * u > sp.x + u * 0.3 && pl.x * u < sp.x + sp.w - u * 0.3) R.playerHidden = true;
-    if (sp) list.push({ y: b.y + b.h - 0.02, d: () => { ctx.drawImage(sp.c, sp.x, sp.y); if (b.label) buildingLabel(ctx, b, sp, u, P); } });
+    if (sp) list.push({ y: b.y + b.h - 0.02, d: () => { ctx.drawImage(sp.c, sp.x, sp.y); if (b.label) buildingLabel(ctx, b, sp, u, P, labels); } });
     if (b.id === 'farmhouse' && sim.goalsDone(S) && !S.finished) list.push({ y: b.y + b.h + 0.01, d: () => drawDoorBeacon(ctx, b, u, now) });
     if (sp && S.ch >= 3 && b.id !== 'farmhouse' && b.w === 5 && !(PX.on && (sea === 'wi' || S.weather === 'snow'))) for (const fx of [b.x + 0.35, b.x + b.w - 0.35]) {
       const bs = PA.propSprite('bush', u * 0.8, Math.round(fx), b.y);
@@ -366,7 +368,6 @@ export function draw(gm, ui) {
       const sp = PA.personSprite(id, p.look, n.face || 'down', moving ? walkFrame(now / 140) : idleFrame(n.x * 0.7), u);
       if (sp) ctx.drawImage(sp.c, n.x * u + sp.ox, n.y * u + sp.oy);
       else ctx.drawImage(personSprite(id, p.look, n.face || 'down', moving ? (Math.floor(now / 160) % 2) : 0, u), (n.x - 0.5) * u, (n.y - 1.5) * u);
-      questBubble(ctx, gm, id, n, u);
     } });
   }
   if (PX.on && pxPeople && S.ch > 1) for (const w of townsfolk(gm, now)) {
@@ -424,20 +425,58 @@ export function draw(gm, ui) {
   // X-ray: a player hidden behind a building shows through as a faint copy (the Stardew / SNES convention).
   if (R.playerHidden && R.playerSprite) { const p0 = R.playerSprite; seeThrough(ctx, p0.c, p0.x, p0.y); }
   R.playerHidden = false;
-  // Name tags for people near the player.
-  ctx.font = `bold ${Math.round(u * 0.3)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  // Tags that would overlap stack upward instead.
-  const tags = [];
+  // Unified collision-free world overlay pass: quest bubbles centered above NPC heads, then NPC name tags
+  // stacked cleanly above bubbles, peer tags, and building signboards using exact pixel measurements.
+  // Hide background world NPC tags while a dialogue modal is open.
+  const occupied = labels.buildings.map((r) => ({ ...r }));
+  const pad = PX.on ? PX.S : Math.max(1, Math.round(u * 0.04));
+  const stepGap = PX.on ? 2 * PX.S : Math.max(2, Math.round(u * 0.08));
+  const overlapsAny = (x, y, w, h) => occupied.some((r) => x < r.x + r.w + pad && r.x < x + w + pad && y < r.y + r.h + pad && r.y < y + h + pad);
+  const npcBubbleTop = {};
   for (const [id, n] of Object.entries(S.npcs)) {
-    if (n.hidden || Math.hypot(n.x - pl.x, n.y - pl.y) > 3.2) continue;
-    const name = PEOPLE[id].name.split(' ')[0];
-    const w = ctx.measureText(name).width + u * 0.3, h = u * 0.38;
-    let x = n.x * u - w / 2, y = (n.y - 2.38) * u;
-    for (let k = 0; k < 4 && tags.some((t) => x < t.x + t.w && t.x < x + w && y < t.y + t.h && t.y < y + h); k++) y -= h + u * 0.06;
-    tags.push({ x, y, w, h });
-    if (PX.on) { const l = pxSmallLabel(name.toUpperCase(), undefined, undefined, PX.S); ctx.drawImage(l, Math.round(n.x * u - l.width / 2), Math.round((n.y - 2.05) * u + (y - (n.y - 2.38) * u) * 0.5)); continue; }
-    ctx.fillStyle = 'rgba(16,14,12,0.82)'; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = '#ffffff'; ctx.fillText(name, x + w / 2, y + h / 2 + u * 0.01);
+    if (n.hidden || !inView(Math.floor(n.x), Math.floor(n.y))) continue;
+    const qb = questBubbleInfo(gm, id, n);
+    if (!qb) continue;
+    const dim = bubbleSize(qb.text, u);
+    const cx = Math.round(n.x * u);
+    let topY = Math.round((n.y - 1.76) * u - dim.h / 2);
+    const leftX = Math.round(cx - dim.w / 2);
+    for (let k = 0; k < 6 && overlapsAny(leftX, topY, dim.w, dim.h); k++) topY -= dim.h + stepGap;
+    const cy = Math.round(topY + dim.boxH / 2 + dim.border);
+    bubble(ctx, cx, cy, qb.text, u, qb.bg, qb.fg, qb.outline);
+    const rect = { id, kind: qb.kind, text: qb.text, x: leftX, y: topY, w: dim.w, h: dim.h };
+    occupied.push(rect);
+    labels.bubbles.push(rect);
+    npcBubbleTop[id] = topY;
+  }
+  if (ui.modal !== 'dialog') {
+    if (!PX.on) { ctx.font = `bold ${Math.round(u * 0.3)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; }
+    for (const [id, n] of Object.entries(S.npcs)) {
+      if (n.hidden || Math.hypot(n.x - pl.x, n.y - pl.y) > 3.2) continue;
+      const name = PEOPLE[id].name.split(' ')[0];
+      if (PX.on) {
+        const up = name.toUpperCase();
+        const l = pxSmallLabel(up, undefined, undefined, PX.S);
+        const w = (pxSmallWidth(up) + 2) * PX.S, h = (PX_SMALL_H + 2) * PX.S;
+        const x = Math.round(n.x * u - w / 2);
+        let y = npcBubbleTop[id] != null ? npcBubbleTop[id] - h - stepGap : Math.round((n.y - 1.88) * u - h);
+        for (let k = 0; k < 8 && overlapsAny(x, y, w, h); k++) y -= h + stepGap;
+        ctx.drawImage(l, x, y);
+        const rect = { id, name: up, x, y, w, h };
+        occupied.push(rect);
+        labels.tags.push(rect);
+      } else {
+        const w = Math.ceil(ctx.measureText(name).width + u * 0.3), h = Math.ceil(u * 0.38);
+        const x = Math.round(n.x * u - w / 2);
+        let y = npcBubbleTop[id] != null ? Math.round(npcBubbleTop[id] - h - stepGap) : Math.round((n.y - 2.38) * u);
+        for (let k = 0; k < 8 && overlapsAny(x, y, w, h); k++) y -= h + stepGap;
+        ctx.fillStyle = 'rgba(16,14,12,0.82)'; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = '#ffffff'; ctx.fillText(name, x + w / 2, y + h / 2 + u * 0.01);
+        const rect = { id, name, x, y, w, h };
+        occupied.push(rect);
+        labels.tags.push(rect);
+      }
+    }
   }
   // Fishing line.
   if (S.fishing) {
@@ -535,21 +574,30 @@ function fireFlicker(ctx, l, u, now) {
   ctx.drawImage(gradSprite('#ff9a40'), (l.x - 0.6) * u, (l.y - 0.85) * u, 1.2 * u, 1.0 * u);
   ctx.restore();
 }
-function buildingLabel(ctx, b, sp, u, P) {
+// Shared cornice/eave/marquee signboard anchor for both daytime buildingLabel() and nightPass().
+export function buildingSignPos(b, sp, ch = 0) {
+  const meta = ch ? PA.buildingMeta(ch, b) : null;
+  const f = meta && meta.signY != null ? meta.signY : (b.w >= 10 ? 0.44 : 0.47);
+  return { x: Math.round(sp.x + sp.w / 2), y: Math.round(sp.y + sp.h * f), f };
+}
+function buildingLabel(ctx, b, sp, u, P, labels) {
   const [fg, bg] = LABEL_STYLE[P.ch] || LABEL_STYLE[1];
-  if (PX.on) { // a small sign board over the door: the era's colours, a 1-px darker frame, 3x5 bitmap capitals
+  const pos = buildingSignPos(b, sp, P.ch);
+  if (PX.on) { // a small sign board on the cornice/eave: the era's colours, a 1-px darker frame, 3x5 bitmap capitals
     const S2 = PX.S, text = b.label.toUpperCase(), tw = pxSmallWidth(text) * S2, w = tw + 4 * S2, h = (PX_SMALL_H + 4) * S2;
     const c = cached(`pxlbl|${text}|${P.ch}|${S2}`, w, h, (g) => { g.fillStyle = shade(bg, -0.35); g.fillRect(0, 0, w, h); g.fillStyle = bg; g.fillRect(S2, S2, w - 2 * S2, h - 2 * S2); pxSmall(g, text, 2 * S2, 2 * S2, fg, S2); });
-    ctx.drawImage(c, Math.round(sp.x + sp.w / 2 - c.width / 2), Math.round(sp.y + sp.h * 0.62 - c.height / 2));
+    const dx = Math.round(pos.x - c.width / 2), dy = Math.round(pos.y - c.height / 2);
+    ctx.drawImage(c, dx, dy);
+    if (labels) labels.buildings.push({ id: b.id, label: b.label, x: dx, y: dy, w: c.width, h: c.height, signY: pos.f });
     return;
   }
   const style = SIGN_FONT[P.ch];
-  // A painted sign board over the entrance, about where the facade meets the roof.
-  const cy = sp.y + sp.h * (b.w >= 10 ? 0.5 : 0.56);
   const mw = Math.min(sp.w * 0.62, u * 4.2), lh = Math.ceil(u * 0.82 * 0.6);
   // Rendered once per label and size: text drawing every frame is costly on phones.
   const c = cached(`lbl|${b.label}|${P.ch}|${u}`, mw + 4, lh + 4, (g) => signText(g, b.label, (mw + 4) / 2, (lh + 4) / 2, mw, u * 0.82, fg, bg, style));
-  ctx.drawImage(c, Math.round(sp.x + sp.w / 2 - c.width / 2), Math.round(cy - c.height / 2));
+  const dx = Math.round(pos.x - c.width / 2), dy = Math.round(pos.y - c.height / 2);
+  ctx.drawImage(c, dx, dy);
+  if (labels) labels.buildings.push({ id: b.id, label: b.label, x: dx, y: dy, w: c.width, h: c.height, signY: pos.f });
 }
 // Sun: shadows swing from west (morning) to east (evening), always falling a little south; faint under cloud.
 function sunShadow(S) {
@@ -853,24 +901,33 @@ function ripeBadge(ctx, x, y, u, now) {
 function star(ctx, s) {
   ctx.beginPath(); ctx.moveTo(0, -s); ctx.quadraticCurveTo(0, 0, s, 0); ctx.quadraticCurveTo(0, 0, 0, s); ctx.quadraticCurveTo(0, 0, -s, 0); ctx.quadraticCurveTo(0, 0, 0, -s); ctx.fill();
 }
-function bubble(ctx, x, y, text, u, col) {
+function bubbleSize(text, u) {
+  if (PX.on) {
+    const S2 = PX.S, boxW = (pxTextWidth(text) + 6) * S2, boxH = (PX_FONT_H + 4) * S2;
+    return { w: boxW + 2 * S2, h: boxH + 5 * S2, boxW, boxH, border: S2 };
+  }
+  const d = Math.ceil(u * 0.44);
+  return { w: d, h: d, boxW: d, boxH: d, border: 0 };
+}
+function bubble(ctx, x, y, text, u, col, fg = '#1a1612', outline = '#1a1612') {
   if (PX.on) { // a square speech badge with a 1-px outline and a bitmap glyph
     const S2 = PX.S, w = (pxTextWidth(text) + 6) * S2, h = (PX_FONT_H + 4) * S2, bx = Math.round(x - w / 2), by = Math.round(y - h / 2);
-    ctx.fillStyle = '#1a1612'; ctx.fillRect(bx - S2, by - S2, w + 2 * S2, h + 2 * S2); ctx.fillStyle = col; ctx.fillRect(bx, by, w, h);
-    ctx.fillRect(Math.round(x) - S2, by + h + S2, 2 * S2, 2 * S2); ctx.fillStyle = '#1a1612'; ctx.fillRect(Math.round(x) - S2, by + h + 3 * S2, 2 * S2, S2);
-    pxText(ctx, text, bx + 3 * S2, by + 2 * S2, '#1a1612', S2);
+    ctx.fillStyle = outline; ctx.fillRect(bx - S2, by - S2, w + 2 * S2, h + 2 * S2); ctx.fillStyle = col; ctx.fillRect(bx, by, w, h);
+    ctx.fillRect(Math.round(x) - S2, by + h + S2, 2 * S2, 2 * S2); ctx.fillStyle = outline; ctx.fillRect(Math.round(x) - S2, by + h + 3 * S2, 2 * S2, S2);
+    pxText(ctx, text, bx + 3 * S2, by + 2 * S2, fg, S2);
     return;
   }
-  ctx.fillStyle = col; ctx.strokeStyle = '#1a1612'; ctx.lineWidth = Math.max(2, u * 0.05);
+  ctx.fillStyle = col; ctx.strokeStyle = outline; ctx.lineWidth = Math.max(2, u * 0.05);
   ctx.beginPath(); ctx.arc(x, y, u * 0.22, 0, 7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#1a1612'; ctx.font = `bold ${Math.round(u * 0.32)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + u * 0.02);
+  ctx.fillStyle = fg; ctx.font = `bold ${Math.round(u * 0.32)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + u * 0.02);
 }
-function questBubble(ctx, gm, id, n, u) {
+function questBubbleInfo(gm, id) {
   const S = gm.S;
   const q = QUESTS.find((q) => q.ch === S.ch && q.giver === id && S.quests[q.id] && !S.quests[q.id].done);
-  if (!q) return;
+  if (!q) return null;
   const ready = (q.type === 'deliver' || q.type === 'variety') && sim.canDeliver(S, q);
-  bubble(ctx, n.x * u + u * 0.42, (n.y - 1.72) * u, ready ? '✓' : '!', u, ready ? '#8fe08a' : '#f4c542');
+  return ready ? { kind: 'ready', text: '✓', bg: '#8fe08a', fg: '#1a1612', outline: '#1a1612' }
+    : { kind: 'new', text: '!', bg: '#f4c542', fg: '#1a1612', outline: '#1a1612' };
 }
 
 // Rain streaks and splash rings at full resolution; the colour of the weather goes in the atmosphere pass.
@@ -1262,12 +1319,13 @@ function nightPass(gm, P, cam, now) {
   for (const b of gm.world.buildings) {
     if (!b.label) continue;
     const sp = PA.buildingSprite(S.ch, b, u); if (!sp) continue;
+    const pos = buildingSignPos(b, sp, S.ch);
     const neon = NEON[S.ch] && NEON[S.ch][b.id];
     // Pixel style: the lit area is at least as wide as the sign board, so the whole name stays readable at night.
     const boardR = PX.on ? ((pxSmallWidth(b.label.toUpperCase()) + 10) * PX.S) / 2 / u + 0.2 : 0;
-    cut((sp.x + sp.w / 2) / u, (sp.y + sp.h * (PX.on ? 0.62 : b.w >= 10 ? 0.5 : 0.56)) / u, Math.max(boardR, neon ? (PX.on ? 1.2 : 1.7) : (PX.on ? 0.8 : 1.1)), neon ? 0.75 : 0.5, neon || '#ffe2b0', neon ? 0.8 : 0.35);
+    cut(pos.x / u, pos.y / u, Math.max(boardR, neon ? (PX.on ? 1.2 : 1.7) : (PX.on ? 0.8 : 1.1)), neon ? 0.75 : 0.5, neon || '#ffe2b0', neon ? 0.8 : 0.35);
     if (PX.on) { // and the board itself is fully lit (a sign lamp), edge to edge
-      const bw = (pxSmallWidth(b.label.toUpperCase()) + 4) * PX.S, bh = (PX_SMALL_H + 4) * PX.S, bx = Math.round(sp.x + sp.w / 2 - bw / 2 - cam.x * u), by = Math.round(sp.y + sp.h * 0.62 - bh / 2 - cam.y * u);
+      const bw = (pxSmallWidth(b.label.toUpperCase()) + 4) * PX.S, bh = (PX_SMALL_H + 4) * PX.S, bx = Math.round(pos.x - bw / 2 - cam.x * u), by = Math.round(pos.y - bh / 2 - cam.y * u);
       n.fillStyle = 'rgba(0,0,0,0.9)'; n.fillRect(bx, by, bw, bh);
     }
   }

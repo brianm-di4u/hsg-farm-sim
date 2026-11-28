@@ -623,7 +623,7 @@ function frameBody(now) {
 function render() {
   const gm = app.gm;
   if (gm.S.ch !== app.artCh) { app.artCh = gm.S.ch; wantChapter(gm.S.ch); wantAll(); }
-  scene.draw(gm, { showTarget: !app.ui.modal && app.ui.scene === 'game' });
+  scene.draw(gm, { showTarget: !app.ui.modal && app.ui.scene === 'game', modal: app.ui.modal });
   ui.hud(gm);
   const pr = document.getElementById('prompt');
   const actDesc = app.ui.modal ? { action: 'use', text: '' } : ui.describeTargetAction(gm);

@@ -21,12 +21,29 @@ const BLD = {
   6: { brewery: 'row-1r', spa: 'row-2r', center: 'row-3r', hale: 'row-4r', store: 'hardware', joHome: 'house6', priyaHome: ['house6', 1], marcusHome: 'house6',
        h4: ['house6', 1], market: 'market', h5: 'house6' },
 };
+export const BUILDING_META = {
+  'bld-tent': { signY: 0.48 },
+  'bld-plankstore': { signY: 0.46 }, 'bld-plankbath': { signY: 0.46 }, 'bld-plankbath2': { signY: 0.46 },
+  'bld-plankhotel': { signY: 0.46 }, 'bld-stage': { signY: 0.46 }, 'bld-drug': { signY: 0.46 }, 'bld-mill': { signY: 0.46 },
+  'bld-brickstore': { signY: 0.46 }, 'bld-vicbath-free': { signY: 0.46 }, 'bld-vicbath-1': { signY: 0.46 },
+  'bld-vicbath-2': { signY: 0.46 }, 'bld-vicbath-3': { signY: 0.46 }, 'bld-grandhotel': { signY: 0.44 }, 'bld-depot': { signY: 0.46 },
+  'bld-row-1': { signY: 0.46 }, 'bld-row-2': { signY: 0.46 }, 'bld-row-3': { signY: 0.46 }, 'bld-row-4': { signY: 0.46 },
+  'bld-brickstore4': { signY: 0.46 }, 'bld-club': { signY: 0.46 }, 'bld-twinhotel': { signY: 0.44 },
+  'bld-court': { signY: 0.44 }, 'bld-radio': { signY: 0.50 },
+  'bld-modernstore': { signY: 0.46 }, 'bld-drivein': { signY: 0.45 }, 'bld-motel': { signY: 0.44 }, 'bld-barn': { signY: 0.45 },
+  'bld-row-1r': { signY: 0.46 }, 'bld-row-2r': { signY: 0.46 }, 'bld-row-3r': { signY: 0.46 }, 'bld-row-4r': { signY: 0.46 },
+  'bld-hardware': { signY: 0.46 }, 'bld-market': { signY: 0.44 },
+};
 export function buildingArt(ch, b) {
   if (b.id === 'farmhouse') return { name: 'bld-' + b.type, flip: false };
   const e = (BLD[ch] || {})[b.id];
   if (!e) return null;
   const [n, flip] = Array.isArray(e) ? e : [e, 0];
   return { name: 'bld-' + n, flip: !!flip };
+}
+export function buildingMeta(ch, b) {
+  const a = buildingArt(ch, b);
+  return a ? BUILDING_META[a.name] || null : null;
 }
 export function buildingNames(ch) {
   const s = new Set(['bld-farm-cabin', 'bld-farm-plank', 'bld-farm-brick', 'bld-farm-bungalow', 'bld-farm-ranch', 'bld-farm-restored']);
