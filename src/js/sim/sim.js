@@ -22,7 +22,7 @@ export function newGame(opts = {}) {
     money: 0, energy: D.MAX_ENERGY, maxEnergy: D.MAX_ENERGY, rs: hash(seed, 'run') | 0,
     player: { x: 4.5, y: 13.9, face: 'down', moving: false, walk: 0 }, sel: 0, inv: new Array(INV_SIZE).fill(null), jug: 0,
     soil: {}, crops: {}, objs: {}, forage: {}, ripples: {}, ripplePeriod: 0, animals: [], trough: 0, penOut: {}, chest: new Array(INV_SIZE).fill(null),
-    npcs: {}, quests: {}, chapterEarned: 0, bin: [], cstats: null, stats: { shipped: 0, earned: 0, caught: 0, harvested: 0 },
+    npcs: {}, quests: {}, chapterEarned: 0, bin: [], standStock: [], lastEstate: null, cstats: null, stats: { shipped: 0, earned: 0, caught: 0, harvested: 0 },
     almanac: [], chronicle: [], flags: {}, houseStyle: null, soakDay: -1, springDraws: { hot: 0, cold: 0 }, fishing: null, autoPath: null, summary: null,
     passOut: false, finished: false, chaptersReached: [1], log: [],
   };
@@ -38,6 +38,7 @@ export function attach(S) {
   S.ripplePeriod = S.ripplePeriod ?? (S.time >= 720 ? 1 : 0);
   S.springDraws = S.springDraws || { hot: 0, cold: 0 };
   S.chronicle = Array.isArray(S.chronicle) ? S.chronicle : [];
+  S.standStock = Array.isArray(S.standStock) ? S.standStock : [];
   S.stats = S.stats || { shipped: 0, earned: 0, caught: 0, harvested: 0 };
   if (!Object.keys(S.ripples).length) spawnRipples(gm, S.ripplePeriod);
   return gm;
@@ -58,15 +59,31 @@ const emptyCstats = () => ({ planted: 0, shipped: {}, shippedKind: {}, crafted: 
 export function enterChapter(gm, ch, opts = {}) {
   const S = gm.S;
   const C = D.CHAPTERS[ch];
-  const first = S.ch === 0;
+  const prevCh = S.ch;
+  const first = prevCh === 0;
+  const prevAnimals = first ? [] : (S.animals || []).slice();
+  const prevStand = first ? [] : (S.standStock || []).slice();
+  let estate = null;
   S.ch = ch; S.day = 0; S.time = D.DAY_START; S.tick = 0; S.weather = 'clear';
   if (!S.chaptersReached.includes(ch)) S.chaptersReached.push(ch);
   if (first || opts.money != null) S.money = opts.money ?? C.startMoney;
   else S.money += Math.round(C.startMoney / 2); // a family gift at each new generation (game)
+  if (!first && prevAnimals.length) {
+    const animalEntry = D.SHOPS[prevCh]?.stock.find(([id]) => id === 'animal');
+    const unitPrice = animalEntry ? animalEntry[1] : 0;
+    const kind = D.CHAPTERS[prevCh]?.animal;
+    const payout = Math.round(prevAnimals.length * unitPrice * 0.75);
+    // A story era turn pays the settlement; a chapter launched with fixed starter money (replay) does not.
+    if (payout > 0 && kind && opts.money == null) {
+      S.money += payout;
+      estate = { count: prevAnimals.length, kind, name: D.ANIMALS[kind].name, payout };
+    }
+  }
+  S.lastEstate = estate;
   S.energy = S.maxEnergy;
   S.houseStyle = null;
   S.soakDay = -1;
-  S.crops = {}; S.soil = {}; S.forage = {}; S.ripples = {}; S.ripplePeriod = 0; S.animals = []; S.trough = 0; S.penOut = {};
+  S.crops = {}; S.soil = {}; S.forage = {}; S.ripples = {}; S.ripplePeriod = 0; S.animals = []; S.trough = 0; S.penOut = {}; S.standStock = [];
   S.quests = {}; S.chapterEarned = 0; S.cstats = emptyCstats(); S.springDraws = { hot: 0, cold: 0 }; S.fishing = null; S.autoPath = null; S.passOut = false;
   // Keep placed farm objects (fences, chests, sprinklers) from earlier chapters; huts and stands retire.
   const kept = {};
@@ -83,11 +100,16 @@ export function enterChapter(gm, ch, opts = {}) {
     else if (it.id === 'hut' || it.id === 'stand') inv[i] = null;
   }
   let overflowed = compactTools(S, ['hoe', 'jug', 'axe', 'pick', 'scythe', 'rod']) > 0;
+  for (const e of prevStand) {
+    const left = addItem(S, e.id, e.n);
+    if (left > 0) { addToChest(S, e.id, left); overflowed = true; }
+  }
   for (const [id, n] of C.kit) {
     const left = addItem(S, id, n);
     if (left > 0) { addToChest(S, id, left); overflowed = true; }
   }
   if (overflowed) toast(gm, 'Extra carryover items were stored in your chest.');
+  if (estate) toast(gm, `Livestock estate settlement: ${estate.count} ${estate.name.toLowerCase()}${estate.count > 1 ? 's' : ''} retired to a neighbor (+$${estate.payout.toLocaleString('en-US')}).`, 'good');
   S.jug = D.JUG_CAP[C.tier] || 20;
   S.npcs = {};
   for (const [id, p] of Object.entries(D.PEOPLE)) if (p.ch === ch) {
@@ -397,7 +419,7 @@ export function interactAt(gm, x, y) {
     if (o.t === 'fund') return { fund: true };
     if (o.t === 'chest') return { chest: true };
     if (o.t === 'hut') { toast(gm, S.ch === 1 ? 'Ezra rents this hut. He pays every morning.' : 'An old rental hut.'); return { done: true }; }
-    if (o.t === 'stand') { toast(gm, 'Your roadside stand. Travelers pay into the cash box each morning.'); return { done: true }; }
+    if (o.t === 'stand') return { stand: true };
     if (o.t === 'yard') {
       const mem = {
         wagon: S.ch === 2
@@ -447,10 +469,37 @@ function fillJug(gm, out) {
   return { done: true };
 }
 
+export function shopDiscount(S) {
+  if (!S || !S.npcs) return 0;
+  for (const [id, n] of Object.entries(S.npcs)) {
+    const f = D.PEOPLE[id]?.favor;
+    if (f && f.type === 'shop' && hearts(n.pts) >= 3) return f.pct || 0.1;
+  }
+  return 0;
+}
+export function soakDiscount(S) {
+  if (!S || !S.npcs) return 0;
+  for (const [id, n] of Object.entries(S.npcs)) {
+    const f = D.PEOPLE[id]?.favor;
+    if (f && f.type === 'soak' && hearts(n.pts) >= 3) return f.pct || 0.1;
+  }
+  return 0;
+}
+export function shopPrice(S, base) {
+  const d = shopDiscount(S);
+  return d ? Math.max(1, Math.round(base * (1 - d))) : base;
+}
+export function soakFee(S) {
+  const base = D.SOAK_FEE[S.ch] || 0;
+  if (!base) return 0;
+  const d = soakDiscount(S);
+  return d ? Math.max(1, Math.floor(base * (1 - d))) : base;
+}
+
 function soak(gm) {
   const S = gm.S;
   if (S.soakDay === S.totalDays) { toast(gm, 'You already soaked today.'); return { done: true }; }
-  const fee = D.SOAK_FEE[S.ch];
+  const fee = soakFee(S);
   if (S.money < fee) { toast(gm, `A soak costs $${fee}.`); return { done: true }; }
   S.money -= fee; S.soakDay = S.totalDays;
   S.energy = Math.min(S.maxEnergy, S.energy + 30);
@@ -513,7 +562,20 @@ export function useItemAt(gm, x, y) {
   switch (sel.id) {
     case 'hoe': return hoe(gm, x, y);
     case 'jug': {
-      if (isWater(g) || g === G.POOL) { S.jug = D.JUG_CAP[D.CHAPTERS[S.ch].tier]; sound(gm, 'splash'); toast(gm, 'Jug filled.'); return { done: true }; }
+      if (isWater(g) || g === G.POOL) { S.jug = D.JUG_CAP[D.CHAPTERS[S.ch].tier] || 20; sound(gm, 'splash'); toast(gm, 'Jug filled.'); return { done: true }; }
+      if (S.flags && S.flags.brassJug) {
+        const tiles = lineTiles(S, x, y, 2);
+        const dry = tiles.filter(([tx, ty]) => S.soil[key(tx, ty)] === 1);
+        const cand = dry.length ? dry : (S.soil[k] ? [[x, y]] : []);
+        if (!cand.length) return { none: true };
+        if (S.jug <= 0) { toast(gm, 'The jug is empty. Fill it at the creek.', 'warn'); return { none: true }; }
+        const ok = cand.slice(0, S.jug);
+        if (!spend(gm, ok.length > 1 ? 'brassJug' : 'jug')) return { none: true };
+        S.jug -= ok.length;
+        for (const [tx, ty] of ok) S.soil[key(tx, ty)] = 2;
+        sound(gm, 'water');
+        return { done: true, fx: 'water', tiles: ok };
+      }
       if (!S.soil[k]) return { none: true };
       if (S.jug <= 0) { toast(gm, 'The jug is empty. Fill it at the creek.', 'warn'); return { none: true }; }
       if (!spend(gm, 'jug')) return { none: true };
@@ -557,9 +619,9 @@ function hoe(gm, x, y) {
   sound(gm, 'till');
   return { done: true, fx: 'dirt', tiles: ok };
 }
-export function lineTiles(S, x, y) {
+export function lineTiles(S, x, y, n = 3) {
   const [dx, dy] = DIR[S.player.face];
-  return [0, 1, 2].map((i) => [x + dx * i, y + dy * i]);
+  return Array.from({ length: n }, (_, i) => [x + dx * i, y + dy * i]);
 }
 export function canTill(gm, x, y) {
   const S = gm.S;
@@ -816,11 +878,16 @@ function animalTick(gm) {
 export function shopList(S) {
   const sea = season(S);
   const list = [];
-  for (const [id, c] of Object.entries(D.CROPS)) if (c.ch.includes(S.ch) && c.seasons.includes(sea)) list.push({ id: 'seed:' + id, price: D.seedPrice(id, S.ch) });
-  for (const [id, price] of D.SHOPS[S.ch].stock) {
-    if (id === 'animal') { const a = D.CHAPTERS[S.ch].animal; if (a) list.push({ id: 'animal', name: D.ANIMALS[a].name, price }); }
-    else if (id === 'brickhouse') { if (!S.houseStyle) list.push({ id: 'brickhouse', name: 'Brick farmhouse (+20 stone)', price }); }
-    else list.push({ id, price });
+  for (const [id, c] of Object.entries(D.CROPS)) if (c.ch.includes(S.ch) && c.seasons.includes(sea)) {
+    const base = D.seedPrice(id, S.ch);
+    list.push({ id: 'seed:' + id, price: shopPrice(S, base), basePrice: base });
+  }
+  for (const [id, base] of D.SHOPS[S.ch].stock) {
+    const price = shopPrice(S, base);
+    if (id === 'animal') { const a = D.CHAPTERS[S.ch].animal; if (a) list.push({ id: 'animal', name: D.ANIMALS[a].name, price, basePrice: base }); }
+    else if (id === 'brickhouse') { if (!S.houseStyle) list.push({ id: 'brickhouse', name: 'Brick farmhouse (+20 stone)', price, basePrice: base }); }
+    else if (id === 'brassjug') { if (!(S.flags && S.flags.brassJug)) list.push({ id: 'brassjug', name: 'Brass-spout watering jug', price, basePrice: base }); }
+    else list.push({ id, price, basePrice: base });
   }
   return list;
 }
@@ -843,6 +910,14 @@ export function buy(gm, id, n = 1) {
     S.money -= cost; removeItem(S, 'stone', 20); S.houseStyle = 'brick'; rebuildWorld(gm);
     S.flags.brick = true; toast(gm, 'Masons raise a brick farmhouse.', 'good'); sound(gm, 'coin');
     checkQuests(gm);
+    return true;
+  }
+  if (id === 'brassjug') {
+    if (S.flags.brassJug) return false;
+    S.money -= cost;
+    S.flags.brassJug = true;
+    S.jug = Math.max(S.jug, D.JUG_CAP[D.CHAPTERS[S.ch].tier] || 20);
+    toast(gm, 'Upgraded to the Brass-spout watering jug: waters up to 2 tiles ahead.', 'good'); sound(gm, 'coin');
     return true;
   }
   const left = addItem(S, id, n);
@@ -972,18 +1047,58 @@ export function fromBin(gm, i) {
   if (left) e.n = left; else S.bin.splice(i, 1);
   return true;
 }
+export const STAND_SLOTS = 3;
+export const STAND_MARKUP = 1.25;
+export const standPrice = (id, ch) => Math.round(D.sellPrice(id, ch) * STAND_MARKUP);
+export function canStockStand(S, id) {
+  const def = D.ITEMS[id];
+  return !!(def && ['crop', 'product', 'craft', 'food'].includes(def.kind) && D.sellPrice(id, S.ch) > 0);
+}
+export function toStand(gm, slot, n) {
+  const S = gm.S, it = S.inv[slot];
+  if (!it) return false;
+  if (!canStockStand(S, it.id)) { toast(gm, 'Stock produce or artisan goods on the stand.', 'warn'); sound(gm, 'nope'); return false; }
+  S.standStock = Array.isArray(S.standStock) ? S.standStock : [];
+  const e = S.standStock.find((b) => b.id === it.id);
+  if (!e && S.standStock.length >= STAND_SLOTS) { toast(gm, `The roadside stand holds ${STAND_SLOTS} stacks.`, 'warn'); sound(gm, 'nope'); return false; }
+  const k = Math.min(n ?? it.n, it.n);
+  if (e) e.n += k; else S.standStock.push({ id: it.id, n: k });
+  it.n -= k; if (!it.n) S.inv[slot] = null;
+  sound(gm, 'drop');
+  return true;
+}
+export function fromStand(gm, i) {
+  const S = gm.S;
+  S.standStock = Array.isArray(S.standStock) ? S.standStock : [];
+  const e = S.standStock[i];
+  if (!e) return false;
+  const left = addItem(S, e.id, e.n);
+  if (left === e.n) { toast(gm, 'Pack is full.', 'warn'); sound(gm, 'nope'); return false; }
+  if (left) e.n = left; else S.standStock.splice(i, 1);
+  return true;
+}
 export function recipesFor(S) { return Object.entries(D.RECIPES).filter(([, r]) => r.ch.includes(S.ch)); }
-export function canCraft(S, id) {
+export function recipeVariants(r) { return r ? [r.in, ...(r.alt || [])] : []; }
+export function recipeMatch(S, id) {
   const r = D.RECIPES[id];
-  if (!r || !r.ch.includes(S.ch) || r.at !== 'pack') return false;
-  return Object.entries(r.in).every(([i, n]) => count(S, i) >= n);
+  if (!r || !r.ch.includes(S.ch) || r.at !== 'pack') return null;
+  for (const ing of recipeVariants(r)) {
+    if (Object.entries(ing).every(([i, n]) => count(S, i) >= n)) return ing;
+  }
+  return null;
+}
+export function canCraft(S, id) {
+  return !!recipeMatch(S, id);
 }
 export function craft(gm, id) {
   const S = gm.S;
-  if (!canCraft(S, id)) { toast(gm, 'Missing ingredients.', 'warn'); return false; }
   const r = D.RECIPES[id];
-  if (!canFit(S, [[r.out[0], r.out[1]]], Object.entries(r.in))) { toast(gm, 'Pack is full.', 'warn'); sound(gm, 'nope'); return false; }
-  for (const [i, n] of Object.entries(r.in)) removeItem(S, i, n);
+  if (!r || !r.ch.includes(S.ch) || r.at !== 'pack') { toast(gm, 'Missing ingredients.', 'warn'); return false; }
+  const matching = recipeVariants(r).filter((ing) => Object.entries(ing).every(([i, n]) => count(S, i) >= n));
+  if (!matching.length) { toast(gm, 'Missing ingredients.', 'warn'); return false; }
+  const chosen = matching.find((ing) => canFit(S, [[r.out[0], r.out[1]]], Object.entries(ing)));
+  if (!chosen) { toast(gm, 'Pack is full.', 'warn'); sound(gm, 'nope'); return false; }
+  for (const [i, n] of Object.entries(chosen)) removeItem(S, i, n);
   addItem(S, r.out[0], r.out[1]);
   S.cstats.crafted[r.out[0]] = (S.cstats.crafted[r.out[0]] || 0) + r.out[1];
   if (id === 'whetstone' && !S.flags.whet) { S.flags.whet = true; toast(gm, 'Your tools take a razor edge: the hoe, axe and pick cost 1 less energy.', 'good'); }
@@ -1043,6 +1158,26 @@ export function talk(gm, id) {
   }
   n.met = true;
   if (n.talkDay !== S.day) { n.talkDay = S.day; addPts(gm, id, 3); }
+  // Modest, non-compounding 3-heart NPC favors (10% shop/soak discount or once/chapter gift parcel).
+  if (hearts(n.pts) >= 3 && p.favor) {
+    if (p.favor.type === 'parcel' && !n.favorClaimed) {
+      if (canFit(S, p.favor.items)) {
+        for (const [fid, fn] of p.favor.items) addItem(S, fid, fn);
+        n.favorClaimed = true;
+        out.lines.push(p.favor.line);
+        out.favor = { type: 'parcel', items: p.favor.items };
+        const gotTxt = p.favor.items.map(([fid, fn]) => `${fn} ${D.itemName(fid, S).toLowerCase()}`).join(', ');
+        toast(gm, `${p.name.split(' ')[0]}'s 3-heart favor: ${gotTxt}.`, 'good');
+      } else {
+        reminders.push(`${p.name.split(' ')[0]} has a 3-heart gift parcel for you — make room in your pack.`);
+      }
+    } else if ((p.favor.type === 'shop' || p.favor.type === 'soak') && !n.favorNoted) {
+      n.favorNoted = true;
+      out.lines.push(p.favor.line);
+      out.favor = { type: p.favor.type, pct: p.favor.pct };
+      toast(gm, `${p.name.split(' ')[0]}'s 3-heart favor unlocked: ${p.favor.label}.`, 'good');
+    }
+  }
   // Reactive Chapter 6 Restoration Fund progress reactions ($500 / $1,000 / $2,000).
   if (S.ch === 6) {
     const fm = fundMilestone(S.cstats?.donated || 0);
@@ -1318,7 +1453,7 @@ export const goalsDone = (S) => goalsFor(S.ch).every((q) => S.quests[q.id] && S.
 // ---------- days ----------
 export function sleep(gm, opts = {}) {
   const S = gm.S;
-  const sum = { date: dateLabel(S), shipped: [], total: 0, rent: 0, wilted: 0, passOut: !!opts.passOut, lost: 0 };
+  const sum = { date: dateLabel(S), shipped: [], total: 0, rent: 0, standSold: [], standSales: 0, wilted: 0, passOut: !!opts.passOut, lost: 0 };
   // Shipping.
   for (const e of S.bin) {
     const p = D.sellPrice(e.id, S.ch);
@@ -1331,7 +1466,20 @@ export function sleep(gm, opts = {}) {
   S.bin = [];
   if (sum.total) credit(gm, sum.total);
   if (S.ch === 1 && Object.values(S.objs).some((o) => o.t === 'hut')) { sum.rent = 8; credit(gm, 8); }
-  if (Object.values(S.objs).some((o) => o.t === 'stand')) { sum.rent += 40; credit(gm, 40); }
+  if (Object.values(S.objs).some((o) => o.t === 'stand')) {
+    sum.rent += 40; credit(gm, 40);
+    for (const e of S.standStock || []) {
+      const p = standPrice(e.id, S.ch);
+      const sub = p * e.n;
+      sum.standSold.push({ id: e.id, n: e.n, each: p, total: sub });
+      sum.standSales += sub;
+      S.cstats.shipped[e.id] = (S.cstats.shipped[e.id] || 0) + e.n;
+      const kind = D.ITEMS[e.id].kind; S.cstats.shippedKind[kind] = (S.cstats.shippedKind[kind] || 0) + e.n;
+      S.stats.shipped = (S.stats.shipped || 0) + e.n;
+    }
+    S.standStock = [];
+    if (sum.standSales) credit(gm, sum.standSales);
+  }
   if (opts.passOut) { sum.lost = Math.min(100, Math.floor(S.money * 0.1)); S.money -= sum.lost; }
   // Crops grow where watered.
   for (const [k, c] of Object.entries(S.crops)) {
@@ -1350,7 +1498,7 @@ export function sleep(gm, opts = {}) {
     if (S.trough > 0) {
       S.trough--;
       const prod = D.ANIMALS[a.kind].product;
-      S.penOut[prod] = (S.penOut[prod] || 0) + (a.petDay >= S.day - 1 && chance(S, 0.25) ? 2 : 1);
+      S.penOut[prod] = (S.penOut[prod] || 0) + (a.petDay >= 0 && a.petDay >= S.day - 1 && chance(S, 0.5) ? 2 : 1);
     }
   }
   S.day++; S.totalDays++;
@@ -1467,6 +1615,6 @@ export function turnEra(gm) {
   }
   if (from === 6) { S.finished = true; emit(gm, 'finale'); return { from, to: null, closing }; }
   enterChapter(gm, from + 1);
-  return { from, to: from + 1, closing };
+  return { from, to: from + 1, closing, estate: S.lastEstate };
 }
 export function readFacts(S, ids) { for (const f of ids) if (!S.almanac.includes(f)) S.almanac.push(f); }

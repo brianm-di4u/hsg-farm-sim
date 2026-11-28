@@ -514,4 +514,123 @@ export const tests = [
       await t.game('act', 'closeAll');
     },
   },
+  {
+    name: 'W1-S4-02 livestock 50% double-yield, 75% era estate settlement, and non-compounding 3-heart favors',
+    viewports: ['desktop'],
+    async run(t) {
+      // 1. Petted double-yield raised from 0.25 to 0.50 over 200 seeded cow-nights. The run is seeded (seed 7), so it is
+      //    deterministic; for any seed, Binomial(200, 0.5) falls outside 72..128 with p ~ 6e-5, and the old 0.25 rate
+      //    (mean 50) reaches 72 with p ~ 2e-4.
+      await chapter(t, 2, { at: 'trough', money: 3000 });
+      await t.game('act', 'buy', 'animal', 4);
+      const yieldStats = await t.page.evaluate(() => {
+        const gm = window.__vovApp.gm, S = gm.S;
+        let petDoubles = 0, unpetDoubles = 0;
+        for (let i = 0; i < 50; i++) {
+          S.trough = 20; S.penOut = {};
+          for (const a of S.animals) a.petDay = S.day;
+          window.__game.act('sleepSkip');
+          petDoubles += (S.penOut.milk || 0) - 4;
+        }
+        for (let i = 0; i < 10; i++) {
+          S.trough = 20; S.penOut = {};
+          for (const a of S.animals) a.petDay = -1;
+          window.__game.act('sleepSkip');
+          unpetDoubles += (S.penOut.milk || 0) - 4;
+        }
+        return { petDoubles, unpetDoubles };
+      });
+      t.expect(yieldStats.petDoubles >= 72 && yieldStats.petDoubles <= 128,`petted double-yield matches 50% across 200 trials (${yieldStats.petDoubles}/200)`);
+      t.equal(yieldStats.unpetDoubles, 0, 'unpetted animals never roll double-yield');
+
+      // 2. 75% livestock estate settlement on era turn (2 Ch 2 cows @ $500 = $750) narrated on closing & intro cards.
+      await chapter(t, 2, { at: 'farmDoor', money: 1500 });
+      await t.game('act', 'buy', 'animal', 2); // spends $1,000 -> $500 left
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'jug' }, { id: 'axe' }, { id: 'pick' }, { id: 'scythe' }, { id: 'rod' }] });
+      await t.game('act', 'completeGoals');
+      await t.game('act', 'goto', 'farmDoor', 'up');
+      await t.game('act', 'interact');
+      await click(t, 'sleepturn');
+      await click(t, 'cardnext'); // morning summary -> closing card
+      const closeTxt = await t.page.textContent('#screen');
+      t.expect(/\$750/.test(closeTxt) && /75%/.test(closeTxt), `closing card previews $750 75% estate settlement (${closeTxt.slice(-160)})`);
+      await click(t, 'cardnext'); // starts wipe -> Ch 3
+      await t.game('act', 'endWipe');
+      let s = await t.state();
+      t.equal(s.ch, 3, 'advanced to Chapter 3');
+      t.equal(s.lastEstate?.payout, 750, 'lastEstate records $750 payout for 2 Ch 2 cows');
+      t.equal(s.money, 500 + 150 + 750, 'Ch 3 money includes $150 family gift + $750 75% livestock estate');
+      const introTxt = await t.page.textContent('#screen');
+      t.expect(/Estate settlement: 2 milk cows retired to a neighbor for \$750/.test(introTxt), 'Ch 3 intro transition card narrates $750 livestock estate settlement');
+      await t.game('act', 'closeAll');
+
+      // 3. Modest, non-compounding 3-heart NPC favors: 10% shop discount, 10% soak discount, and once/chapter parcel.
+      // 3a. Shop discount (Ch 3 Duval @ 3 hearts -> 10% off store, non-compounding).
+      await chapter(t, 3, { at: 'store', time: 600, money: 1000 });
+      t.equal((await t.state()).shopDiscount, 0, '0% shop discount before 3 hearts');
+      await t.game('setState', { npcs: { duval: { pts: 60 } } });
+      s = await t.state();
+      t.equal(s.shopDiscount, 0.1, 'Duval at 3 hearts activates 10% shop discount');
+      const dDuval = await t.game('act', 'talk', 'duval');
+      t.equal(dDuval.favor?.type, 'shop', 'Duval mentions 3-heart shop favor once on talk');
+      await t.game('act', 'closeAll');
+      await t.game('act', 'goto', 'store', 'up');
+      await t.game('act', 'interact');
+      const shopTxt = await t.page.textContent('#screen');
+      t.expect(/−10% friend favor/.test(shopTxt), 'shop modal displays -10% friend favor badge');
+      await t.shot('07d-shop-favor');
+      await t.checkLayout();
+      await click(t, 'buy', 'hardware|1'); // base $40 -> $36
+      s = await t.state();
+      t.equal(s.money, 964, '10% shop favor discounts $40 hardware to $36');
+      await t.game('act', 'closeAll');
+
+      // 3b. Soak discount (Ch 3 Hattie @ 3 hearts -> $5 to $4; Ch 6 Priya -> $35 to $31).
+      await t.game('setState', { npcs: { hattie: { pts: 60 } }, energy: 50, money: 100 });
+      const mBeforeSoak = (await t.state()).money; // note: reaching 3 hearts with Hattie also completes c3-trust (+$80)
+      t.equal((await t.state()).soakDiscount, 0.1, 'Hattie at 3 hearts activates 10% soak discount');
+      await t.game('act', 'goto', 'soak', 'up');
+      await t.game('act', 'interact');
+      s = await t.state();
+      t.equal(s.money, mBeforeSoak - 4, 'Ch 3 Hattie 10% soak favor discounts $5 soak to $4');
+      t.equal(s.energy, 80, 'discounted soak still restores +30 energy');
+
+      await chapter(t, 6, { at: 'soak', money: 100 });
+      await t.game('setState', { npcs: { priya: { pts: 60 } }, energy: 50 });
+      await t.game('act', 'goto', 'soak', 'up');
+      await t.game('act', 'interact');
+      s = await t.state();
+      t.equal(s.money, 69, 'Ch 6 Priya 10% soak favor discounts $35 soak to $31');
+
+      // 3c. Once/chapter gift parcel (Ch 1 Josiah @ 3 hearts): respects full pack (canFit), delivers once, never repeats.
+      await chapter(t, 1, { at: 'tradeCamp', time: 700 });
+      const fillers = ['radish', 'beans', 'squash', 'wheat', 'potato', 'cabbage', 'tomato', 'strawberry', 'sweetpotato', 'pepper', 'peanut', 'collards', 'sweetcorn', 'okra', 'watermelon', 'heirloom', 'hops', 'blueberry'];
+      const fullInv = [{ id: 'hoe' }, { id: 'jug' }, { id: 'axe' }, { id: 'pick' }, { id: 'scythe' }, { id: 'rod' }, ...fillers.map((id) => ({ id, n: 1 }))];
+      await t.game('setState', { npcs: { josiah: { pts: 60 } }, inv: fullInv });
+      const dFull = await t.game('act', 'talk', 'josiah');
+      t.expect(!dFull.favor && dFull.reminders.some((r) => /gift parcel/i.test(r)), 'full pack holds Josiah 3-heart parcel cleanly without item loss');
+      await t.game('act', 'closeAll');
+
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'jug' }] });
+      const dOk = await t.game('act', 'talk', 'josiah');
+      t.equal(dOk.favor?.type, 'parcel', 'Josiah delivers 3-heart parcel once pack has room');
+      s = await t.state();
+      t.equal(s.inv.find((i) => i.id === 'hickory')?.n, 2, 'Josiah parcel granted 2 hickory nuts');
+      t.equal(s.inv.find((i) => i.id === 'wood')?.n, 8, 'Josiah parcel granted 8 wood');
+      await t.game('act', 'closeAll');
+
+      const dRepeat = await t.game('act', 'talk', 'josiah');
+      t.expect(!dRepeat.favor, 'Josiah 3-heart parcel does not repeat a second time');
+      t.equal((await t.state()).inv.find((i) => i.id === 'wood')?.n, 8, 'wood count unchanged on repeat talk');
+      await t.game('act', 'closeAll');
+
+      // 3d. Journal -> People displays 3-heart favor status cleanly.
+      await t.game('scene', 'journal');
+      await click(t, 'jtab', 'people');
+      const peopleTxt = await t.page.textContent('#screen');
+      t.expect(/3♥ favor received:.*Firewood/i.test(peopleTxt) && /3♥ favor:.*10% off at the Trade camp/i.test(peopleTxt), 'Journal -> People shows 3-heart favor states');
+      await t.checkLayout();
+      await t.game('act', 'closeAll');
+    },
+  },
 ];

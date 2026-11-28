@@ -1,4 +1,5 @@
 import { chapter } from './helpers.mjs';
+import * as D from '../src/js/sim/data.js';
 
 export const tests = [
   {
@@ -313,6 +314,58 @@ export const tests = [
       await t.game('scene', 'shop');
       const shopTxt = await t.page.textContent('#screen');
       t.expect(/Prices are game prices/i.test(shopTxt), 'Shop retains game-price disclosure (CD-WF6-05)');
+      await t.game('act', 'closeAll');
+    },
+  },
+  {
+    name: 'W1-S4-02 every NPC Loved gift is chapter-obtainable (CD-WF6-06 / W6-P-N04)',
+    viewports: ['desktop'],
+    async run(t) {
+      // Build exact obtainable item set for each chapter ch=1..6 from crops, fish, forage, gatherables, shops, springs, livestock, and recipes (including r.alt).
+      const obtainableIn = (ch) => {
+        const s = new Set(['wood', 'stone', 'novaculite', 'quartz', 'hay', 'hotwater', 'coldwater']);
+        for (const [id, c] of Object.entries(D.CROPS)) if (c.ch.includes(ch)) s.add(id);
+        for (const [id, f] of Object.entries(D.FISH)) if (f.ch.includes(ch)) { s.add(id); s.add('kind:fish'); }
+        for (const list of Object.values(D.FORAGE)) for (const id of list) s.add(id);
+        for (const [id] of D.SHOPS[ch].stock) if (D.ITEMS[id]) s.add(id);
+        const a = D.CHAPTERS[ch].animal;
+        if (a) s.add(D.ANIMALS[a].product);
+        let changed = true;
+        while (changed) {
+          changed = false;
+          for (const r of Object.values(D.RECIPES)) {
+            if (!r.ch.includes(ch) || s.has(r.out[0])) continue;
+            const variants = [r.in, ...(r.alt || [])];
+            if (variants.some((ing) => Object.keys(ing).every((k) => s.has(k)))) {
+              s.add(r.out[0]);
+              changed = true;
+            }
+          }
+        }
+        return s;
+      };
+      const problems = [];
+      for (const [id, p] of Object.entries(D.PEOPLE)) {
+        const avail = obtainableIn(p.ch);
+        for (const loveId of p.gifts.love) {
+          if (!avail.has(loveId)) problems.push(`ch${p.ch} ${id}: unobtainable love "${loveId}"`);
+        }
+      }
+      t.equal(problems.length, 0, `all 18 NPCs have chapter-obtainable Loved gifts (${problems.join('; ')})`);
+      t.expect(D.PEOPLE.walt.gifts.love.includes('cabbage') && !D.PEOPLE.walt.gifts.love.includes('picnic'), 'Walt (Ch 3) loves cabbage instead of unobtainable picnic');
+      t.expect(D.PEOPLE.jo.gifts.love.includes('tea') && !D.PEOPLE.jo.gifts.love.includes('picnic'), 'Jo (Ch 6) loves tea instead of unobtainable picnic');
+      // Verify live Journal -> People UI in Ch 3 & Ch 6 displays obtainable loves (never picnic).
+      await chapter(t, 3, { at: 'town', time: 600 });
+      await t.game('scene', 'journal');
+      await t.page.click('[data-act="jtab"][data-arg="people"]');
+      const ch3People = await t.page.textContent('#screen');
+      t.expect(/Walt Brennan[\s\S]*Loves:[^\n]*cabbage/i.test(ch3People) && !/picnic/i.test(ch3People), 'Ch 3 Journal -> People lists Walt loving cabbage, never picnic');
+      await t.game('act', 'closeAll');
+      await chapter(t, 6, { at: 'town', time: 600 });
+      await t.game('scene', 'journal');
+      await t.page.click('[data-act="jtab"][data-arg="people"]');
+      const ch6People = await t.page.textContent('#screen');
+      t.expect(/Jo Tanaka[\s\S]*Loves:[^\n]*tea/i.test(ch6People) && !/picnic/i.test(ch6People), 'Ch 6 Journal -> People lists Jo loving tea, never picnic');
       await t.game('act', 'closeAll');
     },
   },

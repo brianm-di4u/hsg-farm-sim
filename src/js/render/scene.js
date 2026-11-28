@@ -479,9 +479,12 @@ export function draw(gm, ui) {
     const t = ui.targetOverride || sim.target(gm);
     const sel = sim.selected(S);
     const isTiller = !ui.targetOverride && S.ch >= 5 && sel && sel.id === 'hoe' && sim.inField(t.x, t.y);
+    const isBrassJug = !ui.targetOverride && !!(S.flags && S.flags.brassJug) && sel && sel.id === 'jug' && !!S.soil[sim.key(t.x, t.y)];
     const targetTiles = isTiller
-      ? sim.lineTiles(S, t.x, t.y).filter(([tx, ty], i) => i === 0 || sim.inField(tx, ty))
-      : [[t.x, t.y]];
+      ? sim.lineTiles(S, t.x, t.y, 3).filter(([tx, ty], i) => i === 0 || sim.inField(tx, ty))
+      : isBrassJug
+        ? sim.lineTiles(S, t.x, t.y, 2).filter(([tx, ty], i) => i === 0 || !!S.soil[sim.key(tx, ty)])
+        : [[t.x, t.y]];
     R.lastTargetTiles = targetTiles.map(([tx, ty]) => ({ x: tx, y: ty, canTill: isTiller ? sim.canTill(gm, tx, ty) : null }));
     for (const [tx, ty] of targetTiles) {
       const dim = isTiller && !sim.canTill(gm, tx, ty);

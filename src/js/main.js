@@ -199,6 +199,7 @@ function openModal(name, data) {
     case 'journal': ui.journalScreen(gm, app.ui.jTab); break;
     case 'shop': ui.shopScreen(gm, app.ui.shopTab); break;
     case 'bin': ui.binScreen(gm, app.ui.keepQuest); break;
+    case 'stand': ui.standScreen(gm); break;
     case 'chest': ui.chestScreen(gm); break;
     case 'settings': ui.settingsScreen(app.ui.rebinding); break;
     case 'help': ui.helpScreen(); break;
@@ -246,13 +247,24 @@ function closeModal(all) {
 function queueModal(fn) { if (app.ui.modal) app.modalQueue.push(fn); else fn(); }
 function chaptersReached() { const s = readSave(); const r = new Set([1, ...(s && s.chaptersReached || []), ...(app.gm ? app.gm.S.chaptersReached : [])]); return [...r]; }
 
-function introCard(ch) {
+function introCard(ch, estate = null) {
   const C = D.CHAPTERS[ch];
-  openModal('card', { kicker: `Chapter ${ch} · ${C.year}`, title: C.title, paras: C.intro, facts: C.introFacts, note: `You play ${C.who}. The Vale family, their neighbors and all prices are fictional game content.`, button: 'Begin' });
+  const paras = estate && estate.payout > 0
+    ? [...C.intro, `Estate settlement: ${estate.count} ${estate.name.toLowerCase()}${estate.count > 1 ? 's' : ''} retired to a neighbor for $${estate.payout.toLocaleString('en-US')} (75% of purchase value).`]
+    : C.intro;
+  openModal('card', { kicker: `Chapter ${ch} · ${C.year}`, title: C.title, paras, facts: C.introFacts, note: `You play ${C.who}. The Vale family, their neighbors and all prices are fictional game content.`, button: 'Begin' });
 }
 function closingCard(from) {
   const C = D.CHAPTERS[from];
-  openModal('card', { kicker: `Chapter ${from} closes`, title: `${C.title}: what came next`, paras: [from === 6 ? 'The springs still steam, and the valley keeps changing.' : `The years pass. Here is what history records about the time after ${C.year}.`], facts: C.closing, button: from === 6 ? 'Continue' : 'Turn the era', after: 'turn' });
+  const animals = app.gm?.S?.animals || [];
+  let note = null;
+  if (from < 6 && animals.length) {
+    const entry = D.SHOPS[from]?.stock.find(([id]) => id === 'animal');
+    const payout = entry ? Math.round(animals.length * entry[1] * 0.75) : 0;
+    const aName = D.ANIMALS[D.CHAPTERS[from].animal]?.name.toLowerCase() || 'animal';
+    if (payout > 0) note = `Retiring livestock (${animals.length} ${aName}${animals.length > 1 ? 's' : ''}) will pass to a neighbor for $${payout.toLocaleString('en-US')} (75% estate settlement) as the era turns.`;
+  }
+  openModal('card', { kicker: `Chapter ${from} closes`, title: `${C.title}: what came next`, paras: [from === 6 ? 'The springs still steam, and the valley keeps changing.' : `The years pass. Here is what history records about the time after ${C.year}.`], facts: C.closing, note, button: from === 6 ? 'Continue' : 'Turn the era', after: 'turn' });
 }
 
 // ---------- era turn ----------
@@ -286,7 +298,7 @@ function doTurn() {
   }
   ui.applyTheme(r.to); ui.resetHud(); scene.invalidateChunks(); scene.snapCamera(gm);
   saveGame();
-  startWipe(from, r.to, () => introCard(r.to));
+  startWipe(from, r.to, () => introCard(r.to, r.estate));
 }
 function startWipe(from, to, done) {
   const c = document.getElementById('wipe');
@@ -402,6 +414,7 @@ function handleResult(r, t) {
   if (r.bed) return openModal('bed');
   if (r.shop) { app.ui.shopTab = 'buy'; return openModal('shop'); }
   if (r.bin) return openModal('bin');
+  if (r.stand) return openModal('stand');
   if (r.chest) return openModal('chest');
   if (r.fund) return openModal('fund');
   if (r.sign) return openModal('sign', r.sign);
@@ -635,6 +648,8 @@ function onClick(e) {
     case 'ship': sim.toBin(gm, +arg); drainEvents(); refreshModal(); break;
     case 'unship': sim.fromBin(gm, +arg); refreshModal(); break;
     case 'keepquest': app.ui.keepQuest = !app.ui.keepQuest; refreshModal(); break;
+    case 'standadd': sim.toStand(gm, +arg); drainEvents(); refreshModal(); break;
+    case 'standtake': sim.fromStand(gm, +arg); drainEvents(); refreshModal(); break;
     case 'shipall': { const r = sim.shipProduce(gm, app.ui.keepQuest); drainEvents(); if (r.kept > 0) ui.toast(`Kept ${r.kept} delivery-quest item${r.kept > 1 ? 's' : ''} in your pack.`); refreshModal(); break; }
     case 'cslot': { const it = gm.S.chest[+arg]; if (it) { const left = sim.addItem(gm.S, it.id, it.n); if (left) it.n = left; else gm.S.chest[+arg] = null; } refreshModal(); break; }
     case 'pslot': { const it = gm.S.inv[+arg]; if (it && D.ITEMS[it.id].kind !== 'tool') { const j = gm.S.chest.findIndex((c) => !c || (c.id === it.id && c.n + it.n <= 99)); if (j >= 0) { if (gm.S.chest[j]) gm.S.chest[j].n += it.n; else gm.S.chest[j] = { ...it }; gm.S.inv[+arg] = null; } } refreshModal(); break; }
@@ -747,7 +762,7 @@ function compact() {
     target: { x: t.x, y: t.y }, sel: S.sel, selItem: sim.selected(S)?.id || null, jug: S.jug,
     inv: S.inv.filter(Boolean).map((i) => ({ id: i.id, n: i.n })), invSlots: S.inv.map((i) => (i ? i.id : null)),
     soil: S.soil, crops: Object.entries(S.crops).map(([k, c]) => { const [x, y] = k.split(',').map(Number); return { x, y, id: c.id, age: c.age, stage: sim.cropStage(c), ripe: sim.isRipe(c), dead: !!c.dead }; }),
-    objs: Object.keys(S.objs).length, objAt: null, forage: Object.entries(S.forage).map(([k, id]) => ({ k, id })), bin: S.bin,
+    objs: Object.keys(S.objs).length, objAt: null, forage: Object.entries(S.forage).map(([k, id]) => ({ k, id })), bin: S.bin, standStock: S.standStock || [], lastEstate: S.lastEstate || null, shopDiscount: sim.shopDiscount(S), soakDiscount: sim.soakDiscount(S),
     npcs: Object.entries(S.npcs).map(([id, n]) => ({ id, x: +n.x.toFixed(2), y: +n.y.toFixed(2), tx: Math.floor(n.x), ty: Math.floor(n.y - 0.1), place: n.place, hidden: n.hidden, pts: n.pts, hearts: sim.hearts(n.pts) })),
     quests: Object.entries(S.quests).map(([id, st]) => ({ id, done: st.done, goal: !!sim.QUEST[id].goal, progress: sim.questProgress(gm, sim.QUEST[id]) })),
     goalsDone: sim.goalsDone(S), goalsDoneCount: sim.goalsDoneCount(S), midpoint: sim.chapterMidpoint(S), fundStage: sim.fundMilestone(S.cstats?.donated || 0)?.at || 0, doorBeacon: sim.goalsDone(S) && !S.finished, canTurn: sim.goalsDone(S) && !S.finished, fishing: S.fishing ? { ...S.fishing } : null, ripples: Object.entries(S.ripples || {}).map(([k, water]) => { const [x, y] = k.split(',').map(Number); return { x, y, water }; }), animals: S.animals.length, trough: S.trough, penOut: S.penOut,
@@ -829,6 +844,10 @@ const hooks = {
         case 'teleport': gm.S.player.x = args[0] + 0.5; gm.S.player.y = args[1] + 0.9; if (args[2]) gm.S.player.face = args[2]; scene.snapCamera(gm); return true;
         case 'goto': { const p = gm.world.places[args[0]]; if (!p) return false; gm.S.player.x = p.x + 0.5; gm.S.player.y = p.y + 0.9; gm.S.player.face = args[1] || 'up'; scene.snapCamera(gm); return true; }
         case 'ship': { const i = gm.S.inv.findIndex((it) => it && it.id === args[0]); return i >= 0 && sim.toBin(gm, i, args[1]); }
+        case 'stockStand': { const i = gm.S.inv.findIndex((it) => it && it.id === args[0]); return i >= 0 && sim.toStand(gm, i, args[1]); }
+        case 'unstockStand': return sim.fromStand(gm, args[0]);
+        case 'shopList': return sim.shopList(gm.S);
+        case 'canCraft': return sim.canCraft(gm.S, args[0]);
         case 'buy': return sim.buy(gm, args[0], args[1] ?? 1);
         case 'sell': return sim.sell(gm, args[0], args[1] ?? 1);
         case 'craft': return sim.craft(gm, args[0]);

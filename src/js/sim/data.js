@@ -142,7 +142,7 @@ export const ITEMS = {
   tea: { name: 'Spring-water greens tea', kind: 'food', sell: 30, energy: 40, ic: ['cup', '#2a9d8f', '#f4f2ec'] },
   preserves: { name: 'Preserves', kind: 'craft', sell: 120, energy: 25, ic: ['jar', '#c8304a', '#e8e0d0'] },
   cheese: { name: 'Goat cheese', kind: 'craft', sell: 130, energy: 30, ic: ['wedge', '#f0e0a0', '#c8b070'] },
-  picnic: { name: 'Picnic lunch', kind: 'food', sell: 40, energy: 60, ic: ['basket', '#b08a5a', '#d8402a'] },
+  picnic: { name: 'Picnic lunch', kind: 'food', sell: 280, energy: 85, ic: ['basket', '#b08a5a', '#d8402a'] },
   fence: { name: 'Fence', kind: 'placeable', sell: 1, ic: ['fence', '#9a7a5a', '#6a4a2a'] },
   chest: { name: 'Chest', kind: 'placeable', sell: 10, ic: ['chest', '#9a6a3a', '#d4af37'] },
   sprinkler: { name: 'Sprinkler', kind: 'placeable', sell: 30, ic: ['sprinkler', '#8a8a92', '#4fc3ff'] },
@@ -279,7 +279,7 @@ export const RECIPES = {
   staves: { out: ['staves', 2], in: { wood: 4 }, ch: [2, 3], at: 'pack' },
   charcoal: { out: ['charcoal', 1], in: { wood: 5 }, ch: [2, 3, 4], at: 'pack' },
   cornmeal: { out: ['cornmeal', 1], in: { corn: 1 }, ch: [2], at: 'mill' },
-  preserves: { out: ['preserves', 1], in: { strawberry: 3 }, ch: [3], at: 'pack', alt: [{ tomato: 4 }, { blueberry: 3 }] },
+  preserves: { out: ['preserves', 1], in: { strawberry: 3 }, ch: [3, 4, 6], at: 'pack', alt: [{ tomato: 4 }, { blueberry: 3 }] },
   cheese: { out: ['cheese', 1], in: { goatmilk: 2 }, ch: [4], at: 'pack' },
   picnic: { out: ['picnic', 1], in: { egg: 1, sweetcorn: 1, watermelon: 1 }, ch: [5], at: 'pack' },
   sprinkler: { out: ['sprinkler', 1], in: { hardware: 1, stone: 5 }, ch: [5, 6], at: 'pack' },
@@ -293,8 +293,8 @@ export const RECIPES = {
 export const SHOPS = {
   1: { name: 'Trade camp', keeper: 'margaux', stock: [['emptyjug', 6], ['tea', 70]] },
   2: { name: 'Valley Street store', keeper: null, stock: [['emptyjug', 6], ['feed', 5], ['animal', 500]] },
-  3: { name: 'Central Avenue store', keeper: null, stock: [['emptyjug', 6], ['feed', 6], ['hardware', 40], ['animal', 600], ['brickhouse', 800]] },
-  4: { name: 'Feed & seed', keeper: null, stock: [['emptyjug', 8], ['feed', 8], ['hardware', 45], ['animal', 700]] },
+  3: { name: 'Central Avenue store', keeper: null, stock: [['emptyjug', 6], ['feed', 6], ['hardware', 40], ['brassjug', 350], ['animal', 600], ['brickhouse', 800]] },
+  4: { name: 'Feed & seed', keeper: null, stock: [['emptyjug', 8], ['feed', 8], ['hardware', 45], ['brassjug', 350], ['animal', 700]] },
   5: { name: 'Farm supply', keeper: null, stock: [['emptyjug', 8], ['feed', 8], ['hardware', 50], ['animal', 450]] },
   6: { name: 'Hardware & garden', keeper: null, stock: [['emptyjug', 10], ['feed', 10], ['hardware', 60], ['animal', 600]] },
 };
@@ -306,7 +306,7 @@ export const ANIMALS = {
 export const PEN_MAX = 4;
 
 // ---------- tool energy ----------
-export const ENERGY = { hoe: 2, jug: 1, axe: 3, pick: 3, scythe: 1, rod: 4, tiller: 3, fillJug: 2 };
+export const ENERGY = { hoe: 2, jug: 1, brassJug: 2, axe: 3, pick: 3, scythe: 1, rod: 4, tiller: 3, fillJug: 2 };
 export const SPRING_DRAW_CAP = 6;
 export const JUG_CAP = [0, 12, 20, 20, 20];
 export const SOAK_FEE = [0, 0, 0, 5, 10, 15, 35];
@@ -320,6 +320,7 @@ export const PEOPLE = {
     look: { shirt: '#6a5a3a', pants: '#4a3a2a', hat: 'cap-fur', hair: '#6a6a6a', skin: 1, beard: true },
     sched: [[360, 'josiahHome'], [450, 'creek'], [690, 'tradeCamp'], [840, 'ridge'], [1080, 'josiahHome']],
     gifts: { love: ['hickory', 'catfish'], like: ['kind:fish', 'corn', 'tea'], dislike: ['acorn'] },
+    favor: { type: 'parcel', label: 'Firewood & hickory parcel (once)', items: [['hickory', 2], ['wood', 8]], line: 'Here\'s split firewood and hickory nuts for a steady creek neighbor.' },
     thanks: 'Good work, Ada. You hold your own on this creek—take your share.',
     react: {
       love: 'Josiah lights up. "Now that\'s creek-country gold—best thing you could\'ve brought me."',
@@ -340,6 +341,7 @@ export const PEOPLE = {
     look: { shirt: '#2b4c6b', pants: '#5a3a3a', hat: 'scarf', hair: '#2a1a12', dress: true, skin: 2 },
     sched: [[360, 'margauxHome'], [480, 'tradeCamp'], [1020, 'creek'], [1140, 'margauxHome']],
     gifts: { love: ['whetstone', 'novaculite'], like: ['squash', 'hickory', 'kind:fish'], dislike: ['pineknot'] },
+    favor: { type: 'shop', pct: 0.1, label: '10% off at the Trade camp', line: 'Friends don\'t pay full river-trader markups—take 10% off at my trade camp.' },
     thanks: 'Magnifique! My flatboat rides low and proud with this load—here is your coin.',
     react: {
       love: 'Margaux lights up. "Oh, très bien! Downriver buyers would fight over this, and I\'m keeping it."',
@@ -360,6 +362,7 @@ export const PEOPLE = {
     look: { shirt: '#c8c0b0', pants: '#5a5a5a', hat: 'brim', hair: '#a89a8a', skin: 0 },
     sched: [[360, 'ezraHome'], [480, 'soak'], [660, 'springs'], [900, 'tradeCamp'], [1020, 'soak'], [1110, 'ezraHome']],
     gifts: { love: ['tea', 'hotwater'], like: ['greens', 'radish', 'beans'], dislike: ['stone'] },
+    favor: { type: 'parcel', label: 'Wild greens & spare jugs (once)', items: [['greens', 3], ['emptyjug', 2]], line: 'Fresh ridge greens and two spare jugs—my thanks for looking out for an old traveler.' },
     thanks: 'Bless you, Ada—a dry roof over my aching bones is worth more than silver.',
     react: {
       love: 'Ezra lights up. "Just what my joints were praying for! You\'ve got a healer\'s instinct."',
@@ -380,6 +383,7 @@ export const PEOPLE = {
     look: { shirt: '#6a3a5a', pants: '#3a2a3a', hat: 'bonnet', hair: '#4a2a1a', dress: true, apron: '#ddd4c0', skin: 1 },
     sched: [[360, 'inn'], [600, 'store'], [720, 'inn'], [960, 'mill'], [1080, 'inn']],
     gifts: { love: ['cornmeal', 'milk'], like: ['potato', 'cabbage', 'wheat'], dislike: ['charcoal'] },
+    favor: { type: 'parcel', label: 'Pantry wheat & hay parcel (once)', items: [['wheat', 2], ['hay', 4]], line: 'Spare grain and barn hay from my boardinghouse shed, Caleb—a neighbor\'s share.' },
     thanks: 'Fresh meal for the supper pans! My boarders will sing your praises—here\'s your pay.',
     react: {
       love: 'Corinna lights up. "Oh, Caleb, straight to my kitchen shelf! Nothing beats farm-fresh for the table."',
@@ -399,6 +403,7 @@ export const PEOPLE = {
     look: { shirt: '#5a4a3a', pants: '#2a2a2a', hat: 'brim', hair: '#1a1a1a', skin: 3, beard: true },
     sched: [[360, 'stage'], [540, 'street'], [780, 'stage'], [1020, 'inn'], [1140, 'stage']],
     gifts: { love: ['staves', 'tea'], like: ['shingles', 'corn', 'kind:fish'], dislike: ['greens'] },
+    favor: { type: 'parcel', label: 'Malvern stage feed sack (once)', items: [['feed', 6]], line: 'Extra sack of feed off the Malvern stage—figured your pen could use it.' },
     thanks: 'Tight shingles and straight grain—that\'ll keep the Malvern rain off Valley Street. Your pay, Caleb.',
     react: {
       love: 'Amos lights up. "Now you\'re talking! That\'s a real treat after twenty miles of mud and ruts."',
@@ -418,6 +423,7 @@ export const PEOPLE = {
     look: { shirt: '#f0ece0', pants: '#2a2a3a', hat: 'none', hair: '#8a7a6a', vest: '#2e2a30', skin: 0, glasses: true },
     sched: [[360, 'drug'], [600, 'coldspring'], [780, 'drug'], [1020, 'springs'], [1110, 'drug']],
     gifts: { love: ['coldwater', 'quartz'], like: ['hotwater', 'greens', 'mushroom'], dislike: ['hay'] },
+    favor: { type: 'shop', pct: 0.1, label: '10% off at the Valley Street store', line: 'Put in a good word with the Valley Street merchant—10% off for a Vale.' },
     thanks: 'Crystal clear and cool as mountain shade! My first crates will carry this water proud—take your pay.',
     react: {
       love: 'Lucius lights up. "Remarkable! Pure as anything in my apothecary—truly first-rate, Caleb."',
@@ -438,6 +444,7 @@ export const PEOPLE = {
     look: { shirt: '#f4f2ec', pants: '#2a2a2a', hat: 'toque', hair: '#3a2a1a', skin: 1 },
     sched: [[360, 'hotel'], [540, 'store'], [660, 'hotel'], [960, 'street'], [1080, 'hotel']],
     gifts: { love: ['strawberry', 'preserves'], like: ['tomato', 'milk', 'cabbage'], dislike: ['acorn'] },
+    favor: { type: 'shop', pct: 0.1, label: '10% off at the Central Avenue store', line: 'My hotel supplier extends the house rate to you, Nora—10% off at the store.' },
     thanks: 'Superbe! Tonight\'s dining room will taste the Ouachitas on every plate—accept your payment, Nora.',
     react: {
       love: 'Augustin lights up. "Ah, magnifique! The aroma, the balance—worthy of the grandest table on the Row!"',
@@ -457,6 +464,7 @@ export const PEOPLE = {
     look: { shirt: '#ffffff', pants: '#3a5a7a', hat: 'cap', hatColor: '#f4f2ec', hair: '#1a1210', dress: true, apron: '#f6f4ee', skin: 4 },
     sched: [[360, 'hattieHome'], [450, 'bathhouse'], [780, 'springs'], [840, 'bathhouse'], [1080, 'hattieHome']],
     gifts: { love: ['tea', 'blackberry'], like: ['milk', 'strawberry', 'hotwater'], dislike: ['charcoal'] },
+    favor: { type: 'soak', pct: 0.1, label: '10% off hot-spring soaks', line: 'Whenever you come by the Row for a soak, Nora, you get my neighbor\'s rate—10% off.' },
     thanks: 'Right on time before the afternoon rush—the tanks stay piping hot thanks to you, Nora.',
     react: {
       love: 'Hattie lights up. "Oh, Nora, you remembered! After a long shift in the steam room, this is pure comfort."',
@@ -476,7 +484,8 @@ export const PEOPLE = {
   walt: { ch: 3, name: 'Walt Brennan', role: 'Trainer for a visiting ballclub', home: 'depot',
     look: { shirt: '#e8e0d0', pants: '#3a3a5a', hat: 'cap', hair: '#a86a3a', skin: 0 },
     sched: [[360, 'depot'], [480, 'ballfield'], [720, 'store'], [840, 'ballfield'], [1080, 'depot']],
-    gifts: { love: ['milk', 'picnic'], like: ['potato', 'cabbage', 'wheat'], dislike: ['greens'] },
+    gifts: { love: ['milk', 'cabbage'], like: ['potato', 'wheat', 'tomato'], dislike: ['greens'] },
+    favor: { type: 'parcel', label: 'Ballclub feed & hay parcel (once)', items: [['feed', 6], ['hay', 4]], line: 'The boys hauled extra feed and hay—yours for keeping the club fed, Nora.' },
     thanks: 'That\'s big-league fuel right there! The club\'ll run twice as hard up the mountain—here\'s your purse.',
     react: {
       love: 'Walt lights up. "Home run, Nora! That\'s the exact stuff that keeps a ballclub in fighting shape."',
@@ -497,6 +506,7 @@ export const PEOPLE = {
     look: { shirt: '#3c9a4a', pants: '#4a5675', hat: 'none', hair: '#c8a060', dress: true, apron: '#efe7d2', skin: 0 },
     sched: [[360, 'court'], [540, 'store'], [660, 'court'], [1020, 'street'], [1110, 'court']],
     gifts: { love: ['goatmilk', 'cheese'], like: ['sweetpotato', 'pepper', 'tomato'], dislike: ['hay'] },
+    favor: { type: 'shop', pct: 0.1, label: '10% off at Feed & seed', line: 'Dell and I put you on our tourist-court account—take 10% off at Feed & seed, Ray.' },
     thanks: 'Dell\'s already firing up the supper skillet—travelers are gonna rave about this! Here\'s your share, Ray.',
     react: {
       love: 'Ora lights up. "Well look at that, Ray! Straight from your farm to our cabins—you spoiled us."',
@@ -516,6 +526,7 @@ export const PEOPLE = {
     sched: [[360, 'salHome'], [720, 'street'], [900, 'store'], [1140, 'club'], [1500, 'salHome']],
     look: { shirt: '#14121f', pants: '#14121f', hat: 'fedora', hair: '#1a1a1a', skin: 1 },
     gifts: { love: ['pepper', 'cheese'], like: ['tomato', 'kind:fish', 'peanut'], dislike: ['greens'] },
+    favor: { type: 'parcel', label: 'Back-room nuts & hardware parcel (once)', items: [['hickory', 3], ['hardware', 1]], line: 'A square deal for a square neighbor—roasted hickory nuts and spare hardware from the back room.' },
     thanks: 'You kept the late kitchen humming and showed up on the dot. Square deal, Ray—take your cut.',
     react: {
       love: 'Sal lights up. "Now that\'s aces, Ray. Best hand anyone\'s dealt me on Central Avenue all week."',
@@ -535,6 +546,7 @@ export const PEOPLE = {
     look: { shirt: '#f6c933', pants: '#1f2f5c', hat: 'none', hair: '#8a3a2a', dress: true, skin: 3 },
     sched: [[360, 'juneHome'], [420, 'radio'], [780, 'street'], [900, 'radio'], [1140, 'juneHome']],
     gifts: { love: ['peanut', 'tomato'], like: ['sweetpotato', 'pepper', 'goatmilk'], dislike: ['stone'] },
+    favor: { type: 'parcel', label: 'Sponsor seed packet parcel (once)', items: [['seed:peanut', 4], ['seed:collards', 4]], line: 'Our farm-report sponsor sent extra seed packets—passing them along to our favorite grower!' },
     thanks: 'What a basket—listeners across Garland County are going to hear all about the Vale farm! Here\'s your sponsor check.',
     react: {
       love: 'June lights up. "Hot off the wire, Ray—this is my absolute favorite! Saving it for right after the broadcast."',
@@ -555,6 +567,7 @@ export const PEOPLE = {
     look: { shirt: '#e26d8e', pants: '#34424a', hat: 'none', hair: '#e8c870', dress: true, skin: 0 },
     sched: [[360, 'motel'], [600, 'store'], [720, 'motel'], [960, 'drivein'], [1080, 'motel']],
     gifts: { love: ['picnic', 'watermelon'], like: ['egg', 'sweetcorn', 'peanut'], dislike: ['hay'] },
+    favor: { type: 'shop', pct: 0.1, label: '10% off at Farm supply', line: 'I told Farm supply to bill you at the motor-hotel rate—10% off whenever you shop, June.' },
     thanks: 'The breakfast counter is saved—our motor-court guests will clean every plate! Here\'s your payment, June.',
     react: {
       love: 'Lorraine lights up. "Oh, marvelous! Pure vacation magic—I\'m taking this straight out to the pool deck."',
@@ -574,6 +587,7 @@ export const PEOPLE = {
     look: { shirt: '#f4c542', pants: '#34424a', hat: 'none', hair: '#3a2a1a', skin: 3, glasses: true },
     sched: [[360, 'zoo'], [660, 'street'], [780, 'zoo'], [1020, 'stand'], [1110, 'zoo']],
     gifts: { love: ['sweetcorn', 'peanut'], like: ['egg', 'okra', 'watermelon'], dislike: ['charcoal'] },
+    favor: { type: 'parcel', label: 'Show-grain feed parcel (once)', items: [['feed', 8]], line: 'Spare grain from the animal show—your hens will appreciate the reward, June.' },
     thanks: 'Spot-on delivery! With ears this sweet, my hens will master two new routines by Friday—here\'s your fee.',
     react: {
       love: 'Dr. Ambry lights up. "Textbook reinforcement! You have impeccable timing—thank you, June."',
@@ -593,6 +607,7 @@ export const PEOPLE = {
     look: { shirt: '#5a7a9a', pants: '#3a4a5a', hat: 'brim', hair: '#a85a2a', overalls: '#3d5a86', skin: 1 },
     sched: [[360, 'rustyHome'], [480, 'field'], [720, 'store'], [900, 'lake'], [1080, 'rustyHome']],
     gifts: { love: ['watermelon', 'kind:fish'], like: ['okra', 'egg', 'collards'], dislike: ['quartz'] },
+    favor: { type: 'parcel', label: 'Shed lumber & hardware parcel (once)', items: [['wood', 12], ['hardware', 1]], line: 'Extra lumber and hardware from my shed—neighbors help neighbors get settled.' },
     thanks: 'Wait till the kids slice into these melons—you just made a flooded-out family feel right at home, June.',
     react: {
       love: 'Rusty lights up. "Well I\'ll be—that tastes just like summer back in the old valley. Thanks a heap, June."',
@@ -613,6 +628,7 @@ export const PEOPLE = {
     look: { shirt: '#b5654a', pants: '#1e4e79', hat: 'none', hair: '#1a1210', apron: '#5a4030', ponytail: true, skin: 3 },
     sched: [[360, 'priyaHome'], [480, 'brewery'], [780, 'market'], [900, 'brewery'], [1200, 'priyaHome']],
     gifts: { love: ['hops', 'blueberry'], like: ['wheat', 'heirloom', 'hotwater'], dislike: ['hay'] },
+    favor: { type: 'soak', pct: 0.1, label: '10% off hot-spring soaks', line: 'Bathhouse Row neighbors look out for each other—10% off your hot-spring soaks, Sam.' },
     thanks: 'Local hops and local wheat—we\'re mashing in a Vale Creek batch tomorrow! Here\'s your payout, Sam.',
     react: {
       love: 'Priya lights up. "Oh, yes! Wait till I test this with the thermal brew—you nailed my favorite."',
@@ -632,6 +648,7 @@ export const PEOPLE = {
     look: { shirt: '#4c8fa8', pants: '#3a3a3a', hat: 'cap', hair: '#1a1210', skin: 4 },
     sched: [[360, 'marcusHome'], [420, 'market'], [840, 'street'], [960, 'market'], [1140, 'marcusHome']],
     gifts: { love: ['heirloom', 'tulip'], like: ['kind:crop', 'egg'], dislike: ['stone'] },
+    favor: { type: 'shop', pct: 0.1, label: '10% off at Hardware & garden', line: 'Market-grower discount is on your tab now—10% off at Hardware & garden, Sam.' },
     thanks: 'Twenty fresh crates and the Vale banner goes right up front—downtown\'s going to love this! Here\'s your payout, Sam.',
     react: {
       love: 'Marcus lights up. "Now that\'s market-day perfection! People line up early on Saturday for stuff this good."',
@@ -650,7 +667,8 @@ export const PEOPLE = {
   jo: { ch: 6, name: 'Jo Tanaka', role: 'Captain of a bathtub-race team', home: 'joHome',
     look: { shirt: '#b5568f', pants: '#2a2a3a', hat: 'helmet', hair: '#1a1a1a', skin: 1 },
     sched: [[360, 'joHome'], [480, 'trail'], [720, 'brewery'], [900, 'street'], [1140, 'joHome']],
-    gifts: { love: ['blueberry', 'picnic'], like: ['heirloom', 'kind:fish', 'tea'], dislike: ['hay'] },
+    gifts: { love: ['blueberry', 'tea'], like: ['heirloom', 'kind:fish', 'tulip'], dislike: ['hay'] },
+    favor: { type: 'parcel', label: 'Pit-crew hardware & snack parcel (once)', items: [['hardware', 2], ['hickory', 2]], line: 'Pit-crew care package, Sam—spare hardware and trail nuts on the team!' },
     thanks: 'Look at that tub—fast, sturdy, and ready to fly down Central Avenue! Here\'s the team\'s share, Sam.',
     react: {
       love: 'Jo lights up. "Whoa, clutch gift! That\'s peak post-ride fuel—you\'re officially MVP of the pit crew!"',

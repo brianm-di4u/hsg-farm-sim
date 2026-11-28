@@ -80,11 +80,12 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
      crafting bench) → interact;
   3. otherwise the selected tool or item on the target tile.
 - **Tools** (energy cost, base): hoe 2 (till), watering jug 1 (holds 12, 20 from Chapter 3, refill at
-  water), axe 3 (tree → wood ×3 over 3 hits, stump → wood ×1), pick 3 (rock → stone, outcrop → novaculite,
-  crystal node → quartz), scythe 1 (grass tufts → hay, clears dead crops), rod 4 per cast. A crafted **whetstone** makes
-  axe, hoe and pick cost 1 less (minimum 1) for the rest of the save. Era tools: Chapter 5 upgrades
-  slot 1 into the **Garden tiller** (dedicated icon/label, tills up to 3 tiles in a row with staggered
-  multi-tile dirt FX: 2 energy for 1 tile, 3 for 2–3 tiles; 1 / 2 with a whetstone), Chapter 6 adds the
+  water; Chapters 3–4 offer one permanent **Brass-spout watering jug** shop upgrade that waters up to 2 tiles
+  ahead in one pour for 2 energy), axe 3 (tree → wood ×3 over 3 hits, stump → wood ×1), pick 3 (rock → stone,
+  outcrop → novaculite, crystal node → quartz), scythe 1 (grass tufts → hay, clears dead crops), rod 4 per cast.
+  A crafted **whetstone** makes axe, hoe and pick cost 1 less (minimum 1) for the rest of the save. Era tools:
+  Chapter 5 upgrades slot 1 into the **Garden tiller** (dedicated icon/label, tills up to 3 tiles in a row with
+  staggered multi-tile dirt FX: 2 energy for 1 tile, 3 for 2–3 tiles; 1 / 2 with a whetstone), Chapter 6 adds the
   drip line (a better sprinkler). Pre-Art per-tool motion archetypes (`TOOL_ARCHETYPES` in `data.js`:
   `<= 300 ms` downward strike for hoe/axe/pick, forward pour/cast for jug/rod without behind-head flips,
   horizontal sweep/push for scythe/tiller) hand off to WF-4 (`W6-S5-05`).
@@ -118,17 +119,21 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   (0.9 s with the timing assist) to press Use. Success picks a fish from the water's table (creek, lake) by
   chapter and season, weighted (morning before 11:00 and creek-bridge proximity boost channel catfish). Miss = nothing.
 - **Livestock (lite):** Chapters 2–6 add one animal type (cow, cow, goat, hen, hen). A pen holds up to 4.
-  Each morning an animal that was fed (feed in the trough: hay from the scythe or bought feed) and is
-  happy produces its product (milk, goat milk, egg) next to the trough; petting (Use) once a day adds
-  happiness. Animals are bought from the chapter's shop. No slaughter.
+  Each morning an animal that was fed (feed in the trough: hay from the scythe or bought feed) produces its
+  product (milk, goat milk, egg) next to the trough; petting (Use) once a day grants a 50% double-yield chance.
+  On an era turn, retiring livestock pass to a neighbor with a 75% estate settlement payout. Animals are bought
+  from the chapter's shop. No slaughter.
 
 ## 7. Inventory, crafting, shops, economy
 
 - **Inventory:** 24 slots; slots 1–8 are the hotbar. Stacks up to 99 (tools 1). Items:
   `{ id, kind: tool|seed|crop|forage|fish|product|material|placeable|food|quest, name, sell, energy? }`.
-- **Crafting** (from the inventory panel, or at a bench for bigger items): recipe tables per chapter,
-  e.g. whetstone (2 novaculite + 1 stone), fence, chest, sprinkler, rental hut, cornmeal (at the mill),
-  staves/shingles (bench), jug of spring water (fill at a spring), preserves, smoked trout, tub.
+- **Crafting** (from the inventory panel, or at the creek mill): recipe tables per chapter, supporting alternate
+  ingredient sets (`r.alt`, e.g. preserves in Chapters 3, 4 and 6 from strawberries, tomatoes or blueberries),
+  whetstone (2 novaculite + 1 stone), fence, chest, sprinkler, drip line, rental hut, cornmeal (at the mill),
+  staves/shingles, spring-water tea, goat cheese, picnic lunch ($280 / +85 energy), roadside stand, race tub.
+- **Roadside stand (Chapter 5):** earns a $40/day base cash-box floor plus lets the player stock up to 3 produce
+  or artisan stacks to sell overnight at +25% tourist markup.
 - **Shops:** each chapter has a general store counter (open 08:00–19:00 in Chapter 1 and 08:00–17:00 in
   Chapters 2–6, open all 7 days of each season — season-end shop closures are permanently closed per
   `CD-WF1-06`) with seeds in season, feed, animals, tool upgrades. Buy/sell panels show quantities and

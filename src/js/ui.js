@@ -135,7 +135,7 @@ export function describeTargetAction(gm) {
       const np = D.nookPlaque(S.ch, o.k);
       if (np) return { action: 'talk', text: `Read marker: ${np.title}` };
     }
-    const m = { bin: 'Ship items', trough: 'Feed and collect', sign: 'Read the sign', fund: 'Restoration fund', chest: 'Open chest' }[o.t];
+    const m = { bin: 'Ship items', stand: 'Stock roadside stand', trough: 'Feed and collect', sign: 'Read the sign', fund: 'Restoration fund', chest: 'Open chest' }[o.t];
     if (m) return { action: 'talk', text: m };
   }
   const sp = gm.world.special[t.x + ',' + t.y];
@@ -164,7 +164,10 @@ export function describeTargetAction(gm) {
         : sim.canTill(gm, t.x, t.y);
       if (can) return { action: 'use', text: 'Till soil' };
     } else if (sel.id === 'jug') {
-      if (S.soil[k] && S.soil[k] < 2) return { action: 'use', text: S.jug > 0 ? 'Water soil' : 'Jug empty (fill at creek)' };
+      if (S.flags && S.flags.brassJug) {
+        const dry = sim.lineTiles(S, t.x, t.y, 2).filter(([tx, ty]) => S.soil[sim.key(tx, ty)] === 1);
+        if (dry.length) return { action: 'use', text: S.jug > 0 ? (dry.length > 1 && S.jug > 1 ? 'Water 2 tiles' : 'Water soil') : 'Jug empty (fill at creek)' };
+      } else if (S.soil[k] && S.soil[k] < 2) return { action: 'use', text: S.jug > 0 ? 'Water soil' : 'Jug empty (fill at creek)' };
     } else if (sel.id === 'axe') {
       if (o && (o.t === 'tree' || o.t === 'stump') && o.k !== 'magnolia') return { action: 'use', text: 'Chop' };
       if (o && o.placed && o.t !== 'hut' && o.t !== 'stand') return { action: 'use', text: 'Pick up' };
@@ -311,9 +314,10 @@ export function inventoryScreen(gm, tab = 'items', pick = null) {
   const tabs = `<div class="tabs"><button class="tab ${tab === 'items' ? 'on' : ''}" data-act="invtab" data-arg="items">Pack</button><button class="tab ${tab === 'craft' ? 'on' : ''}" data-act="invtab" data-arg="craft">Crafting</button></div>`;
   let body;
   if (tab === 'craft') {
+    const fmtIng = (ing) => Object.entries(ing).map(([i, n]) => `<span class="${sim.count(S, i) >= n ? '' : 'muted'}">${n} ${esc(D.itemName(i).toLowerCase())} (${sim.count(S, i)})</span>`).join(', ');
     body = `<ul class="list">${sim.recipesFor(S).map(([id, r]) => {
       const ok = sim.canCraft(S, id);
-      const ins = Object.entries(r.in).map(([i, n]) => `<span class="${sim.count(S, i) >= n ? '' : 'muted'}">${n} ${esc(D.itemName(i).toLowerCase())} (${sim.count(S, i)})</span>`).join(', ');
+      const ins = sim.recipeVariants(r).map(fmtIng).join(' <span class="muted">or</span> ');
       return `<li class="li">${icon(r.out[0])}<div class="grow"><b>${esc(D.itemName(r.out[0]))}${r.out[1] > 1 ? ' ×' + r.out[1] : ''}</b><div class="small">${r.at === 'mill' ? 'At the creek mill: ' : ''}${ins}</div></div>
         ${r.at === 'pack' ? `<button class="btn sm ${ok ? 'primary' : ''}" data-act="craft" data-arg="${id}" ${ok ? '' : 'disabled'}>Craft</button>` : ''}</li>`;
     }).join('')}</ul><p class="small muted">Recipes are game content.</p>`;
@@ -325,8 +329,9 @@ function itemDetail(gm, it) {
   const p = D.sellPrice(it.id, S.ch);
   const crop = def.kind === 'seed' ? D.CROPS[def.crop] : null;
   const tillerNote = it.id === 'hoe' && S.ch >= 5 ? ' · tills up to 3 tiles in a row' : '';
+  const jugNote = it.id === 'jug' && S.flags && S.flags.brassJug ? ' · waters up to 2 tiles ahead' : '';
   return `<div class="row">${icon(D.itemIconId(it.id, S), 'big')}<div class="grow"><b>${esc(D.itemName(it.id, S))}</b> ×${it.n}
-    <div class="small muted">${esc(kindLabel(def.kind))}${tillerNote}${p ? ` · sells for ${money(p)}` : ''}${def.energy ? ` · +${def.energy} energy` : ''}${crop ? ` · ${crop.days} days, ${crop.seasons.map((s) => D.SEASON_NAME[s]).join('/')}${crop.regrow ? `, regrows every ${crop.regrow}` : ''}` : ''}${it.id === 'jug' ? ` · ${S.jug} water` : ''}</div></div>
+    <div class="small muted">${esc(kindLabel(def.kind))}${tillerNote}${jugNote}${p ? ` · sells for ${money(p)}` : ''}${def.energy ? ` · +${def.energy} energy` : ''}${crop ? ` · ${crop.days} days, ${crop.seasons.map((s) => D.SEASON_NAME[s]).join('/')}${crop.regrow ? `, regrows every ${crop.regrow}` : ''}` : ''}${it.id === 'jug' ? ` · ${S.jug} water` : ''}</div></div>
     ${def.energy ? `<button class="btn sm" data-act="eat" data-arg="${it.id}">Eat</button>` : ''}</div>`;
 }
 const kindLabel = (k) => ({ tool: 'Tool', seed: 'Seeds', crop: 'Crop', forage: 'Foraged', fish: 'Fish', product: 'Farm product', material: 'Material', craft: 'Crafted good', food: 'Food', placeable: 'Place on your land' }[k] || k);
@@ -348,6 +353,25 @@ export function binScreen(gm, keepQuest = false) {
   </div>`);
 }
 
+// ---------- roadside stand ----------
+export function standScreen(gm) {
+  const S = gm.S;
+  const stock = Array.isArray(S.standStock) ? S.standStock : [];
+  const eligible = S.inv.map((it, i) => ({ it, i })).filter(({ it }) => it && sim.canStockStand(S, it.id));
+  const total = stock.reduce((a, e) => a + sim.standPrice(e.id, S.ch) * e.n, 0);
+  const full = stock.length >= sim.STAND_SLOTS;
+  show(`<div class="panel">${head('Roadside stand')}
+    <p class="small muted">Stock up to ${sim.STAND_SLOTS} produce or artisan stacks to sell overnight at +25% markup (on top of the $40 daily cash box).</p>
+    <h3>On the stand (${stock.length}/${sim.STAND_SLOTS}) · ${money(total)} tonight</h3>
+    <ul class="list">${stock.map((e, i) => `<li class="li">${icon(e.id)}<div class="grow">${esc(D.itemName(e.id))} ×${e.n}</div><span class="price">${money(sim.standPrice(e.id, S.ch) * e.n)}</span><button class="btn sm" data-act="standtake" data-arg="${i}">Take back</button></li>`).join('') || '<li class="muted">Empty (still pays $40 base cash box overnight).</li>'}</ul>
+    <h3>Eligible in pack (+25% markup)</h3>
+    <ul class="list">${eligible.map(({ it, i }) => {
+      const canAdd = !full || stock.some((b) => b.id === it.id);
+      return `<li class="li">${icon(it.id)}<div class="grow">${esc(D.itemName(it.id))} ×${it.n}</div><span class="price">${money(sim.standPrice(it.id, S.ch))} each</span><button class="btn sm" data-act="standadd" data-arg="${i}" ${canAdd ? '' : 'disabled'}>Stock</button></li>`;
+    }).join('') || '<li class="muted">No produce or artisan goods in your pack.</li>'}</ul>
+  </div>`);
+}
+
 // ---------- chest ----------
 export function chestScreen(gm) {
   const S = gm.S;
@@ -360,6 +384,7 @@ export function chestScreen(gm) {
 // ---------- shop ----------
 export function shopScreen(gm, tab = 'buy') {
   const S = gm.S;
+  const disc = sim.shopDiscount(S);
   const tabs = `<div class="tabs"><button class="tab ${tab === 'buy' ? 'on' : ''}" data-act="shoptab" data-arg="buy">Buy</button><button class="tab ${tab === 'sell' ? 'on' : ''}" data-act="shoptab" data-arg="sell">Sell</button></div>`;
   let body;
   if (tab === 'buy') {
@@ -367,12 +392,12 @@ export function shopScreen(gm, tab = 'buy') {
       const name = e.name || D.itemName(e.id);
       // Packed art where there is some (livestock shows the animal itself), the code-drawn icon otherwise.
       const animal = D.CHAPTERS[S.ch].animal;
-      const ic = e.id === 'animal' ? PA.iconHtml(animal) || `<img alt="" src="${iconURL(D.ANIMALS[animal].product)}">` : icon(e.id === 'brickhouse' ? 'stone' : e.id);
+      const ic = e.id === 'animal' ? PA.iconHtml(animal) || `<img alt="" src="${iconURL(D.ANIMALS[animal].product)}">` : icon(e.id === 'brickhouse' ? 'stone' : e.id === 'brassjug' ? 'jug' : e.id);
       const cropId = e.id.startsWith('seed:') ? e.id.slice(5) : null;
       const crop = cropId ? D.CROPS[cropId] : null;
       const wiltWarn = !!(cropId && sim.willWilt(S, cropId));
-      const one = e.id === 'animal' || e.id === 'brickhouse';
-      return `<li class="li">${ic}<div class="grow"><b>${esc(name)}</b>${crop ? `<div class="small muted">${crop.days} days · ${crop.seasons.map((s) => D.SEASON_NAME[s]).join('/')}${crop.regrow ? ` · regrows every ${crop.regrow}` : ''} · sells ${money(D.sellPrice(cropId, S.ch))}</div>${wiltWarn ? `<div class="small"><span class="tag">Wilt risk</span> Won't ripen before ${esc(D.SEASON_NAME[sim.nextSeason(S)])} (${sim.daysLeftInSeason(S)}d left)</div>` : ''}` : e.id === 'animal' ? `<div class="small muted">${S.animals.length}/${D.PEN_MAX} in the pen</div>` : ''}</div>
+      const one = e.id === 'animal' || e.id === 'brickhouse' || e.id === 'brassjug';
+      return `<li class="li">${ic}<div class="grow"><b>${esc(name)}</b>${crop ? `<div class="small muted">${crop.days} days · ${crop.seasons.map((s) => D.SEASON_NAME[s]).join('/')}${crop.regrow ? ` · regrows every ${crop.regrow}` : ''} · sells ${money(D.sellPrice(cropId, S.ch))}</div>${wiltWarn ? `<div class="small"><span class="tag">Wilt risk</span> Won't ripen before ${esc(D.SEASON_NAME[sim.nextSeason(S)])} (${sim.daysLeftInSeason(S)}d left)</div>` : ''}` : e.id === 'animal' ? `<div class="small muted">${S.animals.length}/${D.PEN_MAX} in the pen</div>` : e.id === 'brassjug' ? '<div class="small muted">Waters up to 2 tiles ahead for 2 energy (permanent)</div>' : ''}</div>
         <span class="price">${money(e.price)}</span><button class="btn sm" data-act="buy" data-arg="${e.id}|1" ${S.money >= e.price ? '' : 'disabled'}>Buy</button>${one ? '' : `<button class="btn sm" data-act="buy" data-arg="${e.id}|5" ${S.money >= e.price * 5 ? '' : 'disabled'}>×5</button>`}</li>`;
     }).join('')}</ul>`;
   } else {
@@ -381,7 +406,8 @@ export function shopScreen(gm, tab = 'buy') {
     body = `<ul class="list">${items.filter((it) => !seen.has(it.id) && seen.add(it.id)).map((it) => `<li class="li">${icon(it.id)}<div class="grow">${esc(D.itemName(it.id))} ×${sim.count(S, it.id)}</div><span class="price">${money(D.sellPrice(it.id, S.ch))}</span>
       <button class="btn sm" data-act="sell" data-arg="${it.id}|1">Sell 1</button><button class="btn sm" data-act="sell" data-arg="${it.id}|99">All</button></li>`).join('') || '<li class="muted">Nothing to sell.</li>'}</ul>`;
   }
-  show(`<div class="panel">${head(D.SHOPS[S.ch].name, `<span class="muted">${money(S.money)}</span>`)}${tabs}${body}<p class="small muted">Prices are game prices, not historical ones.</p></div>`);
+  const extra = `${disc ? '<span class="tag">−10% friend favor</span>' : ''}<span class="muted">${money(S.money)}</span>`;
+  show(`<div class="panel">${head(D.SHOPS[S.ch].name, extra)}${tabs}${body}<p class="small muted">Prices are game prices, not historical ones.</p></div>`);
 }
 
 // ---------- journal ----------
@@ -512,7 +538,11 @@ export function journalScreen(gm, tab = 'goals') {
   } else if (tab === 'quests') {
     body = `<ul class="list">${D.QUESTS.filter((q) => q.ch === S.ch && !q.goal).map(qli).join('')}</ul>`;
   } else if (tab === 'people') {
-    body = `<ul class="list">${Object.entries(S.npcs).map(([id, n]) => { const p = D.PEOPLE[id], h = sim.hearts(n.pts); return `<li class="li"><canvas class="pp" data-pid="${id}" width="36" height="48" aria-hidden="true"></canvas><div class="grow"><b>${esc(p.name)}</b><div class="small muted">${esc(p.role)}</div><div class="small muted">${esc(scheduleHint(p))}</div><div class="small">Loves: ${p.gifts.love.map((g) => esc(giftName(g))).join(', ')}</div></div><span class="hearts" aria-label="${h} of 5 hearts">${'♥'.repeat(h)}${'♡'.repeat(5 - h)}</span></li>`; }).join('')}</ul><p class="small muted">Talk once a day and give one gift a day to make friends. All people are fictional.</p>`;
+    body = `<ul class="list">${Object.entries(S.npcs).map(([id, n]) => {
+      const p = D.PEOPLE[id], h = sim.hearts(n.pts);
+      const fav = p.favor ? `<div class="small ${h >= 3 ? '' : 'muted'}">${h >= 3 ? (p.favor.type === 'parcel' && n.favorClaimed ? '✓ 3♥ favor received: ' : '✓ 3♥ favor active: ') : '3♥ favor: '}${esc(p.favor.label)}</div>` : '';
+      return `<li class="li"><canvas class="pp" data-pid="${id}" width="36" height="48" aria-hidden="true"></canvas><div class="grow"><b>${esc(p.name)}</b><div class="small muted">${esc(p.role)}</div><div class="small muted">${esc(scheduleHint(p))}</div><div class="small">Loves: ${p.gifts.love.map((g) => esc(giftName(g))).join(', ')}</div>${fav}</div><span class="hearts" aria-label="${h} of 5 hearts">${'♥'.repeat(h)}${'♡'.repeat(5 - h)}</span></li>`;
+    }).join('')}</ul><p class="small muted">Talk once a day and give one gift a day to make friends. All people are fictional.</p>`;
   } else if (tab === 'map') {
     const npcRows = Object.entries(S.npcs).map(([id, n]) => {
       const p = D.PEOPLE[id];
@@ -793,8 +823,9 @@ export function summaryScreen(gm, sum) {
     ${sum.passOut ? `<p><b>You collapsed after 2:00.</b> Someone carried you home. You lost ${money(sum.lost)} and woke tired.</p>` : ''}
     <h3>Shipped yesterday (${esc(sum.date)})</h3>
     <ul class="list">${sum.shipped.map((e) => `<li class="li">${icon(e.id)}<div class="grow">${esc(D.itemName(e.id))} ×${e.n}</div><span class="price">${money(e.total)}</span></li>`).join('') || '<li class="muted">Nothing shipped.</li>'}</ul>
-    ${sum.rent ? `<p>Rent and stand sales: <b>${money(sum.rent)}</b></p>` : ''}
-    <p>Earned: <b>${money(sum.total + sum.rent)}</b> · Cash: <b>${money(S.money)}</b></p>
+    ${sum.rent ? `<p>Rent and stand cash box: <b>${money(sum.rent)}</b></p>` : ''}
+    ${sum.standSales ? `<p>Roadside stand sales (+25%): <b>${money(sum.standSales)}</b> (${(sum.standSold || []).map((e) => `${esc(D.itemName(e.id))} ×${e.n}`).join(', ')})</p>` : ''}
+    <p>Earned: <b>${money(sum.total + sum.rent + (sum.standSales || 0))}</b> · Cash: <b>${money(S.money)}</b></p>
     ${sum.wilted ? `<p>${sum.wilted} out-of-season crop${sum.wilted > 1 ? 's' : ''} wilted with the change of season. Clear them with the scythe.</p>` : ''}
     <p>Weather today: ${WX[S.weather]}${S.weather === 'rain' ? ' (crops are watered)' : S.weather === 'snow' ? ' (crops are watered by the snowmelt)' : ''}.</p>
     <div class="row" style="justify-content:flex-end"><button class="btn primary" data-act="cardnext" data-focus>Start the day</button></div></div>`);

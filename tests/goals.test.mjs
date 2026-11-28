@@ -482,4 +482,116 @@ export const tests = [
       await t.game('act', 'closeAll');
     },
   },
+  {
+    name: 'W1-S4-02 preserves.alt, repriced picnic, Ch 5 stand 3-stack +25% stocking, and Ch 3-4 Brass-Spout Jug',
+    viewports: ['desktop'],
+    async run(t) {
+      // 1. r.alt crafting & preserves expanded to Ch 3, 4, 6 (tomato in Ch 3/4, blueberry in Ch 6) + UI shows alternatives.
+      await chapter(t, 3, { at: 'farmDoor', time: 600 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'tomato', n: 4 }] });
+      t.equal(await t.game('act', 'canCraft', 'preserves'), true, 'Ch 3 canCraft preserves via tomato r.alt');
+      await t.game('scene', 'inventory');
+      await click(t, 'invtab', 'craft');
+      const craftTxt = await t.page.textContent('#screen');
+      t.expect(/Preserves/.test(craftTxt) && /3 strawberry/.test(craftTxt) && /4 tomato/.test(craftTxt) && /3 blueberries/.test(craftTxt), 'Crafting UI shows preserves r.alt variants');
+      await click(t, 'craft', 'preserves');
+      let s = await t.state();
+      t.equal(s.inv.find((i) => i.id === 'preserves')?.n, 1, 'Ch 3 crafted preserves from 4 tomatoes');
+      t.expect(!s.inv.some((i) => i.id === 'tomato'), 'tomatoes consumed by r.alt craft');
+      await t.game('act', 'closeAll');
+
+      await chapter(t, 4);
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'tomato', n: 4 }] });
+      t.equal(await t.game('act', 'craft', 'preserves'), true, 'Ch 4 crafts preserves via tomato r.alt');
+      t.equal((await t.state()).inv.find((i) => i.id === 'preserves')?.n, 1, 'Ch 4 preserves added');
+
+      await chapter(t, 6);
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'blueberry', n: 3 }] });
+      t.equal(await t.game('act', 'craft', 'preserves'), true, 'Ch 6 crafts preserves via blueberry r.alt');
+      t.equal((await t.state()).inv.find((i) => i.id === 'preserves')?.n, 1, 'Ch 6 preserves added');
+
+      // 2. Picnic lunch repriced to $280 / +85 energy (positive artisan margin over $219 raw).
+      await chapter(t, 5, { money: 100 });
+      await t.game('setState', { energy: 10, inv: [{ id: 'hoe' }, { id: 'egg', n: 2 }, { id: 'sweetcorn', n: 2 }, { id: 'watermelon', n: 2 }] });
+      t.equal(await t.game('act', 'craft', 'picnic'), true, 'Ch 5 crafts first picnic');
+      t.equal(await t.game('act', 'craft', 'picnic'), true, 'Ch 5 crafts second picnic');
+      await t.game('act', 'eat', 'picnic');
+      s = await t.state();
+      t.equal(s.energy, 95, 'eating picnic restores +85 energy (10 -> 95)');
+      await t.game('act', 'sell', 'picnic', 1);
+      s = await t.state();
+      t.equal(s.money, 380, 'selling picnic pays $280 (100 -> 380)');
+
+      // 3. Ch 5 Roadside Stand: stock up to 3 produce/artisan stacks for +25% overnight markup atop $40 base floor.
+      await chapter(t, 5, { money: 500 });
+      await t.game('setState', {
+        inv: [
+          { id: 'hoe' }, { id: 'stand', n: 1 },
+          { id: 'watermelon', n: 2 }, { id: 'picnic', n: 1 }, { id: 'egg', n: 3 }, { id: 'sweetcorn', n: 2 },
+        ],
+      });
+      await t.game('act', 'teleport', 19, 15, 'up');
+      await t.game('act', 'selectItem', 'stand');
+      await t.game('act', 'use');
+      await t.game('act', 'closeAll');
+      t.equal(await t.game('act', 'describe'), 'Stock roadside stand', 'stand prompt advertises stocking');
+      await t.game('act', 'interact');
+      s = await t.state();
+      t.equal(s.modal, 'stand', 'interacting with placed stand opens stand modal');
+      await click(t, 'standadd', 2); // watermelon x2 -> 2 * round(115 * 1.25) = 2 * 144 = 288
+      await click(t, 'standadd', 3); // picnic x1 -> round(280 * 1.25) = 350
+      await click(t, 'standadd', 4); // egg x3 -> 3 * round(30 * 1.25) = 3 * 38 = 114
+      s = await t.state();
+      t.equal(s.standStock.length, 3, '3 produce/artisan stacks stocked on stand');
+      await t.shot('66b-stand-modal');
+      await t.checkLayout();
+      // 4th distinct stack is refused cleanly.
+      t.equal(await t.game('act', 'stockStand', 'sweetcorn'), false, '4th stack refused when stand holds 3 stacks');
+      await t.game('act', 'closeAll');
+      const preMoney = (await t.state()).money;
+      await t.game('act', 'sleepSkip');
+      s = await t.state();
+      const expectedSales = 2 * Math.round(115 * 1.25) + Math.round(280 * 1.25) + 3 * Math.round(30 * 1.25);
+      t.equal(s.summary.rent, 40, 'stand preserves $40 base cash-box floor');
+      t.equal(s.summary.standSales, expectedSales, `stand pays +25% markup ($${expectedSales}) overnight`);
+      t.equal(s.money, preMoney + 40 + expectedSales, 'money receives $40 base + +25% stand sales');
+      t.equal(s.standStock.length, 0, 'stand stock clears after overnight sale');
+
+      // 4. Ch 3-4 Brass-Spout Watering Jug ($350 upgrade, 2 tiles ahead for 2E, persists across eras, distinct from Ch 5 3-tile tiller).
+      await chapter(t, 2, { at: 'store', time: 600 });
+      t.expect(!(await t.game('act', 'shopList')).some((e) => e.id === 'brassjug'), 'Ch 2 shop does not sell brassjug');
+      await chapter(t, 3, { at: 'store', time: 600, money: 1000 });
+      t.expect((await t.game('act', 'shopList')).some((e) => e.id === 'brassjug' && e.price === 350), 'Ch 3 shop offers Brass-spout watering jug for $350');
+      await t.game('act', 'face', 'up');
+      await t.game('act', 'interact');
+      await click(t, 'buy', 'brassjug|1');
+      s = await t.state();
+      t.equal(s.flags.brassJug, true, 'buying brassjug sets S.flags.brassJug');
+      t.equal(s.money, 650, 'brassjug costs $350');
+      t.expect(!(await t.game('act', 'shopList')).some((e) => e.id === 'brassjug'), 'brassjug disappears from shop once owned');
+      await t.game('act', 'closeAll');
+      // Water 2 dry tilled tiles ahead in one pour for 2 energy and 2 water.
+      await t.game('setState', { energy: 100, jug: 20, soil: { '6,18': 1, '6,19': 1, '6,20': 1 } });
+      await t.game('act', 'teleport', 6, 17, 'down');
+      await t.game('act', 'select', 1);
+      t.equal(await t.game('act', 'describe'), 'Water 2 tiles', 'Brass-spout jug prompt shows Water 2 tiles');
+      await t.game('act', 'render');
+      const previewCount = await t.page.evaluate(() => (window.__vovScene.R.lastTargetTiles || []).length);
+      t.equal(previewCount, 2, 'Brass-spout jug previews 2 tiles ahead');
+      await t.game('act', 'use');
+      s = await t.state();
+      t.equal(s.soil['6,18'], 2, 'tile 1 watered');
+      t.equal(s.soil['6,19'], 2, 'tile 2 watered');
+      t.equal(s.soil['6,20'], 1, 'tile 3 untouched (distinct from 3-tile tiller)');
+      t.equal(s.energy, 98, 'watering 2 tiles spends 2 energy');
+      t.equal(s.jug, 18, 'watering 2 tiles uses 2 jug water');
+      // Single dry tile ahead spends only 1 energy & 1 water.
+      await t.game('act', 'teleport', 6, 19, 'down');
+      await t.game('act', 'use');
+      s = await t.state();
+      t.equal(s.soil['6,20'], 2, 'single remaining dry tile watered');
+      t.equal(s.energy, 97, 'watering 1 tile spends 1 energy');
+      t.equal(s.jug, 17, 'watering 1 tile uses 1 jug water');
+    },
+  },
 ];
