@@ -18,13 +18,40 @@ export const migrations = {
   },
 };
 
+export class NewerSaveError extends Error {
+  constructor(v) {
+    super(`save is from a newer version (v${v} > v${VERSION})`);
+    this.name = 'NewerSaveError';
+    this.code = 'NEWER_VERSION';
+    this.newerVersion = true;
+    this.futureVersion = true;
+    this.v = v;
+  }
+}
+
+export function inspectVersion(text) {
+  try {
+    const o = JSON.parse(text);
+    if (!o || typeof o !== 'object') return null;
+    const envV = typeof o.v === 'number' ? o.v : null;
+    const raw = o.state && typeof o.state === 'object' ? o.state : o;
+    const stateV = typeof raw.v === 'number' ? raw.v : null;
+    const maxV = Math.max(envV ?? 0, stateV ?? 0);
+    return { v: maxV, newerVersion: maxV > VERSION, futureVersion: maxV > VERSION };
+  } catch {
+    return null;
+  }
+}
+
 export function serialize(S) {
   return JSON.stringify({ v: VERSION, savedAt: Date.now(), state: S });
 }
 
 export function migrate(state) {
+  if (!state || typeof state !== 'object') throw new Error('bad save state');
   let s = state;
   let v = s.v ?? 0;
+  if (typeof v === 'number' && v > VERSION) throw new NewerSaveError(v);
   while (v < VERSION) {
     if (!migrations[v]) throw new Error('no migration from v' + v);
     s = migrations[v](s); v = s.v;
@@ -34,7 +61,12 @@ export function migrate(state) {
 
 export function parse(text) {
   const o = JSON.parse(text);
-  const s = migrate(o.state || o);
+  const envV = o && typeof o === 'object' && typeof o.v === 'number' ? o.v : null;
+  const raw = o && typeof o === 'object' && o.state ? o.state : o;
+  const stateV = raw && typeof raw === 'object' && typeof raw.v === 'number' ? raw.v : null;
+  const maxV = Math.max(envV ?? 0, stateV ?? 0);
+  if (maxV > VERSION) throw new NewerSaveError(maxV);
+  const s = migrate(raw);
   validate(s);
   return s;
 }

@@ -97,4 +97,77 @@ export const tests = [
       t.equal(a, b, 'same seed and same inputs give the same state');
     },
   },
+  {
+    name: 'newer-version save lock and cross-tab guard',
+    async run(t) {
+      // Seed a save written by a newer game version (v: 99) and reload.
+      const rawV99 = JSON.stringify({
+        v: 99,
+        savedAt: 1700000000000,
+        state: { v: 99, seed: 7, ch: 3, day: 12, time: 480, money: 5432, energy: 90, player: { x: 10, y: 12, face: 'down' }, inv: [], soil: {}, crops: {}, objs: {}, npcs: {}, quests: {} },
+      });
+      await t.page.evaluate((raw) => localStorage.setItem('vov-farm-save', raw), rawV99);
+      await t.reload();
+      let s = await t.state();
+      t.equal(s.scene, 'title', 'lands on title with v:99 save present');
+      t.equal(s.saveReadOnly, true, 'v:99 save latches saveReadOnly');
+      t.equal(s.saveReadOnlyReason, 'newer-version', 'read-only reason is newer-version');
+      t.expect(await t.page.$('.title-menu button[disabled]'), 'Continue disabled for unreadable v:99 save');
+      const titleTxt = await t.page.textContent('#screen');
+      t.expect(/newer version/i.test(titleTxt) && /will not overwrite/i.test(titleTxt), `title shows newer-version notice (${titleTxt.slice(0, 120)})`);
+      await t.checkLayout();
+      await t.shot('68-newer-save-title');
+
+      // Direct parse/loadRaw rejects v:99 with a typed error message.
+      const rawErr = await t.game('act', 'loadRaw', rawV99);
+      t.expect(typeof rawErr === 'string' && /99|newer version/i.test(rawErr), `loadRaw rejects v:99 (${rawErr})`);
+
+      // Playing a new game, sleeping, opening pause, attempting manual save, and quitting to title must NEVER overwrite SAVE_KEY.
+      await t.game('newGame', { seed: 42 });
+      s = await t.state();
+      t.expect(s.toasts.some((x) => /newer version/i.test(x)), 'toast announces newer-version read-only mode on new game');
+      await t.game('setState', { money: 123 });
+      await t.game('act', 'sleepSkip');
+      await t.game('scene', 'pause');
+      t.expect(await t.page.$('[data-act="save"][disabled]'), 'Pause Save button disabled in read-only mode');
+      const pauseTxt = await t.page.textContent('#screen');
+      t.expect(/newer version/i.test(pauseTxt) && /will not overwrite/i.test(pauseTxt), 'Pause panel displays newer-version notice');
+      await t.checkLayout();
+      await t.shot('68b-newer-save-pause');
+      const saved = await t.game('act', 'save');
+      t.equal(saved, false, 'manual save returns false when read-only');
+      await t.game('scene', 'title');
+      const afterV99 = await t.page.evaluate(() => localStorage.getItem('vov-farm-save'));
+      t.equal(afterV99, rawV99, 'v:99 save payload remains byte-for-byte untouched');
+
+      // Part 2: Cross-tab storage event overwrite guard.
+      await t.page.evaluate(() => localStorage.removeItem('vov-farm-save'));
+      await t.reload();
+      await t.game('newGame', { seed: 12 });
+      await t.game('setState', { money: 321 });
+      await t.game('act', 'sleepSkip');
+      s = await t.state();
+      t.equal(s.saveReadOnly, false, 'fresh session is writable before cross-tab update');
+      const otherRaw = await t.page.evaluate(() => {
+        const cur = JSON.parse(localStorage.getItem('vov-farm-save'));
+        cur.state.money = 8888;
+        const txt = JSON.stringify(cur);
+        localStorage.setItem('vov-farm-save', txt);
+        window.dispatchEvent(new StorageEvent('storage', { key: 'vov-farm-save', newValue: txt }));
+        return txt;
+      });
+      await t.waitFrames(2);
+      s = await t.state();
+      t.equal(s.saveReadOnly, true, 'cross-tab storage event latches saveReadOnly');
+      t.equal(s.saveReadOnlyReason, 'other-tab', 'read-only reason is other-tab');
+      t.expect(s.toasts.some((x) => /Another tab/i.test(x)), 'toast warns about cross-tab update');
+      await t.game('setState', { money: 111 });
+      await t.game('act', 'sleepSkip');
+      t.equal(await t.game('act', 'save'), false, 'save blocked after cross-tab update');
+      await t.game('scene', 'title');
+      const afterTab = await t.page.evaluate(() => localStorage.getItem('vov-farm-save'));
+      t.equal(afterTab, otherRaw, 'other tab save remains untouched after sleep and quit-to-title');
+      await t.page.evaluate(() => localStorage.removeItem('vov-farm-save'));
+    },
+  },
 ];

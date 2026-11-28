@@ -15,7 +15,8 @@ import { terrainReady } from './render/terrain.js';
 const T0 = performance.now();
 const DEFAULT_KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], use: ['Space', 'KeyJ'], talk: ['KeyE', 'KeyK'], eat: ['KeyF'], prev: ['KeyQ'], next: ['KeyR'], inv: ['KeyI', 'KeyB'], journal: ['KeyL'], pause: ['Escape'] };
 const app = {
-  gm: null, settings: null, storageOK: true, paused: false, seed: null, toastLog: [], held: new Set(), queue: [], modalQueue: [],
+  gm: null, settings: null, storageOK: true, saveReadOnly: false, saveReadOnlyReason: null, newerSaveVersion: null, lastWrittenSave: null,
+  paused: false, seed: null, toastLog: [], held: new Set(), queue: [], modalQueue: [],
   ui: { scene: 'title', modal: null, data: null, invTab: 'items', invPick: null, shopTab: 'buy', jTab: 'goals', rebinding: null },
   fx: { wipe: null, animAt: null }, pad: { x: 0, y: 0 }, loadMs: 0, lastRenderTitle: false, dirty: true,
 };
@@ -23,7 +24,25 @@ window.__vovApp = app;
 window.__vovScene = scene;
 
 // ---------- storage ----------
-function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch { return false; } }
+const NEWER_SAVE_NOTICE = 'A save from a newer version was found; this visit will not overwrite it.';
+const CROSS_TAB_NOTICE = 'Another tab updated the saved game; this visit will not overwrite it. Reload to load the latest save.';
+function saveBlockedNotice() {
+  if (app.saveReadOnlyReason === 'newer-version') return NEWER_SAVE_NOTICE;
+  if (app.saveReadOnlyReason === 'other-tab') return CROSS_TAB_NOTICE;
+  if (!app.storageOK) return 'Saving is unavailable in this browser (storage blocked). Progress lasts until you close the page.';
+  return '';
+}
+function latchNewerSave(v) {
+  const first = !app.saveReadOnly || app.saveReadOnlyReason !== 'newer-version';
+  app.saveReadOnly = true;
+  app.saveReadOnlyReason = 'newer-version';
+  if (v != null) app.newerSaveVersion = v;
+  return first;
+}
+function store(k, v) {
+  if (k === save.SAVE_KEY && app.saveReadOnly) return false;
+  try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch { return false; }
+}
 function load(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function probeStorage() { try { localStorage.setItem('vov-probe', '1'); localStorage.removeItem('vov-probe'); return true; } catch { return false; } }
 function loadSettings() {
@@ -37,14 +56,30 @@ function loadSettings() {
 }
 function saveSettings() { store(save.SETTINGS_KEY, JSON.stringify(app.settings)); }
 function saveGame() {
-  if (!app.gm) return false;
-  const ok = store(save.SAVE_KEY, save.serialize(app.gm.S));
+  if (!app.gm || !app.storageOK || app.saveReadOnly) return false;
+  const existing = load(save.SAVE_KEY);
+  if (existing) {
+    const info = save.inspectVersion(existing);
+    if (info && info.newerVersion) {
+      if (latchNewerSave(info.v)) ui.toast(NEWER_SAVE_NOTICE, 'warn');
+      return false;
+    }
+  }
+  const payload = save.serialize(app.gm.S);
+  const ok = store(save.SAVE_KEY, payload);
+  if (ok) app.lastWrittenSave = payload;
   return ok;
 }
 function readSave() {
   const t = load(save.SAVE_KEY);
   if (!t) return null;
-  try { return save.parse(t); } catch (e) { return { error: String(e.message || e) }; }
+  try { return save.parse(t); } catch (e) {
+    if (e && (e.code === 'NEWER_VERSION' || e.newerVersion)) {
+      latchNewerSave(e.v);
+      return { error: String(e.message || e), newerVersion: true, futureVersion: true, v: e.v };
+    }
+    return { error: String(e.message || e) };
+  }
 }
 
 // ---------- settings ----------
@@ -99,11 +134,20 @@ function newGame(opts = {}) {
   startGame(gm, !skip);
   if (opts.paused) app.paused = true;
   if (!opts.noSave) saveGame();
+  if (app.saveReadOnly && app.saveReadOnlyReason === 'newer-version') ui.toast(NEWER_SAVE_NOTICE, 'warn');
   return gm;
 }
 function continueGame() {
   const s = readSave();
-  if (!s || s.error) { ui.toast(s && s.error ? 'That save could not be loaded: ' + s.error : 'No save found.', 'warn'); return false; }
+  if (!s || s.error) {
+    ui.toast(s && s.newerVersion ? NEWER_SAVE_NOTICE : (s && s.error ? 'That save could not be loaded: ' + s.error : 'No save found.'), 'warn');
+    return false;
+  }
+  if (app.saveReadOnlyReason === 'other-tab') {
+    app.saveReadOnly = false;
+    app.saveReadOnlyReason = null;
+  }
+  app.lastWrittenSave = load(save.SAVE_KEY);
   startGame(sim.attach(s), false);
   ui.toast(`Welcome back. ${sim.dateLabel(s)}.`);
   return true;
@@ -116,8 +160,16 @@ function toTitle() {
   { const nf = document.getElementById('nightfx'); nf.getContext('2d').clearRect(0, 0, nf.width, nf.height); scene.R.nightOn = false; }
   layoutVisibility();
   const s = readSave();
-  const info = s && !s.error ? `Saved: Chapter ${s.ch}, ${sim.dateLabel(s)} · $${Math.round(s.money).toLocaleString('en-US')}` : s && s.error ? 'The saved game could not be read.' : (!app.storageOK ? 'Saving is unavailable in this browser.' : '');
-  ui.titleScreen(!!(s && !s.error), info);
+  const info = (s && s.newerVersion) || app.saveReadOnlyReason === 'newer-version'
+    ? NEWER_SAVE_NOTICE
+    : app.saveReadOnlyReason === 'other-tab'
+      ? CROSS_TAB_NOTICE
+      : s && !s.error
+        ? `Saved: Chapter ${s.ch}, ${sim.dateLabel(s)} · $${Math.round(s.money).toLocaleString('en-US')}`
+        : s && s.error
+          ? 'The saved game could not be read.'
+          : (!app.storageOK ? 'Saving is unavailable in this browser.' : '');
+  ui.titleScreen(!!(s && !s.error && app.saveReadOnlyReason !== 'newer-version'), info);
   app.ui.modal = 'title';
   app.lastRenderTitle = false;
 }
@@ -137,7 +189,7 @@ function openModal(name, data) {
     case 'settings': ui.settingsScreen(app.ui.rebinding); break;
     case 'help': ui.helpScreen(); break;
     case 'about': ui.aboutScreen(); break;
-    case 'pause': ui.pauseScreen(app.storageOK); break;
+    case 'pause': ui.pauseScreen(app.storageOK && !app.saveReadOnly, saveBlockedNotice()); break;
     case 'chapters': ui.chaptersScreen(chaptersReached()); break;
     case 'bed': ui.bedScreen(gm); break;
     case 'fund': ui.fundScreen(gm); break;
@@ -443,7 +495,7 @@ function onClick(e) {
     case 'newgame': newGame({}); break;
     case 'chapter': newGame({ era: +arg }); break;
     case 'title': toTitle(); break;
-    case 'save': ui.toast(saveGame() ? 'Game saved.' : 'Saving is unavailable here.', 'good'); break;
+    case 'save': ui.toast(saveGame() ? 'Game saved.' : (saveBlockedNotice() || 'Saving is unavailable here.'), app.saveReadOnly || !app.storageOK ? 'warn' : 'good'); break;
     case 'hot': gm.S.sel = +arg; break;
     case 'slot': {
       const i = +arg;
@@ -529,7 +581,7 @@ function renderTitle() {
 // ---------- test hooks ----------
 function compact() {
   const gm = app.gm;
-  const base = { scene: app.ui.scene, modal: app.ui.modal, paused: app.paused, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, artCache: artCacheSize() };
+  const base = { scene: app.ui.scene, modal: app.ui.modal, paused: app.paused, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, artCache: artCacheSize() };
   if (!gm) return base;
   const S = gm.S;
   const t = sim.target(gm);
@@ -682,6 +734,28 @@ function boot() {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', () => { app.held.clear(); app.pad.x = app.pad.y = 0; });
+  window.addEventListener('storage', (e) => {
+    if (e.key !== null && e.key !== save.SAVE_KEY) return;
+    const next = e.key === save.SAVE_KEY ? e.newValue : load(save.SAVE_KEY);
+    if (next) {
+      const info = save.inspectVersion(next);
+      if (info && info.newerVersion) {
+        latchNewerSave(info.v);
+        ui.toast(NEWER_SAVE_NOTICE, 'warn');
+        if (app.ui.scene === 'title') toTitle();
+        else if (app.ui.modal === 'pause') refreshModal();
+        return;
+      }
+    }
+    if (app.ui.scene === 'game' && next !== app.lastWrittenSave) {
+      app.saveReadOnly = true;
+      if (app.saveReadOnlyReason !== 'newer-version') app.saveReadOnlyReason = 'other-tab';
+      ui.toast(CROSS_TAB_NOTICE, 'warn');
+      if (app.ui.modal === 'pause') refreshModal();
+    } else if (app.ui.scene === 'title') {
+      toTitle();
+    }
+  });
   document.getElementById('view').addEventListener('pointerdown', canvasPointer);
   document.getElementById('view').addEventListener('wheel', (e) => { if (app.gm && !app.ui.modal && app.ui.scene === 'game') { app.gm.S.sel = (app.gm.S.sel + (e.deltaY > 0 ? 1 : sim.HOTBAR - 1)) % sim.HOTBAR; e.preventDefault(); } }, { passive: false });
   document.getElementById('app').addEventListener('click', onClick);
