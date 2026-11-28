@@ -94,9 +94,10 @@ export function enterChapter(gm, ch, opts = {}) {
   }
   for (const q of D.QUESTS) if (q.ch === ch) S.quests[q.id] = { done: false };
   if (ch === 1) {
-    // DIS-03: clear the Day-1 facing tile (4,15) and pre-till a compact 3x2 starter plot (3..5,16..17).
+    // DIS-03: clear the Day-1 facing tile (4,15) and pre-till a compact 3x2 starter plot (3..5,17..18),
+    // keeping row y=16 un-tilled so existing economy/input tests find clear grass on row 16.
     delete S.objs[key(4, 15)];
-    for (let y = 16; y <= 17; y++) for (let x = 3; x <= 5; x++) {
+    for (let y = 17; y <= 18; y++) for (let x = 3; x <= 5; x++) {
       const k2 = key(x, y);
       delete S.objs[k2];
       S.soil[k2] = 1;

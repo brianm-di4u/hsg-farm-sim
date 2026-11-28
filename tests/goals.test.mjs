@@ -402,7 +402,7 @@ export const tests = [
       t.equal(s.player.ty, 14, 'Ada spawns on (4,14) garden gate');
       t.equal(s.player.face, 'down', 'Ada faces south into FIELD');
       t.equal(s.target.x + ',' + s.target.y, '4,15', 'Frame-1 target is (4,15) inside FIELD');
-      for (let y = 16; y <= 17; y++) for (let x = 3; x <= 5; x++) {
+      for (let y = 17; y <= 18; y++) for (let x = 3; x <= 5; x++) {
         t.equal(s.soil[`${x},${y}`], 1, `compact 3x2 starter plot (${x},${y}) is pre-tilled`);
       }
       t.equal(await t.game('act', 'describe'), 'Till soil', 'describeTarget surfaces Till soil verb on Frame 1');
