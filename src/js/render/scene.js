@@ -30,10 +30,11 @@ export function resize() {
   const c = R.canvas;
   if (PX.on) return resizePixel(c);
   R.cssW = c.clientWidth || window.innerWidth; R.cssH = c.clientHeight || window.innerHeight;
+  const shortSide = Math.min(R.cssW, R.cssH);
+  R.mobile = R.cssW < 700 || shortSide < 520;
   // Phones get a 1.5× canvas: sharp enough for 34 px tiles, 44% fewer pixels to fill each frame.
-  R.dpr = Math.min(R.cssW < 700 ? 1.5 : 2, window.devicePixelRatio || 1);
+  R.dpr = Math.min(R.mobile ? 1.5 : 2, window.devicePixelRatio || 1);
   c.width = Math.round(R.cssW * R.dpr); c.height = Math.round(R.cssH * R.dpr);
-  R.mobile = R.cssW < 700;
   // Desktop is zoomed in (the review found the old 44 px view too far out); phones keep a close view.
   const ts = R.mobile ? 38 : (R.cssW >= 1100 ? 64 : 56);
   if (ts !== R.ts || Math.round(ts * R.dpr) !== R.u) {
@@ -42,7 +43,7 @@ export function resize() {
     R.cu = Math.min(R.u, Math.round(ts * 1.5));
     R.chunks.clear(); clearArt();
   }
-  R.offsetY = R.mobile ? -R.cssH * 0.1 : 0;
+  R.offsetY = R.mobile && R.cssH >= R.cssW ? -R.cssH * 0.1 : 0;
   R.night = null;
 }
 // Pixel style. The view canvas holds one pixel per art pixel (R.u = PX.T per tile) and the browser scales it up
@@ -54,7 +55,8 @@ export function resize() {
 function resizePixel(c) {
   R.cssW = window.innerWidth; R.cssH = window.innerHeight;
   const dpr = window.devicePixelRatio || 1, T = PX.T;
-  R.mobile = R.cssW < 700;
+  const shortSide = Math.min(R.cssW, R.cssH);
+  R.mobile = R.cssW < 700 || shortSide < 520;
   const target = R.mobile ? 34 : (R.cssW >= 1100 ? 64 : 56);
   let k = Math.max(1, Math.round(target * dpr / T));
   while (T * k / dpr < 30) k++;
@@ -66,7 +68,7 @@ function resizePixel(c) {
   R.k = k; R.dpr = dpr / k;
   updateUiFont(R.textScale);
   if (T !== R.u || R.ts !== T * k / dpr) { R.ts = T * k / dpr; R.u = R.cu = T; R.chunks.clear(); R.bakedKey = null; clearArt(); }
-  R.offsetY = R.mobile ? -R.cssH * 0.1 : 0;
+  R.offsetY = R.mobile && R.cssH >= R.cssW ? -R.cssH * 0.1 : 0;
   R.night = null;
 }
 // UI typography scale: honors app.settings.text (1 / 1.25 / 1.5) across both Simple and Pixel modes without

@@ -113,10 +113,11 @@ function applySettings() {
 }
 function layoutVisibility() {
   const g = app.ui.scene === 'game';
+  const modalOpen = !!app.ui.modal;
   document.getElementById('hud').hidden = !g;
-  document.getElementById('hotbar').hidden = !g;
-  document.getElementById('touch').hidden = !(g && touchWanted());
-  if (!g) document.getElementById('prompt').hidden = true;
+  document.getElementById('hotbar').hidden = !g || modalOpen;
+  document.getElementById('touch').hidden = !(g && !modalOpen && touchWanted());
+  if (!g || modalOpen) document.getElementById('prompt').hidden = true;
 }
 
 // ---------- game lifecycle ----------
@@ -192,7 +193,7 @@ function openModal(name, data) {
   const gm = app.gm;
   app.ui.modal = name; app.ui.data = data ?? null;
   app.held.clear(); app.pad.x = app.pad.y = 0;
-  document.getElementById('prompt').hidden = true;
+  layoutVisibility();
   switch (name) {
     case 'inventory': ui.inventoryScreen(gm, app.ui.invTab, app.ui.invPick); break;
     case 'journal': ui.journalScreen(gm, app.ui.jTab); break;
@@ -225,7 +226,8 @@ function closeModal(all) {
   const was = app.ui.modal;
   app.ui.modal = null; app.ui.data = null; app.ui.invPick = null; app.ui.rebinding = null;
   if (!all && app.modalQueue.length) { const next = app.modalQueue.shift(); next(); return; }
-  if (!all && app.ui.scene === 'title' && was !== 'title') toTitle();
+  if (!all && app.ui.scene === 'title' && was !== 'title') { toTitle(); app.dirty = true; return; }
+  layoutVisibility();
   app.dirty = true;
 }
 function queueModal(fn) { if (app.ui.modal) app.modalQueue.push(fn); else fn(); }
