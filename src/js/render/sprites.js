@@ -239,12 +239,15 @@ export function composePx(imgs, look, skinHex, face, frame, cw, ch, perDir = 7) 
       g.fillRect(cx + 10, 18, 3, 9);
       g.fillRect(cx + 9, 26, 4, 10);
       g.fillRect(cx + 10, 36, 2, 2);
-      g.fillStyle = hrp[1];
-      g.fillRect(cx + 10, 19, 2, 8);
-      g.fillRect(cx + 10, 27, 2, 8);
+      // Lit like the crown (mostly highlight, base shade on the far side, shadow only at the edges), so the lock
+      // reads as the same hair falling forward rather than a dark bar beside the cheek.
       g.fillStyle = hrp[2];
-      g.fillRect(cx + 11, 20, 1, 5);
-      g.fillRect(cx + 11, 28, 1, 4);
+      g.fillRect(cx + 10, 18, 3, 8);
+      g.fillRect(cx + 10, 26, 3, 9);
+      g.fillRect(cx + 10, 36, 2, 1);
+      g.fillStyle = hrp[1];
+      g.fillRect(cx + 12, 20, 1, 6);
+      g.fillRect(cx + 12, 28, 1, 6);
     }
     if (look.ribbonColor) {
       const rrp = ramp(look.ribbonColor, muted);

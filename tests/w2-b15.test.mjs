@@ -74,7 +74,7 @@ export const tests = [
           const i = (y * c.width + x) * 4;
           if (d[i + 3] < 200) continue;
           const r = d[i], g = d[i + 1], b = d[i + 2];
-          if (r >= 25 && r <= 125 && g >= 16 && g <= 95 && b >= 10 && b <= 65 && r >= b + 6) shoulderHairPx++;
+          if (r >= 25 && r <= 160 && g >= 16 && g <= 130 && b >= 10 && b <= 90 && r >= b + 6) shoulderHairPx++; // June's hair ramp: #281510 / #3b2a1c / #8e7348
         }
         return { ok: true, coralBowPx, shoulderHairPx };
       });
