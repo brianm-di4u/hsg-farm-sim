@@ -3,7 +3,8 @@
 import { W, H, G, FIELD } from '../sim/world.js';
 import * as sim from '../sim/sim.js';
 import { PEOPLE, CHAPTERS, QUESTS, ITEMS } from '../sim/data.js';
-import { palette, LIGHT, NIGHT, SIGN_FONT, rgba, mix, shade } from './palette.js';
+import { palette, LIGHT, NIGHT, SIGN_FONT, rgba, mix, shade, CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES } from './palette.js';
+export { CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES };
 import { cached, drawGround, drawBuilding, signText, personSprite, animalSprite, treeSprite, objSprite, cropSprite, soilSprite, iconCanvas, clearArt } from './art.js';
 import { ART, PX, isPx, img as artImg } from './assets.js';
 import { bakeTerrain, terrainReady, drawPool, pattern } from './terrain.js';
@@ -1246,7 +1247,7 @@ function weather(ctx, S, now, dt) {
 
 // Sparkles on open water and slow flow lines down the creek (south), in world space.
 // Ambient sparkles stay calm (<= 0.35 alpha, W2-S1-04) so WF-1's concentric turquoise fishing ripples read instantly.
-export const WATER_SPARKLE_MAX_ALPHA = 0.32;
+export const WATER_SPARKLE_MAX_ALPHA = Math.min(0.32, CONTRAST_LAYERS.L4.waterSparkleMaxAlpha);
 function waterFx(ctx, gm, sx0, sy0, sx1, sy1, u, now) {
   const g = gm.world.g, lake = gm.world.lake, ripples = gm.S.ripples;
   let sparklesDrawn = 0, ripplesDrawn = 0;

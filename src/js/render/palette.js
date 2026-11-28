@@ -78,3 +78,81 @@ export const LIGHT = {
   neon: { col: '#ff6070', r: 2.6, alt: '#4fc3ff' }, sodium: { col: '#ffb040', r: 3.0 }, led: { col: '#d6e4ff', r: 3.4 },
 };
 export const NIGHT = { 1: '#0a1020', 2: '#0d1224', 3: '#101428', 4: '#14121f', 5: '#0e1630', 6: '#0a1a30' };
+
+// WF-2 Locked 5-Layer Visual Contrast Budget (L1-L5) & 5-Semantic Dual-Encoding Ledger (W2-S1-06, hsar-web #6).
+// Governs Wave 2 renderer updates (scene.js, terrain.js, palette.js) and WF-3 Wave 3 art generation.
+export const CONTRAST_LAYERS = Object.freeze({
+  L1: Object.freeze({
+    name: 'Focal Actors & States',
+    valueRange: Object.freeze([0.12, 0.96]),
+    actorMidtoneMin: 0.42,
+    satMax: 0.85,
+    outlineMaxL: 0.18,
+    chibiMinCss: Object.freeze([30, 45]),
+  }),
+  L2: Object.freeze({
+    name: 'Interactive Props & Active Doors',
+    valueRange: Object.freeze([0.18, 0.86]),
+    satMax: 0.62,
+    outlineMaxL: 0.18,
+    closedStoreCol: '#484E56',
+  }),
+  L3: Object.freeze({
+    name: 'Backdrop Facades & Townsfolk',
+    valueRange: Object.freeze([0.24, 0.78]),
+    satMax: 0.42,
+    hydrantMaxS: 0.45,
+    townsfolkOutlineL: Object.freeze([0.20, 0.25]),
+  }),
+  L4: Object.freeze({
+    name: 'Ground & Areas of Rest',
+    valueRange: Object.freeze([0.30, 0.66]),
+    satMax: 0.36,
+    fieldHeadlandAlpha: 0.24,
+    fieldStripeAlpha: 0.13,
+    waterSparkleMaxAlpha: 0.35,
+  }),
+  L5: Object.freeze({
+    name: 'Atmosphere & UI Framing',
+    nightMaxAlpha: 0.75,
+    fogPocketTiles: 1.8,
+    washMaxAlpha: 0.28,
+    wcagMin: 4.5,
+  }),
+});
+
+export const SEMANTIC_ACCENTS = Object.freeze({
+  opportunity: Object.freeze({
+    col: '#F4C542', ink: '#1A1612',
+    shapes: Object.freeze(['!', '…', 'ring+star', 'door-beacon']),
+    role: 'Unseen quest !, fishing bite !, 7-9 art-px ripe ring+star badge, 5/5 farmhouse door beacon',
+  }),
+  ready: Object.freeze({
+    col: '#7EE88A', ink: '#142618',
+    shapes: Object.freeze(['✓', '♥', 'bracket']),
+    role: 'Time-gated deliverable quest ✓, open hearts-goal ♥ cue, valid target bracket',
+  }),
+  thermal: Object.freeze({
+    col: '#58E0FF', ink: '#1C4A5C',
+    shapes: Object.freeze(['concentric-2-ring', 'droplet+rim']),
+    role: 'Concentric fishing-ripple hotspots, watered-soil droplet + south rim, thermal soak basin',
+  }),
+  warning: Object.freeze({
+    col: '#E85A3A', ink: '#C8AE74',
+    shapes: Object.freeze(['slumped-stalk+x', 'amber-x-bracket', 'wilt-tag']),
+    role: 'Slumped dry-stalk wilted crop + x, invalid non-field hoe bracket, low-energy & 7-day wilt warnings',
+  }),
+  commerce: Object.freeze({
+    col: '#FFF2C2', accent: '#E8B84A', closed: '#484E56', heritage: '#7B7468',
+    shapes: Object.freeze(['trade-bracket+mat+lantern', 'bronze-wall-plaque']),
+    role: 'Class A active storefront fascia + open/closed lantern vs Class B recessed Bathhouse Row plaque',
+  }),
+});
+
+export const PROTECTED_SPIKES = Object.freeze({
+  decoNeon1931: Object.freeze({ club: '#FF4A6A', clubHours: '19:00-01:00', court: '#4FD8FF', radio: '#FFB040' }),
+  kodachrome1955: Object.freeze({ turquoise: '#3FBFB5', coral: '#F26B5B', scope: 'Drive-In & Motor Hotel only (off passive Bathhouse Row)' }),
+  vistas: Object.freeze(['vista-1', 'vista-2', 'vista-3', 'vista-4', 'vista-5', 'vista-6']),
+  eraFrames: Object.freeze(['stitch', 'grain', 'bead', 'double', 'chrome', 'led']),
+  hcHandoff: 'WF-5 W6-S5-06 (Pixel body.hc high-contrast CSS enforcement)',
+});

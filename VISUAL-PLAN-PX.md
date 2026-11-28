@@ -103,3 +103,22 @@ Simple vector fallback stays. Results, gaps and process notes: `VISUAL-REPORT.md
 - **Responsive Mobile Gate**: Both `resize()` and `resizePixel()` (`src/js/render/scene.js`) compute `shortSide = Math.min(R.cssW, R.cssH)` and set `R.mobile = R.cssW < 700 || shortSide < 520`.
 - **Landscape Phone Scale (`844×390`)**: Selects `32–36 CSS px/tile` (`32 px/tile` in Pixel mode = `12.19` vertical tiles; `34 px/tile` in Simple mode = `11.47` vertical tiles), keeping `R.offsetY = 0` and preserving `1×1.5`-tile chibi scale `>= 30×45 CSS px` (`CD-WF6-03`). Coordinates with WF-5's `@media (max-height: 500px)` single-row `#hud` and side-flanked `108 px` `#pad` / `54–62 px` `#abtns` around the `44 px` `#hotbar`.
 - **Portrait Phone Safe-Framing (`390×844`)**: Sets `R.offsetY = -R.cssH * 0.1` so Day-1 focal landmarks — cabin door `(4, 13)`, garden gate `(4, 14)`, Ada `(4.5, 14.9)`, target tile `(4, 15)`, staked `3×2` starter bed `(3..5, 17..18)`, east path `y=13`, and west Cold Spring spur `x=1` — sit cleanly inside the unobstructed center window between `#hud.bottom` and `#touch.top` (exported via `scene.SAFE_FRAME` / `scene.safeFrame()`).
+
+### 2. 5-Layer Visual Contrast Budget & 5-Semantic Dual-Encoding Ledger (`W2-S1-06`, `hsar-web` #6)
+Exported canonically as `CONTRAST_LAYERS`, `SEMANTIC_ACCENTS`, and `PROTECTED_SPIKES` in `src/js/render/palette.js` (and re-exported by `src/js/render/scene.js`):
+
+| Layer | Scope | Value (HSL L) | Saturation Cap | Outline & Lighting Ceiling |
+|---|---|---:|---:|---|
+| **L1 Focal Actors & States** | Player, named NPCs, ripe/wilted crops, fishing ripples, target brackets, quest bubbles, active door beacons | `12%–96%` (actors `>= 42%` midtone anchor) | `<= 85%` (semantic accents only) | Crisp `1 art-px` dark outline (`L <= 18%`); `>= 30×45 CSS px` phone chibi scale (`CD-WF6-03`). |
+| **L2 Interactive Props & Active Doors** | `bin`, `trough`, `chest`, `hut`, `stand`, `fund`, signs, Class A `store`/`tradeCamp`/Ch 2 `mill`, outcrops, crystals, rocks, blocking tufts | `18%–86%` | `<= 62%` | `1 art-px` outline + contact shadow; Class A active fascia + trade bracket + mat + open-hours lantern (`#484E56 CLOSED` after hours). |
+| **L3 Backdrop Facades & Townsfolk** | Passive Bathhouse Row & town facades, houses, render-only `townsfolk()`, street/yard props | `24%–78%` | `<= 42%` (Ch 5 hydrant `<= 45%`) | Passive Class B facades wear calm bronze/slate plaques; `townsfolk()` muted (`-14% S`, `20%–25% L` outline) and banned from cloning the active protagonist shirt hue. |
+| **L4 Ground & Areas of Rest** | `tex-grass`, `FIELD` mown rows, roads, plazas, tufa, creek/lake water | `30%–66%` | `<= 36%` | Zero dark-outlined `scatter()` in `FIELD`, `x<24`, lake banks, or snow; Ch 2–6 `fieldRows()` headland `0.24` / stripe `0.13` alpha; `waterFx()` sparkle alpha `<= 0.35`. |
+| **L5 Atmosphere & UI Framing** | `nightfx`, `todTint`, fog banks, weather, era 9-slice HUD/modals | Night capped `75%`; fog `1.8`-tile player pocket | Washes `<= 28%` alpha | Preserve `vista-1..6` and 6 era 9-slice frames (`CD-WF6-04`); WCAG `>= 4.5:1` text contrast. |
+
+- **5-Semantic Dual-Encoding Accents (Zero Color-Only Cues)**:
+  1. **Opportunity** (`#F4C542` / `#1A1612`): unseen `'!'` / met `'…'` bubbles, fishing bite `'!'`, `9×9 art-px` gold ring+star ripe badge, `5/5` golden farmhouse door beacon (`!S.finished`).
+  2. **Ready / Valid** (`#7EE88A` / `#142618`): time-gated deliverable `'✓'`, open hearts-goal `'♥'` cue, valid target bracket.
+  3. **Thermal & Water** (`#58E0FF` / `#1C4A5C`): concentric 2-ring pixel fishing-ripple hotspots, south-rim watered-soil droplet, soak basin.
+  4. **Warning / Wilt / Refusal** (`#E85A3A` / `#C8AE74`): slumped dry-stalk wilted crop + `'x'`, amber-`'x'` non-field hoe bracket, low-energy & 7-day wilt warnings.
+  5. **Active Commerce vs Heritage** (`#FFF2C2`/`#E8B84A` vs `#484E56` closed / `#7B7468` heritage): Class A storefront fascia + bracket + lantern vs Class B recessed bronze Bathhouse Row plaque.
+- **Protected Creative Spikes (`CD-WF6-04`, `CD-WF2-04`)**: `1931` Deco neon (`CLUB #FF4A6A` active `19:00–01:00`, `COURT #4FD8FF`, `RADIO #FFB040`), `1955` Kodachrome Drive-In/Motor Hotel (`#3FBFB5` / `#F26B5B`, removed from passive Bathhouse Row signboards), `vista-1..6.png`, and all six era-material 9-slice HUD borders (`stitch`, `grain`, `bead`, `double`, `chrome`, `led`). Pixel `body.hc` high-contrast CSS enforcement hands off cleanly to `WF-5` (`W6-S5-06`).

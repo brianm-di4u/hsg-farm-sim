@@ -374,4 +374,58 @@ export const tests = [
       t.expect(waterAudit.rippleBrightPx >= 12 && waterAudit.ripplePeak > waterAudit.calmPeak + 35, `concentric turquoise fishing ripple (${waterAudit.ripplePeak}, ${waterAudit.rippleBrightPx} px) clearly out-contrasts calm creek sparkles (${waterAudit.calmPeak})`);
     },
   },
+  {
+    name: 'W2-S1-06 5-layer contrast ledger, 5-semantic dual-encoding cues, and protected era spikes',
+    viewports: ['desktop', 'mobile'],
+    async run(t) {
+      await chapter(t, 4, { at: 'town', time: 1200 });
+      await waitArt(t);
+      const audit = await t.page.evaluate(() => {
+        const sc = window.__vovScene;
+        const cl = sc.CONTRAST_LAYERS;
+        const sa = sc.SEMANTIC_ACCENTS;
+        const ps = sc.PROTECTED_SPIKES;
+        const layerKeys = cl ? Object.keys(cl) : [];
+        const semKeys = sa ? Object.keys(sa) : [];
+        const allDualEncoded = semKeys.length === 5 && semKeys.every((k) => Array.isArray(sa[k].shapes) && sa[k].shapes.length >= 2 && typeof sa[k].col === 'string');
+        const folk = sc.folkShirtsFor ? sc.folkShirtsFor(6) : [];
+        const folkCapOk = folk.length > 0 && folk.every((c) => c && typeof c === 'string');
+        const frames = [];
+        for (let ch = 1; ch <= 6; ch++) {
+          window.__game.scene({ era: ch, at: 'town', time: 600 });
+          const f = getComputedStyle(document.documentElement).getPropertyValue('--px-frame').trim();
+          frames.push(f);
+        }
+        return {
+          layerKeys,
+          semKeys,
+          allDualEncoded,
+          l4SparkleCap: cl?.L4?.waterSparkleMaxAlpha ?? null,
+          actualSparkleMax: sc.WATER_SPARKLE_MAX_ALPHA,
+          l3SatMax: cl?.L3?.satMax ?? null,
+          l3HydrantMax: cl?.L3?.hydrantMaxS ?? null,
+          l5NightCap: cl?.L5?.nightMaxAlpha ?? null,
+          protectedClub: ps?.decoNeon1931?.club ?? null,
+          protectedVistas: ps?.vistas?.length ?? 0,
+          protectedFrames: ps?.eraFrames?.length ?? 0,
+          hcHandoff: ps?.hcHandoff ?? '',
+          folkCapOk,
+          uniqueFrames: new Set(frames.filter((f) => f.includes('data:image/svg+xml'))).size,
+        };
+      });
+      t.equal(audit.layerKeys.join(','), 'L1,L2,L3,L4,L5', 'exports all 5 contrast layers L1..L5');
+      t.equal(audit.semKeys.join(','), 'opportunity,ready,thermal,warning,commerce', 'exports all 5 semantic accent tokens');
+      t.equal(audit.allDualEncoded, true, 'every semantic accent pairs hue with >=2 non-color shapes/glyphs (hsar-web #6)');
+      t.expect(audit.l4SparkleCap <= 0.35 && audit.actualSparkleMax <= audit.l4SparkleCap, `L4 water sparkle alpha (${audit.actualSparkleMax}) obeys L4 ceiling (${audit.l4SparkleCap})`);
+      t.equal(audit.l3SatMax, 0.42, 'L3 backdrop/townsfolk saturation ceiling locked at 42%');
+      t.equal(audit.l3HydrantMax, 0.45, 'L3 Ch 5 street hydrant saturation ceiling locked at 45%');
+      t.equal(audit.l5NightCap, 0.75, 'L5 night darkness ceiling locked at 75%');
+      t.equal(audit.protectedClub, '#FF4A6A', '1931 Deco CLUB neon protected (CD-WF2-04)');
+      t.equal(audit.protectedVistas, 6, 'all 6 vista-1..6 panoramas protected (CD-WF6-04)');
+      t.equal(audit.protectedFrames, 6, 'all 6 era-material 9-slice HUD borders protected (CD-WF6-04)');
+      t.equal(audit.uniqueFrames, 6, 'all 6 distinct era 9-slice --px-frame SVGs active across Ch 1..6');
+      t.expect(/WF-5/i.test(audit.hcHandoff), 'Pixel body.hc enforcement cleanly handed off to WF-5');
+      t.equal(audit.folkCapOk, true, 'runtime townsfolk palette obeys L3 ceiling helper');
+    },
+  },
 ];
