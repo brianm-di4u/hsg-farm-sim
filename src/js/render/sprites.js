@@ -346,9 +346,24 @@ export function composePx(imgs, look, skinHex, face, frame, cw, ch, perDir = 7) 
 
 // Tool sockets in art px from the feet pivot (WF-4 contract §1, CD-WF4-01): the hand that holds the rod and the rod
 // tip the fishing line hangs from, per facing.
+// handSocket[dir][profile][frame] (W3-S1-04, WF-3 CONTRACT §4 -> WF-4 DIS-05): where the fists are in each tool-use
+// cell of the Wave 3 sheets, in art px from the feet pivot, and whether the tool goes behind the body. Measured on the
+// Ch 1-3 stewards' packed use cells (tools/pack-chars-px.py --native; all three within about 3 art px), so the drawn tool
+// sits in the hands: overhead_strike (hoe/axe/pick) through use0-4, forward_pour_hold (jug) on use3-4. The scythe and
+// tiller (horizontal_sweep_push) keep their low hip hold from scene.js POSE, clear of hats; the rod hangs from `hand`.
+// `right` mirrors `left`.
+const USE_FISTS = {
+  down: [[-10, -27, 1], [0, -33, 1], [0, -13, 0], [0, -5, 0], [0, -12, 0]],
+  up: [[-11, -28, 1], [0, -42, 1], [0, -15, 1], [0, -6, 1], [0, -14, 1]],
+  left: [[9, -29, 0], [-3, -32, 0], [-11, -17, 0], [-9, -7, 0], [-11, -13, 0]],
+};
+const SOCKET_FRAMES = { strike: [0, 1, 2, 3, 4], pour: [3, 4] };
+const socketsFor = (d, flip) => Object.freeze(Object.fromEntries(Object.entries(SOCKET_FRAMES).map(([prof, ks]) => [prof,
+  Object.freeze(Object.fromEntries(ks.map((k) => { const [hx, hy, z] = USE_FISTS[d][k]; return ['use' + k, Object.freeze({ hx: flip ? -hx : hx, hy, zBehind: !!z })]; })))])));
 export const CHAR_RIG = Object.freeze({
   hand: Object.freeze({ right: { hx: 8, hy: -24 }, left: { hx: -8, hy: -24 }, down: { hx: 8, hy: -22 }, up: { hx: -6, hy: -26 } }),
   rodTip: Object.freeze({ right: { rx: 24, ry: -22 }, left: { rx: -24, ry: -22 }, down: { rx: 10, ry: -12 }, up: { rx: -8, ry: -34 } }),
+  handSocket: Object.freeze({ down: socketsFor('down'), up: socketsFor('up'), left: socketsFor('left'), right: socketsFor('left', true) }),
 });
 
 // ---------- Wave 3 pixel-native character roster & auto-switch contract (W3-S1-01, Owner Decision 94) ----------
@@ -417,4 +432,12 @@ export function nativeCharCrop(id, look, face, frame, man) {
   }
   const col = pxCellIndex(face, frame, perDir);
   return { sheet, row: slot % rows, col, cw, ch, flip: face === 'right' };
+}
+// The packed 3:4 portrait atlas (W3-S1-02, CD-WF5-04): 48x64 cells, one column per chapter, the chapter's three named
+// people in rows 0-2 by slot and the Vale steward's bust in row 3. Null without the atlas or for anyone off the roster.
+export function portraitCrop(id, man) {
+  const spec = CHARACTER_ICONIC_TRAITS[id], e = man && man.portraits;
+  if (!spec || !e || !e.cell) return null;
+  const [w, h] = e.cell;
+  return { sheet: 'portraits', w, h, col: spec.ch - 1, row: spec.slot ? spec.slot - 1 : 3 };
 }

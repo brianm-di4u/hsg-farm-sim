@@ -141,7 +141,8 @@ table.keys td { padding: 4px 6px; border-bottom: 1px solid rgba(0,0,0,.12); vert
 
 /* Dialogue */
 .dialog { position: absolute; left: 50%; bottom: calc(14px + var(--safe-b)); transform: translateX(-50%); width: min(44rem, calc(100vw - 20px - var(--safe-l) - var(--safe-r))); z-index: 22; display: flex; gap: 12px; align-items: flex-start; }
-.dialog .portrait { width: 84px; height: 112px; flex: none; border-radius: 10px; border: 3px solid var(--ui-border); background: var(--ui-bg); }
+/* W3-S1-02 / CD-WF5-04: the exact 2x portrait slot, 96x128 inside whatever frame border the style draws */
+.dialog .portrait { box-sizing: content-box; width: 96px; height: 128px; flex: none; border-radius: 10px; border: 3px solid var(--ui-border); background: var(--ui-bg); }
 .dialog .panel { width: auto; flex: 1; padding: 12px 14px; }
 .dialog .who { font-weight: 700; font-size: 1.25rem; font-family: var(--ui-display); }
 .dialog .role { font-size: 0.82rem; color: var(--ui-muted); }
@@ -176,7 +177,7 @@ table.keys td { padding: 4px 6px; border-bottom: 1px solid rgba(0,0,0,.12); vert
   .grid { grid-template-columns: repeat(6, 44px); }
   .grid .slot { width: 44px; height: 44px; }
   .dialog { bottom: calc(8px + var(--safe-b)); }
-  .dialog .portrait { width: 60px; height: 80px; }
+  .dialog .portrait { width: 48px; height: 64px; } /* the 96x128 canvas at exactly half (content box: any frame border adds outside) */
   .panel { padding: 12px; }
 }
 
@@ -438,7 +439,7 @@ table.keys td { padding: 4px 6px; border-bottom: 1px solid rgba(0,0,0,.12); vert
 
   .panel { max-height: calc(100vh - 16px - var(--safe-t) - var(--safe-b)); max-height: calc(100dvh - 16px - var(--safe-t) - var(--safe-b)); padding: 10px 14px; }
   .dialog { bottom: calc(6px + var(--safe-b)); max-height: calc(100dvh - 12px - var(--safe-t) - var(--safe-b)); }
-  .dialog .portrait { width: 60px; height: 80px; }
+  .dialog .portrait { width: 48px; height: 64px; } /* the 96x128 canvas at exactly half (content box: any frame border adds outside) */
   .dialog .panel { max-height: calc(100dvh - 16px - var(--safe-t) - var(--safe-b)); padding: 8px 12px; }
 }
 .ic-animal { object-fit: contain; }

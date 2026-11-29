@@ -766,7 +766,7 @@ export function journalScreen(gm, tab = 'goals') {
     body = `<ul class="list">${Object.entries(S.npcs).map(([id, n]) => {
       const p = D.PEOPLE[id], h = sim.hearts(n.pts);
       const fav = p.favor ? `<div class="small ${h >= 3 ? '' : 'muted'}">${h >= 3 ? (p.favor.type === 'parcel' && n.favorClaimed ? '✓ 3♥ favor received: ' : '✓ 3♥ favor active: ') : '3♥ favor: '}${esc(p.favor.label)}</div>` : '';
-      return `<li class="li"><canvas class="pp" data-pid="${id}" width="36" height="48" aria-hidden="true"></canvas><div class="grow"><b>${esc(p.name)}</b><div class="small muted">${esc(p.role)}</div><div class="small muted">${esc(scheduleHint(p))}</div><div class="small">Loves: ${p.gifts.love.map((g) => esc(giftName(g))).join(', ')}</div>${fav}</div><span class="hearts" aria-label="${h} of 5 hearts">${'♥'.repeat(h)}${'♡'.repeat(5 - h)}</span></li>`;
+      return `<li class="li"><canvas class="pp" data-pid="${id}" width="48" height="64" aria-hidden="true"></canvas><div class="grow"><b>${esc(p.name)}</b><div class="small muted">${esc(p.role)}</div><div class="small muted">${esc(scheduleHint(p))}</div><div class="small">Loves: ${p.gifts.love.map((g) => esc(giftName(g))).join(', ')}</div>${fav}</div><span class="hearts" aria-label="${h} of 5 hearts">${'♥'.repeat(h)}${'♡'.repeat(5 - h)}</span></li>`;
     }).join('')}</ul><p class="small muted">Talk once a day and give one gift a day to make friends. All people are fictional.</p>`;
   } else if (tab === 'map') {
     const npcRows = Object.entries(S.npcs).map(([id, n]) => {
@@ -802,15 +802,24 @@ export function journalScreen(gm, tab = 'goals') {
     const mc = document.querySelector('canvas.vmap');
     if (mc) drawValleyMap(mc, gm);
   }
-  document.querySelectorAll('canvas.pp').forEach((c) => { const id = c.dataset.pid; const ctx = c.getContext('2d'); portrait(ctx, id, 36, 48, 64) || ctx.drawImage(personSprite(id, D.PEOPLE[id].look, 'down', 0, 64), 0, 0, 36, 48); });
+  document.querySelectorAll('canvas.pp').forEach((c) => { const id = c.dataset.pid; const ctx = c.getContext('2d'); portrait(ctx, id, 48, 64, 64) || ctx.drawImage(personSprite(id, D.PEOPLE[id].look, 'down', 0, 64), 0, 0, 48, 64); });
 }
 export function repaintPortraits() {
-  document.querySelectorAll('canvas.pp').forEach((c) => { const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height); portrait(ctx, c.dataset.pid, 36, 48, 64); });
+  document.querySelectorAll('canvas.pp').forEach((c) => { const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height); portrait(ctx, c.dataset.pid, 48, 64, 64); });
   const c = document.querySelector('.dialog .portrait'), id = c && c.dataset.pid;
-  if (c && id) { const ctx = c.getContext('2d'); ctx.clearRect(0, 0, 84, 112); ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(0, 0, 84, 112); portrait(ctx, id, 84, 112, 160); }
+  if (c && id) { const ctx = c.getContext('2d'); ctx.clearRect(0, 0, 96, 128); ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(0, 0, 96, 128); portrait(ctx, id, 96, 128, 160); }
 }
-// Painted portrait: the upper body of the person's sprite, scaled up. False when the art has not loaded.
+// A person's portrait in a 48x64 (Journal) or 96x128 (Dialogue) slot: the packed 3:4 bust (W3-S1-02) drawn whole at
+// 1x or 2x with no smoothing (CD-WF5-04); while it decodes, or for anyone without one, the upper body of the map
+// sprite, scaled up. False when no art has loaded.
 function portrait(ctx, id, w, h, u) {
+  const bust = PA.portraitSprite(id);
+  if (bust) {
+    const k = Math.max(1, Math.floor(Math.min(w / bust.width, h / bust.height)));
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(bust, (w - bust.width * k) >> 1, h - bust.height * k, bust.width * k, bust.height * k);
+    return true;
+  }
   const sp = PA.personSprite(id, D.PEOPLE[id].look, 'down', 'idle', u);
   if (!sp) return false;
   const cw = sp.c.width * 0.78, ch = cw * h / w;
@@ -916,7 +925,7 @@ export function dialogScreen(d, gm) {
   const gifted = S.npcs[d.npc]?.giftDay === S.day;
   const canGive = !gifted && sel && D.ITEMS[sel.id].kind !== 'tool';
   const facts = (d.facts || []).map(factHtml).join('');
-  show(`<div class="dialog" role="dialog" aria-label="${esc(d.name)}"><canvas class="portrait" data-pid="${d.npc}" width="84" height="112" aria-hidden="true"></canvas>
+  show(`<div class="dialog" role="dialog" aria-label="${esc(d.name)}"><canvas class="portrait" data-pid="${d.npc}" width="96" height="128" aria-hidden="true"></canvas>
     <div class="panel"><div class="row spread"><div><div class="who">${esc(d.name)} <span class="hearts small" aria-label="${d.hearts} hearts">${'♥'.repeat(d.hearts)}${'♡'.repeat(5 - d.hearts)}</span></div><div class="role">${esc(d.role)}</div></div></div>
     ${d.lines.map((l, i) => `<p class="text">${d.legend && i === d.lines.length - 1 ? '<span class="tag">Legend</span>' : ''}${esc(l)}</p>`).join('')}
     ${(d.reminders || []).map((r) => `<p class="text small"><span class="tag">Request</span>${esc(r)}</p>`).join('')}
@@ -924,7 +933,7 @@ export function dialogScreen(d, gm) {
     ${facts ? `<details><summary class="small">Source</summary>${facts}</details>` : ''}
     <div class="row">${d.confirmDeliver && !d.done ? `<button class="btn" data-act="deliver" data-arg="${esc(d.npc)}|${esc(d.confirmDeliver.questId)}">Deliver anyway</button>` : ''}${d.giftText ? '' : canGive ? `<button class="btn" data-act="give" data-arg="${d.npc}">Give ${esc(D.itemName(sel.id).toLowerCase())}</button>` : gifted ? '<span class="tag muted gifted">✓ Gifted today</span>' : ''}<button class="btn primary" data-act="close" data-focus>Bye</button></div></div></div>`, 'dlg');
   const c = document.querySelector('.dialog .portrait');
-  if (c) { const ctx = c.getContext('2d'); ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(0, 0, 84, 112); portrait(ctx, d.npc, 84, 112, 160) || ctx.drawImage(personSprite(d.npc, D.PEOPLE[d.npc].look, 'down', 0, 80), 2, -6, 80, 120); }
+  if (c) { const ctx = c.getContext('2d'); ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(0, 0, 96, 128); portrait(ctx, d.npc, 96, 128, 160) || ctx.drawImage(personSprite(d.npc, D.PEOPLE[d.npc].look, 'down', 0, 80), 8, 2, 80, 120); }
 }
 export function bedScreen(gm) {
   const S = gm.S;

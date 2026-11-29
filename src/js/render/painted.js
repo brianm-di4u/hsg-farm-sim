@@ -3,7 +3,7 @@
 // and the caller falls back to the vector art in art.js.
 import { img, hasArt, ART, manifest, isPx } from './assets.js';
 import { cached } from './art.js';
-import { composeCell, composePx, nativeCharCrop, CELL_W, CELL_H } from './sprites.js';
+import { composeCell, composePx, nativeCharCrop, portraitCrop, CELL_W, CELL_H } from './sprites.js';
 import { SKINS } from '../sim/data.js';
 
 // ---------- buildings ----------
@@ -409,7 +409,6 @@ export function iconHtml(id, cls = '') {
 export const peopleReady = () => !!(img('chars-ch1') || (img('chars-trousers') && img('chars-dress') && img('chars-overlay')));
 export const FEET = 164 / 192; // ground point within a character cell
 // Pixel-style people with the 13-frame atlases (walk 6, use 5, idle 2), or false.
-const WALK_BOB = [2, 1, 0, 2, 1, 0];
 export const pxPeople = () => !!(isPx('chars-ch1') || (isPx('chars-trousers') && manifest()['chars-trousers'].perDir === 13));
 // A person frame at u px per tile: 1.0 tile wide × 1.5 tall cell; returns { c, ox, oy } relative to the feet.
 export function personSprite(id, look, face, frame, u) {
@@ -425,19 +424,15 @@ export function personSprite(id, look, face, frame, u) {
     });
     return { c, ox: -Math.floor(cw / 2), oy: -Math.round(ch * FEET), source: 'wave3-atlas' };
   }
-  if (!peopleReady()) return null;
+  // The fallback composes from the Blender-px atlases, so it needs those three loaded (a decoded Wave 3 sheet alone
+  // makes peopleReady() true, e.g. a Ch 2-6 passer-by while chars-ch1 is the only sheet in).
+  if (!(img('chars-trousers') && img('chars-dress') && img('chars-overlay'))) return null;
   if (isPx('chars-trousers')) { // pixel style: the native-size cell, outlined
     const { cell: [cw, ch], perDir } = manifest()['chars-trousers'];
     const c = cached(`ppx|${id}|${face}|${frame}${look.muted ? '|m' : ''}${look.rearAnchor ? '|r' : ''}${look.ribbonColor ? '|rb' : ''}${look.hatStyle ? '|hs' + look.hatStyle : ''}${look.neckerchief ? '|nk' : ''}`, cw + 2, ch + 2, (g) => {
-      const f = composePx({ trousers: img('chars-trousers'), dress: img('chars-dress'), overlay: img('chars-overlay') },
-        face === 'up' ? { ...look, glasses: false } : look, SKINS[look.skin ?? 1], face, frame, cw, ch, perDir);
-      // Walk bob: the upper body settles onto the hips at each contact (2 art px, then 1, then 0 at the passing pose),
-      // feet planted. It also tells apart the rendered walk's repeated poses (steps 1-2 and 4-5).
-      const dy = frame.startsWith('walk') && perDir === 13 ? WALK_BOB[+frame.slice(4) % 6] : 0;
-      if (!dy) { g.drawImage(f, 0, 0); return; }
-      const cut = Math.round(f.height * 0.62);
-      g.drawImage(f, 0, cut, f.width, f.height - cut, 0, cut, f.width, f.height - cut);
-      g.drawImage(f, 0, 0, f.width, cut, 0, dy, f.width, cut);
+      // Drawn whole: the 62% waist slice (WALK_BOB) is retired now the Wave 3 sheets ship (CD-WF3-01, CD-WF4-03).
+      g.drawImage(composePx({ trousers: img('chars-trousers'), dress: img('chars-dress'), overlay: img('chars-overlay') },
+        face === 'up' ? { ...look, glasses: false } : look, SKINS[look.skin ?? 1], face, frame, cw, ch, perDir), 0, 0);
     });
     return { c, ox: -Math.floor(c.width / 2), oy: -(Math.round(ch * FEET) + 1), source: 'blender-px' };
   }
@@ -450,5 +445,12 @@ export function personSprite(id, look, face, frame, u) {
     g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, h);
   });
   return { c, ox: -w / 2, oy: -h * FEET };
+}
+// A 48x64 (3:4) bust from the packed portrait atlas (assets/px/32/portraits.png, W3-S1-02), drawn whole at 1x; null
+// until it has decoded, for a person without a portrait, or with the art off (the caller then crops the map sprite).
+export function portraitSprite(id) {
+  const p = portraitCrop(id, manifest()), im = p && img(p.sheet);
+  if (!im) return null;
+  return cached(`port|${id}`, p.w, p.h, (g) => g.drawImage(im, p.col * p.w, p.row * p.h, p.w, p.h, 0, 0, p.w, p.h));
 }
 export { hasArt };

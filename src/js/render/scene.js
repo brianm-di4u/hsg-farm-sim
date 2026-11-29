@@ -623,20 +623,22 @@ export function draw(gm, ui) {
     const tool = acting && prof !== 'reach' && prof !== 'fish' ? A.tool : null;
     const P = POSE[prof] && POSE[prof][prof === 'tiller' ? 0 : rest];
     const pose = P && [P[0], P[1], ((pl.face === 'down' ? P[3] : pl.face === 'up' ? P[4] : null) ?? P[2]) * Math.PI / 180];
+    // On a native sheet the strike and the jug sit in the drawn fists (CHAR_RIG.handSocket, W3-S1-04).
+    const sock = R.nat && PX.on && tool ? (CHAR_RIG.handSocket[pl.face]?.[prof]?.[frame] || null) : null;
     // Only the overhead strike raises the tool behind the head (facing down, on its wind-up); jug, scythe and tiller stay in front.
-    const behind = pl.face === 'up' || (PX.on && prof === 'strike' && pl.face === 'down' && uf < 2);
+    const behind = sock ? sock.zBehind : pl.face === 'up' || (PX.on && prof === 'strike' && pl.face === 'down' && uf < 2);
     // Ch 5-6 tiller: a 1 art-px chassis shudder on its churn pulses (ticks 3, 5, 7).
     const shud = prof === 'tiller' && !R.reduced && [3, 5, 7].includes(Math.floor(since / TICK_MS)) ? q : 0;
     R.lastPose = still ? { frame, still: true } : null;
     R.lastAct = { st: A.st || 'IDLE', frame, tool, prof: acting ? prof : null };
     if (fe.bump || shud) ctx.translate(fe.bump * q + shud, 0);
-    if (tool && behind) toolSwing(ctx, S, pl, since, u, tool, pose);
+    if (tool && behind) toolSwing(ctx, S, pl, since, u, tool, pose, sock);
     if (fishing && pl.face === 'up') R.rodTipPx = drawRod(ctx, pl, rodAngle(A, since, rest, now), u);
-    if (sp && PX.on && tool && prof === 'strike' && !still && uf < 5 && !R.nat) pxCrouch(ctx, sp.c, pl.x * u + sp.ox, pl.y * u + sp.oy, SWING_BODY[Math.min(4, uf)]);
-    else if (sp) ctx.drawImage(sp.c, pl.x * u + sp.ox, pl.y * u + sp.oy);
+    // Drawn whole: the 62% crouch slice (pxCrouch) is retired; the sheets' use cells carry the crouch (CD-WF4-03).
+    if (sp) ctx.drawImage(sp.c, pl.x * u + sp.ox, pl.y * u + sp.oy);
     if (sp) R.playerSprite = { c: sp.c, x: pl.x * u + sp.ox, y: pl.y * u + sp.oy };
     else ctx.drawImage(personSprite('player' + S.ch, look, pl.face, pl.moving && !R.reduced ? (Math.floor(pl.walk / 8) % 2) : 0, u), (pl.x - 0.5) * u, (pl.y - 1.5) * u);
-    if (tool && !behind) toolSwing(ctx, S, pl, since, u, tool, pose);
+    if (tool && !behind) toolSwing(ctx, S, pl, since, u, tool, pose, sock);
     if (fishing && pl.face !== 'up') R.rodTipPx = drawRod(ctx, pl, rodAngle(A, since, rest, now), u);
     if (fe.bump || shud) ctx.translate(-fe.bump * q - shud, 0);
   } });
@@ -953,11 +955,11 @@ function pxLine(ctx, x0, y0, x1, y1, q, col) {
     if (e2 <= dx) { e += dx; y0 += sy; }
   }
 }
-function toolSwing(ctx, S, pl, since, u, id, pose) {
+function toolSwing(ctx, S, pl, since, u, id, pose, sock) {
   if (!id || !ITEMS[id] || ITEMS[id].kind !== 'tool') return;
   const iconId = itemIconId(id, S);
   R.lastSwingIcon = iconId;
-  if (PX.on) return pxToolSwing(ctx, pl, pose || SWING[Math.max(0, useFrame(since))], u, iconId, pose ? null : R.nat ? 0 : SWING_BODY[Math.max(0, useFrame(since))]);
+  if (PX.on) return pxToolSwing(ctx, pl, pose || SWING[Math.max(0, useFrame(since))], u, iconId, pose ? null : 0, sock);
   const t = Math.min(1, since / 260), e = t < 0.35 ? t / 0.35 : 1, side = pl.face === 'left' ? -1 : 1;
   const a = pose ? pose[2] * side : (-2.3 + e * 2.5) * side, s = u * 0.62;
   const hx = pl.x * u + (pl.face === 'left' ? -0.28 : pl.face === 'right' ? 0.28 : 0.18) * u, hy = (pl.y - 0.72 + (pl.face === 'up' ? -0.1 : 0)) * u;
@@ -973,25 +975,18 @@ const SWING = [[-0.22, -1.25, -2.6], [0.0, -1.45, -1.75], [0.3, -0.95, -0.7], [0
 // The jug lifts, then tips forward in front of the chest (+38 side, +32 down, +28 up), never behind the head; the
 // scythe sweeps low at the hip (-55 -> +48 -> +28), clear of hats; the tiller pushes low and two-handed.
 const POSE = { pour: [[0.36, -0.55, 8], [0.42, -0.25, 38, 32, 28], [0.42, -0.25, 38, 32, 28]], sweep: [[0.3, -0.5, -55], [0.42, -0.4, 48], [0.38, -0.44, 28]], tiller: [[0.42, -0.25, 20]] };
-// The body through the same five poses, in art px: up on the toes for the wind-up (the whole figure rises), then the
-// upper body drops onto the hips at the strike and impact (a crouch), feet planted.
-// frames 5-6: the hoe brought upright to rest beside the body, blade on the ground
-const SWING_BODY = [-1, -1, 0, 3, 1, 0, 0];
-function pxCrouch(ctx, c, x, y, dy) {
-  if (dy <= 0) { ctx.drawImage(c, x, y + dy); return; }
-  // the hips
-  const cut = Math.round(c.height * 0.62);
-  ctx.drawImage(c, 0, cut, c.width, c.height - cut, x, y + cut, c.width, c.height - cut);
-  ctx.drawImage(c, 0, 0, c.width, cut, x, y + dy, c.width, cut);
-}
-function pxToolSwing(ctx, pl, [dx, dy, ang], u, iconId, bodyDy) {
-  const side = pl.face === 'left' ? -1 : 1, s = u;
+// The strike's body (wind-up on the toes, the crouch at impact) is drawn in the sheets' use cells: no SWING_BODY offset
+// or 62% pxCrouch slice any more (CD-WF3-01, CD-WF4-03).
+// `sock` (a native sheet): the tool's grip goes in the drawn fists, CHAR_RIG.handSocket, in art px from the feet.
+function pxToolSwing(ctx, pl, [dx, dy, ang], u, iconId, bodyDy, sock) {
+  const side = pl.face === 'left' ? -1 : 1, s = u, q = Math.max(1, Math.round(u / 32));
   const ic = PA.iconSprite(iconId, s) || iconCanvas(iconId, s);
   const down = pl.face === 'down', up = pl.face === 'up';
-  const hx = Math.round(pl.x * u + (down || up ? (up ? -0.34 : 0.34) : dx * side) * u), hy = Math.round((pl.y + (down ? dy * 0.6 + 0.15 : up ? dy * 0.6 - 0.2 : dy * 0.85)) * u) + bodyDy;
+  const hx = sock ? Math.round(pl.x * u) + sock.hx * q : Math.round(pl.x * u + (down || up ? (up ? -0.34 : 0.34) : dx * side) * u);
+  const hy = sock ? Math.round(pl.y * u) + sock.hy * q : Math.round((pl.y + (down ? dy * 0.6 + 0.15 : up ? dy * 0.6 - 0.2 : dy * 0.85)) * u) + (bodyDy || 0);
   // the strike's swing (bodyDy set) halves its arc facing down or up; a held POSE angle is already per facing
   const r = down || up ? (bodyDy == null ? ang : ang * 0.5) : ang * side;
-  R.lastTool = { deg: Math.round(r * 180 / Math.PI), hy: hy - Math.round(pl.y * u) };
+  R.lastTool = { deg: Math.round(r * 180 / Math.PI), hx: hx - Math.round(pl.x * u), hy: hy - Math.round(pl.y * u), sock: !!sock };
   ctx.save(); ctx.translate(hx, hy); ctx.rotate(r); if (side < 0) ctx.scale(-1, 1);
   ctx.drawImage(ic, -Math.round(s * 0.2), -Math.round(s * 0.85));
   ctx.restore();

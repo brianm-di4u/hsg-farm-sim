@@ -30,18 +30,21 @@ export const tests = [
           const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
           // Sample strictly inside Hattie's face box (down: x=14..29, y=26..31; left: x=10..17, y=25..30),
           // excluding her white nurse cap (y<=24) and white uniform shoulders/apron (x<14 / x>29, y>=32).
+          // W3-B18: on the Wave 3 sheet (chars-ch3, no 1 px canvas border) her face sits at down x=14..29, y=20..31 and
+          // left x=9..20, y=17..30, under the cap (y<=16) and above the collar; her skin there is the art's own warm brown.
+          const nat = sp.source === 'wave3-atlas';
           let whiteFacePx = 0, darkEyePx = 0, skinPx = 0;
-          const x0 = face === 'down' ? 14 : 10, x1 = face === 'down' ? 30 : 18;
-          const y0 = face === 'down' ? 26 : 25, y1 = face === 'down' ? 31 : 30;
+          const x0 = face === 'down' ? 14 : nat ? 9 : 10, x1 = face === 'down' ? 30 : nat ? 21 : 18;
+          const y0 = face === 'down' ? (nat ? 20 : 26) : nat ? 17 : 25, y1 = face === 'down' ? 31 : 30;
           for (let y = y0; y <= y1; y++) for (let x = x0; x < x1; x++) {
             const i = (y * c.width + x) * 4;
             if (d[i + 3] < 200) continue;
             const r = d[i], g = d[i + 1], b = d[i + 2];
             if (r >= 200 && g >= 200 && b >= 200) whiteFacePx++;
             if (r <= 45 && g <= 35 && b <= 30) darkEyePx++;
-            if (r >= 55 && r <= 145 && g >= 35 && g <= 95 && b >= 20 && b <= 65 && r > b + 10) skinPx++;
+            if (nat ? r >= 90 && r <= 210 && r > g && g > b && r - b >= 60 : r >= 55 && r <= 145 && g >= 35 && g <= 95 && b >= 20 && b <= 65 && r > b + 10) skinPx++;
           }
-          res[face] = { ok: true, whiteFacePx, darkEyePx, skinPx };
+          res[face] = { ok: true, whiteFacePx, darkEyePx, skinPx, nat };
         }
         return res;
       });
@@ -99,26 +102,29 @@ export const tests = [
           for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 200) return y;
           return c.height;
         };
-        const countCrimsonNeck = (c) => {
+        // W3-B18: on the Wave 3 sheet (chars-ch2) Amos's neckerchief is drawn at the throat, y=30..37.
+        const countCrimsonNeck = (c, nat) => {
           const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
           const cx = Math.floor(c.width / 2);
           let n = 0;
-          for (let y = 34; y <= 41; y++) for (let x = cx - 5; x <= cx + 5; x++) {
+          for (let y = nat ? 30 : 34; y <= (nat ? 37 : 41); y++) for (let x = cx - 5; x <= cx + 5; x++) {
             const i = (y * c.width + x) * 4;
             if (d[i + 3] > 200 && d[i] >= 130 && d[i] > d[i + 1] + 55 && d[i] > d[i + 2] + 55) n++;
           }
           return n;
         };
         const cc = PA.personSprite('player2', calebLook, 'down', 'idle', 32)?.c;
-        const ac = PA.personSprite('amos', amosLook, 'down', 'idle', 32)?.c;
+        const as = PA.personSprite('amos', amosLook, 'down', 'idle', 32), ac = as?.c, nat = as?.source === 'wave3-atlas';
         return {
           calebTopY: cc ? topOpaqueY(cc) : 99,
           amosTopY: ac ? topOpaqueY(ac) : 99,
-          amosNeckPx: ac ? countCrimsonNeck(ac) : 0,
+          amosNeckPx: ac ? countCrimsonNeck(ac, nat) : 0,
+          nat,
         };
       });
       t.expect(ch2Audit.amosTopY <= ch2Audit.calebTopY - 3, `Amos coachman crown rises >=3 art-px taller than Caleb slouch hat (Amos topY=${ch2Audit.amosTopY} vs Caleb topY=${ch2Audit.calebTopY})`);
-      t.expect(ch2Audit.amosNeckPx >= 14, `Amos wears readable crimson neckerchief (${ch2Audit.amosNeckPx} px)`);
+      // The native 42x63 cell draws the neckerchief smaller than the Blender overlay did (8 px, against 14 there).
+      t.expect(ch2Audit.amosNeckPx >= (ch2Audit.nat ? 8 : 14), `Amos wears readable crimson neckerchief (${ch2Audit.amosNeckPx} px${ch2Audit.nat ? ', Wave 3 sheet' : ''})`);
     },
   },
   {
@@ -140,33 +146,36 @@ export const tests = [
           const s = traits[id].sheet;
           (bySheet[s] || (bySheet[s] = [])).push(traits[id].slot);
         }
-        // Baseline Wave 2 source is Blender-px while Decision 94 defers final AI sheets to Wave 3.
+        // The synthetic-sheet checks use Chapter 4 (Ora Fenwick, slot 1, the same row as Josiah), whose sheet is not
+        // shipped, so its baseline is Blender-px and injecting chars-ch4 never touches a shipped sheet (W3-B18).
         const josiahLook = { shirt: '#6a5a3a', pants: '#4a3a2a', hat: 'cap-fur', hair: '#6a6a6a', skin: 1, beard: true };
-        const baseSp = PA.personSprite('josiah', josiahLook, 'down', 'idle', 32);
+        const shippedSource = PA.personSprite('josiah', josiahLook, 'down', 'idle', 32)?.source || null;
+        const oraLook = { shirt: '#3c9a4a', pants: '#4a5675', hat: 'none', hair: '#c8a060', dress: true, apron: '#efe7d2', skin: 0 };
+        const baseSp = PA.personSprite('ora', oraLook, 'down', 'idle', 32);
 
-        // Inject synthetic Wave 3 chars-ch1 sheet (42x63 cell, 4 actor rows x 39 cols) to prove auto-switch + mirror flip.
+        // Inject synthetic Wave 3 chars-ch4 sheet (42x63 cell, 4 actor rows x 39 cols) to prove auto-switch + mirror flip.
         const cw = 42, ch = 63, cols = 39, rows = 4;
         const syn = document.createElement('canvas');
         syn.width = cw * cols; syn.height = ch * rows;
         const sg = syn.getContext('2d');
-        // Stamp unique magenta marker on Josiah (slot 1), down idle (col 0) at left side (x=6..12) and left idle (col 26) at x=6..12.
+        // Stamp unique magenta marker on Ora (slot 1), down idle (col 0) at left side (x=6..12) and left idle (col 26) at x=6..12.
         sg.fillStyle = '#e020c0';
         sg.fillRect(0 * cw + 6, 1 * ch + 20, 6, 6);
         sg.fillRect(26 * cw + 6, 1 * ch + 20, 6, 6);
-        ART_MANIFEST_PX['32']['chars-ch1'] = { file: 'px/32/chars-ch1.png', w: syn.width, h: syn.height, cell: [cw, ch], perDir: 13, rows };
-        ART.imgs.set('chars-ch1', syn);
+        ART_MANIFEST_PX['32']['chars-ch4'] = { file: 'px/32/chars-ch4.png', w: syn.width, h: syn.height, cell: [cw, ch], perDir: 13, rows };
+        ART.imgs.set('chars-ch4', syn);
         let natDown = null, natRight = null;
         try {
-          const dSp = PA.personSprite('josiah', josiahLook, 'down', 'idle', 32);
-          const rSp = PA.personSprite('josiah', josiahLook, 'right', 'idle', 32);
+          const dSp = PA.personSprite('ora', oraLook, 'down', 'idle', 32);
+          const rSp = PA.personSprite('ora', oraLook, 'right', 'idle', 32);
           const pxAt = (c, x, y) => [...c.getContext('2d').getImageData(x, y, 1, 1).data];
           natDown = dSp ? { source: dSp.source, w: dSp.c.width, h: dSp.c.height, px: pxAt(dSp.c, 8, 22) } : null;
           natRight = rSp ? { source: rSp.source, w: rSp.c.width, h: rSp.c.height, pxMirrored: pxAt(rSp.c, cw - 9, 22), pxOld: pxAt(rSp.c, 8, 22) } : null;
         } finally {
-          ART.imgs.delete('chars-ch1');
-          delete ART_MANIFEST_PX['32']['chars-ch1'];
+          ART.imgs.delete('chars-ch4');
+          delete ART_MANIFEST_PX['32']['chars-ch4'];
         }
-        const postSp = PA.personSprite('josiah', josiahLook, 'down', 'idle', 32);
+        const postSp = PA.personSprite('ora', oraLook, 'down', 'idle', 32);
         return {
           actorCount: ids.length,
           badTraits,
@@ -177,6 +186,7 @@ export const tests = [
           natDown,
           natRight,
           postSource: postSp?.source || null,
+          shippedSource,
         };
       });
       t.equal(check.actorCount, 24, 'CHARACTER_ICONIC_TRAITS covers all 24 actors (6 Vale stewards + 18 named NPCs)');
@@ -187,13 +197,13 @@ export const tests = [
       t.equal(check.spec.cell.join('x'), '42x63', 'Wave 3 cell standard locked at 42x63');
       t.expect(check.spec.maxOverworldBytes <= 240 * 1024, 'Wave 3 overworld sheet budget <= 240 KB');
       t.expect(check.chibiCss[0] >= 30 && check.chibiCss[1] >= 45, `CD-WF6-03 chibi phone scale preserved (${check.chibiCss.join('x')} CSS px)`);
-      t.equal(check.baseSource, 'blender-px', 'Wave 2 interim defaults cleanly to Blender pixel atlases per Decision 94');
-      t.equal(check.natDown?.source, 'wave3-atlas', 'auto-switches to wave3-atlas when chars-ch1 is present in manifest');
+      t.equal(check.baseSource, 'blender-px', 'a chapter without its sheet defaults cleanly to the Blender pixel atlases');
+      t.equal(check.natDown?.source, 'wave3-atlas', 'auto-switches to wave3-atlas when chars-ch4 is present in manifest');
       t.equal(check.natDown?.w, 42, 'wave3-atlas blits native 42x63 integer cell');
       t.equal(check.natDown?.px.slice(0, 3).join(','), '224,32,192', 'wave3-atlas crops exact slot/col pixels');
       t.equal(check.natRight?.pxMirrored.slice(0, 3).join(','), '224,32,192', 'wave3-atlas mirrors left cell cleanly for right direction');
       t.equal(check.natRight?.pxOld[3], 0, 'mirrored right cell leaves un-mirrored origin transparent');
-      t.equal(check.postSource, 'blender-px', 'falls back cleanly to blender-px when chars-ch1 is absent');
+      t.equal(check.postSource, 'blender-px', 'falls back cleanly to blender-px when chars-ch4 is absent');
     },
   },
 ];
