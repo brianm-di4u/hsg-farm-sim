@@ -92,7 +92,22 @@ function pxWell(t) {
 // ---------- HUD ----------
 const last = {};
 const setText = (id, v) => { if (last[id] !== v) { last[id] = v; const el = document.getElementById(id); if (el) el.textContent = v; } };
-const WX = { clear: '☀ Clear', rain: '🌧 Rain', snow: '❄ Snow', fog: '🌫 Fog' };
+// W5-S2-03: 12x12 pixel weather icons (crisp SVG on whole pixels) instead of the system emoji; the word stays beside it.
+const WX_PAL = { k: '#3a2410', y: '#f4c542', w: '#fff2b0', o: '#d08a20', c: '#2e3440', s: '#f4f6f8', g: '#b8c2cc', b: '#3aa0e8', n: '#4a6a88', f: '#ffffff', m: '#d7dce3', d: '#5a6470' };
+const WX_ART = {
+  clear: ['.....yy.....', '.y........y.', '..y.kkkk.y..', '...kwwyyk...', '..kwyyyyyk..', 'yykyyyyyykyy', 'yykyyyyyykyy', '..kyyyyyok..', '...kyyook...', '..y.kkkk.y..', '.y........y.', '.....yy.....'],
+  rain: ['............', '....ccc.....', '...csssccc..', '..csssssssc.', '.csssssssssc', '.cgggggggggc', '..ccccccccc.', '............', '..b...b...b.', '.b...b...b..', '............', '...b...b....'],
+  snow: ['.....nn.....', '..n..ff..n..', '..nf.ff.fn..', '...nffffn...', '.nn.nffn.nn.', 'nffffffffffn', 'nffffffffffn', '.nn.nffn.nn.', '...nffffn...', '..nf.ff.fn..', '..n..ff..n..', '.....nn.....'],
+  fog: ['............', '............', '.mmmmmmmm...', '.dddddddd...', '............', '...mmmmmmmm.', '...dddddddd.', '............', 'mmmmmmmmmm..', 'dddddddddd..', '............', '............'],
+};
+const WX_WORD = { clear: 'Clear', rain: 'Rain', snow: 'Snow', fog: 'Fog' };
+const WX_URL = {};
+for (const [k, rows] of Object.entries(WX_ART)) {
+  let b = '';
+  rows.forEach((row, y) => { for (let x = 0; x < 12;) { const c = row[x]; let w = 1; while (row[x + w] === c) w++; if (c !== '.') b += rect(x, y, w, 1, WX_PAL[c]); x += w; } });
+  WX_URL[k] = svgURL(b, 12);
+}
+const wxIcon = (w) => `<img class="wx-ic" alt="" width="12" height="12" src="${WX_URL[w] || WX_URL.clear}">`;
 export function hud(gm) {
   const S = gm.S;
   // W5-S1-03: the HUD date counts the season's days (Day X/7) and flags its last day; sim.dateLabel() stays as is.
@@ -107,8 +122,8 @@ export function hud(gm) {
     setText('h-yr', yr);
   }
   setText('h-time', sim.clock(S));
-  const wx = WX[S.weather], en = `${Math.round(S.energy)}/${S.maxEnergy}`, sp = (v, i, c) => `${v.slice(0, i)}<span class="${c}">${v.slice(i)}</span>`;
-  if (last.wx !== wx) { last.wx = wx; qs('#h-wx').innerHTML = sp(wx, wx.indexOf(' '), 'wx-w'); }
+  const wx = S.weather, en = `${Math.round(S.energy)}/${S.maxEnergy}`, sp = (v, i, c) => `${v.slice(0, i)}<span class="${c}">${v.slice(i)}</span>`;
+  if (last.wx !== wx) { last.wx = wx; qs('#h-wx').innerHTML = `${wxIcon(wx)}<span class="wx-w">${WX_WORD[wx] || wx}</span>`; }
   // W5-S4-03: a change of cash rolls the balance (240 ms) and floats a +$N / -$N chip under it; the first value after
   // a load, a new game or an era turn (resetHud) just shows.
   const m = money(S.money);
@@ -1045,7 +1060,7 @@ export function summaryScreen(gm, sum) {
     ${sum.standSales ? `<p>Roadside stand sales (+25%): <b>${money(sum.standSales)}</b> (${(sum.standSold || []).map((e) => `${esc(D.itemName(e.id))} ×${e.n}`).join(', ')})</p>` : ''}
     <p>Earned: <b class="earned">${money(tot)}</b> · Cash: <b>${money(S.money)}</b></p>
     ${sum.wilted ? `<p>${sum.wilted} out-of-season crop${sum.wilted > 1 ? 's' : ''} wilted with the change of season. Clear them with the scythe for hay; the tilled soil stays.</p>` : ''}
-    <p>Weather today: ${WX[S.weather]}${S.weather === 'rain' ? ' (crops are watered)' : S.weather === 'snow' ? ' (crops are watered by the snowmelt)' : ''}.</p>
+    <p>Weather today: ${wxIcon(S.weather)}${WX_WORD[S.weather] || S.weather}${S.weather === 'rain' ? ' (crops are watered)' : S.weather === 'snow' ? ' (crops are watered by the snowmelt)' : ''}.</p>
     <div class="row" style="justify-content:flex-end"><button class="btn primary" data-act="cardnext" data-focus>Start the day</button></div></div>`);
   // W5-S4-04: the rows come in 60 ms apart (the last by 420 ms) and Earned counts up (240 ms) as its row arrives
   const rows = stagger('.cer > :not(.row)', 60, 7), e = qs('#screen .earned');

@@ -131,6 +131,8 @@ function layoutVisibility() {
   if (!g || modalOpen) document.getElementById('prompt').hidden = true;
   // W5-S5-02: the world sits behind an open screen
   for (const id of ['hud', 'hotbar', 'touch', 'view']) document.getElementById(id).inert = modalOpen;
+  // W5-S2-03: an open in-game screen dims the HUD behind it (the Title is not a modal)
+  document.body.classList.toggle('modal-open', g && modalOpen);
 }
 
 // W4-S5-02: the era frame and the UI's material voice change together.
