@@ -92,7 +92,8 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   `<= 300 ms` downward strike for hoe/axe/pick, forward pour/cast for jug/rod without behind-head flips,
   horizontal sweep/push for scythe/tiller) hand off to WF-4 (`W6-S5-05`).
 - **Seeds and items** are placed on the target tile (seed on tilled soil; sprinkler/chest/fence on free
-  ground).
+  ground). A rental hut or roadside stand needs the tile in front of it (south) clear, and nothing that
+  blocks may be placed on that tile afterwards: Dr. Ambry visits the stand on that tile each evening.
 - **Energy:** 100 max. Shown as a bar with a number. At 15 or less the player walks slower; at 0 tools
   stop working. Food items restore energy (eat from the inventory). A **hot-spring soak** (interact with a
   bath spot: free in Chapters 1–2, a game fee later) restores 30 energy once a day.
@@ -131,6 +132,7 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
 
 - **Inventory:** 24 slots; slots 1–8 are the hotbar. Stacks up to 99 (tools 1). Items:
   `{ id, kind: tool|seed|crop|forage|fish|product|material|placeable|food|quest, name, sell, energy? }`.
+  The **chest** is one shared 24-slot store (`S.chest`): every placed chest opens the same slots.
 - **Crafting** (from the inventory panel, or at the creek mill): recipe tables per chapter, supporting alternate
   ingredient sets (`r.alt`, e.g. preserves in Chapters 3, 4 and 6 from strawberries, tomatoes or blueberries),
   whetstone (2 novaculite + 1 stone), fence, chest, sprinkler, drip line, rental hut, cornmeal (at the mill),
@@ -176,13 +178,13 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   sourced facts with sources), the valley vista wipe into the next palette, then the next chapter's
   opening card. The player can keep playing the old chapter as long as they like first.
 - **What changes at an era turn:** palette and tile style; town buildings, roads and lamps; the cast;
-  crops and seeds (old crops cleared, unsold crops kept in the inventory, obsolete seeds refunded); the
+  crops and seeds (old crops cleared, unsold crops kept in the inventory, obsolete seeds refunded, from the pack and the chest alike); the
   shop; tools (era upgrade); farmhouse style (cabin → plank house → brick farmhouse → bungalow → ranch
   house → restored farmhouse); livestock type (old animals retire to a neighbor with a 75% estate
   settlement payout narrated at the turn); the lake level (Chapter 4+); era-keyed procedural WebAudio
   ambient mood and transition chime (no music tracks per `CD-WF6-02`). Money carries over at 100% (it's
   the family farm), as do the Almanac, commemorative `S.chronicle` chapter ledger (zero passive stat-buff
-  stacking per `CD-WF1-03`), collection log, whetstone and placed farm objects (huts and stands retire).
+  stacking per `CD-WF1-03`), collection log, whetstone and placed farm objects (huts and stands retire, placed or stored in the pack or chest).
   Finishing Chapter 6 displays the **Vale Family Chronicle** finale and enters `!S.finished`-guarded Free
   Play.
 - **Framing:** each chapter is a new generation of the fictional Vale family on the same creek-bottom farm.

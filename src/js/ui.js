@@ -528,7 +528,7 @@ export function inventoryScreen(gm, tab = 'items', pick = null) {
   show(`<div class="panel">${head('Pack', `<span class="muted">${money(S.money)}</span>`)}${tabs}${body}</div>`);
 }
 // W5-S1-04: one functional line per recipe: what the good does, its energy, the open quest that wants it, its price.
-const RUSE = { fence: 'Place to edge a field or pen', chest: 'Place on your land: 24 storage slots', hut: 'Place for Ezra: $8 rent a day', sprinkler: 'Place: waters the 4 soil tiles beside it each morning', drip: 'Place: waters the 8 soil tiles around it each morning', stand: 'Place: sells stocked goods overnight at +25%' };
+const RUSE = { fence: 'Place to edge a field or pen', chest: 'Place on your land: 24 storage slots, shared by every chest', hut: 'Place for Ezra: $8 rent a day', sprinkler: 'Place: waters the 4 soil tiles beside it each morning', drip: 'Place: waters the 8 soil tiles around it each morning', stand: 'Place: sells stocked goods overnight at +25%' };
 function useLine(S, id) {
   const d = D.ITEMS[id], p = D.sellPrice(id, S.ch);
   const q = D.QUESTS.find((x) => x.ch === S.ch && x.items && x.items[id] && S.quests[x.id] && !S.quests[x.id].done);

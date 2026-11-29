@@ -128,11 +128,12 @@ export function enterChapter(gm, ch, opts = {}) {
   const inv = S.inv;
   for (let i = 0; i < inv.length; i++) {
     const it = inv[i]; if (!it) continue;
-    const def = D.ITEMS[it.id];
-    if (def.kind === 'tool') inv[i] = null;
-    else if (def.kind === 'seed' && !D.CROPS[def.crop].ch.includes(ch)) { S.money += D.sellPrice(it.id, ch) * it.n; inv[i] = null; }
-    else if (it.id === 'hut' || it.id === 'stand') inv[i] = null;
+    if (D.ITEMS[it.id].kind === 'tool') inv[i] = null;
+    else if (retiresAtTurn(S, it, ch)) inv[i] = null;
   }
+  // W1-P-N04: the chest follows the pack's era-turn rule, so old-era seeds and huts or stands stored there
+  // do not slip into the new chapter.
+  for (let i = 0; i < S.chest.length; i++) if (S.chest[i] && retiresAtTurn(S, S.chest[i], ch)) S.chest[i] = null;
   let overflowed = compactTools(S, ['hoe', 'jug', 'axe', 'pick', 'scythe', 'rod']) > 0;
   for (const e of prevStand) {
     const left = addItem(S, e.id, e.n);
@@ -166,6 +167,14 @@ export function enterChapter(gm, ch, opts = {}) {
   }
   startDay(gm, true);
   emit(gm, 'chapter', { ch });
+}
+
+// An era turn sells old-era seeds back at the new chapter's price and retires huts and stands (they sell for 0).
+// Returns true when the stack leaves.
+function retiresAtTurn(S, it, ch) {
+  const def = D.ITEMS[it.id];
+  if (def && def.kind === 'seed' && !D.CROPS[def.crop].ch.includes(ch)) { S.money += D.sellPrice(it.id, ch) * it.n; return true; }
+  return it.id === 'hut' || it.id === 'stand';
 }
 
 function addToChest(S, id, n = 1) {
@@ -889,6 +898,9 @@ function place(gm, x, y, id) {
   else if (!onFarm(x, y)) { toast(gm, 'Build on your own land (west of the creek).'); return { none: true }; }
   if (g !== G.GRASS && g !== G.PATH && g !== G.DIRT) { toast(gm, 'Not on that ground.'); return { none: true }; }
   if ((id === 'hut' || id === 'stand') && blocked(gm, x, y + 1)) { toast(gm, 'Leave the tile in front clear.'); return { none: true }; }
+  // W1-P-N04: nor may anything later fill the tile in front of a placed hut or stand (Dr. Ambry visits the stand there).
+  const behind = S.objs[key(x, y - 1)];
+  if (behind && behind.placed && (behind.t === 'hut' || behind.t === 'stand') && BLOCK_OBJ.has(id)) { toast(gm, `Leave the tile in front of the ${behind.t} clear.`); return { none: true }; }
   removeItem(S, id, 1);
   S.objs[k] = { t: id, placed: true };
   if (S.soil[k] && id !== 'sprinkler' && id !== 'drip') delete S.soil[k];
