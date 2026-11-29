@@ -42,8 +42,10 @@ const MATERIAL = { 1: ['#7a5232', 'stitch', 1.15], 2: ['#8a6440', 'grain', 1.1],
 const svgURL = (body, n) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${n}" height="${n}" shape-rendering="crispEdges">${body}</svg>`);
 const rect = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
 function pxFrame(t, ch) {
-  const [mat, kind] = MATERIAL[ch] || MATERIAL[3], n = 12, ink = t.hc ? t.fg : '#120e0a'; // high contrast: an outline in the text colour
-  let b = rect(1, 0, n - 2, n, ink) + rect(0, 1, n, n - 2, ink); // outline with notched corners
+  // high contrast: an outline in the text colour
+  const [mat, kind] = MATERIAL[ch] || MATERIAL[3], n = 12, ink = t.hc ? t.fg : '#120e0a';
+  // outline with notched corners
+  let b = rect(1, 0, n - 2, n, ink) + rect(0, 1, n, n - 2, ink);
   b += rect(1, 1, n - 2, n - 2, mat) + rect(1, 1, n - 2, 1, '#ffffff55') + rect(1, 1, 1, n - 2, '#ffffff40') + rect(1, n - 2, n - 2, 1, '#00000059') + rect(n - 2, 1, 1, n - 2, '#00000059');
   if (kind === 'stitch') b += rect(2, 2, 1, 1, '#e8d8b0') + rect(5, 2, 1, 1, '#e8d8b0') + rect(2, 5, 1, 1, '#e8d8b0');
   if (kind === 'grain') b += rect(1, 2, n - 2, 1, '#00000030');
@@ -51,7 +53,8 @@ function pxFrame(t, ch) {
   if (kind === 'double') b += rect(2, 2, n - 4, 1, '#14121f') + rect(2, 2, 1, n - 4, '#14121f');
   if (kind === 'chrome') b += rect(2, 2, n - 4, 1, '#ffffffaa');
   if (kind === 'led') b += rect(3, 3, n - 6, 1, '#7fe8ff') + rect(3, 3, 1, n - 6, '#7fe8ff');
-  b += rect(3, 3, n - 6, n - 6, t.bg) + rect(3, 3, n - 6, 1, '#00000033'); // the fill, with an inner shadow line
+  // the fill, with an inner shadow line
+  b += rect(3, 3, n - 6, n - 6, t.bg) + rect(3, 3, n - 6, 1, '#00000033');
   return svgURL(b, n);
 }
 // A sunken slot: dark top-left, light bottom-right.
@@ -571,7 +574,8 @@ export function scheduleHint(p) {
 }
 function drawValleyMap(canvas, gm) {
   const S = gm.S, w = gm.world, ctx = canvas.getContext('2d');
-  const s = 6; // 60*6 = 360, 44*6 = 264 exact integer pixels per tile
+  // 60*6 = 360, 44*6 = 264 exact integer pixels per tile
+  const s = 6;
   ctx.imageSmoothingEnabled = false;
   const GCOL = {
     [G.GRASS]: '#6a9648', [G.FOREST]: '#3a5d34', [G.PATH]: '#c8a878', [G.STREET]: '#8e887e',
@@ -723,7 +727,8 @@ function portrait(ctx, id, w, h, u) {
   if (!sp) return false;
   const cw = sp.c.width * 0.78, ch = cw * h / w;
   ctx.imageSmoothingQuality = 'high';
-  ctx.imageSmoothingEnabled = !PX.on; // pixel style: blocky enlargement, like the sprite on the map
+  // pixel style: blocky enlargement, like the sprite on the map
+  ctx.imageSmoothingEnabled = !PX.on;
   ctx.drawImage(sp.c, (sp.c.width - cw) / 2, sp.c.height * 0.03, cw, ch, 0, 0, w, h);
   return true;
 }
@@ -735,7 +740,8 @@ const giftName = (g) => (g.startsWith('kind:') ? 'any ' + g.slice(5) : D.itemNam
 let _almanacAtlas = null;
 function almanacAtlas() {
   if (_almanacAtlas) return _almanacAtlas;
-  const best = new Map(); // id -> { ch, prio, hint }
+  // id -> { ch, prio, hint }
+  const best = new Map();
   const put = (id, ch, prio, hint) => {
     if (!FACT.has(id)) return;
     const cur = best.get(id);
@@ -818,7 +824,8 @@ export function settingsScreen(waiting, note = '') {
 export function dialogScreen(d, gm) {
   const S = gm.S;
   const sel = sim.selected(S);
-  const gifted = S.npcs[d.npc]?.giftDay === S.day; // W5-P-N03: one gift a day, so no dead Give button after it
+  // W5-P-N03: one gift a day, so no dead Give button after it
+  const gifted = S.npcs[d.npc]?.giftDay === S.day;
   const canGive = !gifted && sel && D.ITEMS[sel.id].kind !== 'tool';
   const facts = (d.facts || []).map(factHtml).join('');
   show(`<div class="dialog" role="dialog" aria-label="${esc(d.name)}"><canvas class="portrait" data-pid="${d.npc}" width="84" height="112" aria-hidden="true"></canvas>
