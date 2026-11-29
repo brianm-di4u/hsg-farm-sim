@@ -5,7 +5,7 @@ import { hash } from './sim/rng.js';
 import * as save from './sim/save.js';
 import * as scene from './render/scene.js';
 import * as ui from './ui.js';
-import { play, ERA_STING_S, setEra, unlock, setVolume, setAmbience, ambSpots, setAmbVol, setModalDuck, ambienceState, suspend as suspendAudio, resume as resumeAudio, contextState as audioContextState, audioState, audioList, audioRender } from './audio.js';
+import { play, ERA_STING_S, setEra, unlock, setVolume, setAmbience, setRoom, ambSpots, setAmbVol, setModalDuck, ambienceState, suspend as suspendAudio, resume as resumeAudio, contextState as audioContextState, audioState, audioList, audioRender } from './audio.js';
 import { artCacheSize, clearArt } from './render/art.js';
 import { FONT_FAMILIES, PIXEL_FONT_LOADS, UI_THEME } from './render/palette.js';
 import { ART, want, allNames } from './render/assets.js';
@@ -879,17 +879,31 @@ function frame(now) {
 function syncAmbience() {
   const gm = app.ui.scene === 'game' && app.gm, S = gm && gm.S;
   setModalDuck(!!app.ui.modal || !!app.fx.wipe);
-  const place = S ? ambPlace(gm) : 'valley';
-  setAmbience(S ? S.ch : 0, !S || S.weather === 'clear' ? (S && (S.time >= 1200 || S.time < 330) ? 'night' : 'day') : S.weather, place);
+  const [place, near, zone] = S ? ambPlace(gm) : ['valley', undefined, 'farm'];
+  setAmbience(S ? S.ch : 0, !S || S.weather === 'clear' ? (S && (S.time >= 1200 || S.time < 330) ? 'night' : 'day') : S.weather, place, near);
+  setRoom(zone);
   ambSpots(S ? ambSpotKinds(gm, place) : []);
 }
+// W4-S4-04: the single nearest landmark that dominates where the player stands (ties go to the first listed): within
+// 2 tiles of its body its place bed is full and open; out to LAND_MAX it fades as (1 - d'/6)^1.8 and darkens from
+// 6500 Hz to 420 Hz (d' = d - 2), panned toward it within +/-0.35. Distances step in quarter tiles, so the bed is
+// retargeted only as the player moves (about 10 Hz at walking pace). Returns [place, [share, low-pass Hz, pan], zone].
+const LAND_MAX = 8;
 function ambPlace(gm) {
-  const { ch, player: { x, y } } = gm.S;
-  if (x >= 49 && x <= 59 && y >= 6 && y <= 21) return 'springs';
-  if (Math.hypot(x - 9, y - 3.5) <= 3) return 'cold';
-  if ((ch === 2 || ch === 3) && x >= 22 && x <= 31 && y >= 27 && y <= 34) return 'mill';
-  if (ch >= 4 && y >= 32) return 'lake';
-  return Math.abs(x - 23) <= 2.5 ? 'creek' : 'valley';
+  const { ch, player: { x, y } } = gm.S, box = (x0, x1, y0, y1) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
+  const L = [['springs', box(49, 59, 6, 21), 54], ['cold', Math.hypot(x - 9, y - 3.5), 9]];
+  if (ch === 2 || ch === 3) L.push(['mill', box(22, 31, 27, 34), 26.5]);
+  if (ch >= 4) L.push(['lake', Math.max(0, 32 - y), x]);
+  L.push(['creek', Math.abs(x - 23), 23]);
+  let best = null, bw = 0;
+  for (const [p, d, lx] of L) {
+    const u = Math.max(0, Math.round(d * 4) / 4 - 2) / (LAND_MAX - 2), w = u < 1 ? (1 - u) ** 1.8 : 0;
+    if (w > bw) { bw = w; best = [p, [+w.toFixed(3), Math.round(6500 * (420 / 6500) ** u), Math.round(Math.max(-1, Math.min(1, (lx - x) / 4)) * 7) / 20], 0]; }
+  }
+  const zone = best && (best[0] === 'springs' || best[0] === 'lake') ? best[0] : y <= 6 ? 'ridge' : x >= 24 && ch > 1 ? 'town' : 'farm';
+  if (!best) return ['valley', undefined, zone];
+  best[2] = zone;
+  return best;
 }
 function ambSpotKinds(gm, place) {
   const S = gm.S, { x, y } = S.player, wx = S.weather, dry = wx !== 'rain' && wx !== 'snow', sea = sim.season(S), out = [];
@@ -901,7 +915,7 @@ function ambSpotKinds(gm, place) {
   if (place !== 'valley' && place !== 'creek') out.push({ springs: 'steam', mill: 'wood', lake: 'lap', cold: 'drop' }[place]);
   if (S.fishing) return out.filter((k) => k !== 'wood');
   if (S.ch === 4 && gm.world.buildings.some((b) => (b.id === 'radio' || b.id === 'club') && near(b, 5))) out.push('muffled');
-  if (S.ch === 3 && place === 'valley' && x >= 24 && x <= 50 && y >= 6 && y <= 28) out.push('bell');
+  if (S.ch === 3 && (place === 'valley' || place === 'creek') && x >= 24 && x <= 50 && y >= 6 && y <= 28) out.push('bell');
   return [...new Set(out)];
 }
 function frameBody(now) {

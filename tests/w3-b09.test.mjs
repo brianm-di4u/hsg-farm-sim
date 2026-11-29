@@ -42,6 +42,10 @@ const cuesAfter = async (t, fn) => {
   const s = await t.state();
   return s.audioLog.slice(s.audioLog.length - Math.min(16, s.audioSeq - q)).filter((c) => !/^step_/.test(c));
 };
+const amb = (t) => t.state().then((s) => s.amb);
+const waitAmb = (t, fn, timeout = 6000) => t.page.waitForFunction(`(${fn})(window.__game.getState().amb)`, null, { timeout });
+// Put the player at a point without moving the clock (the frame loop keeps the director running).
+const standAt = (t, x, y) => t.page.evaluate(([x, y]) => { const p = window.__vovApp.gm.S.player; p.x = x; p.y = y; return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(window.__game.getState().amb)))); }, [x, y]);
 const hide = (t, on) => t.page.evaluate((on) => {
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => on });
   document.dispatchEvent(new Event('visibilitychange'));
@@ -175,6 +179,60 @@ export const tests = [
         const r = await t.game('audioRender', id, 1.2, false, { volume: 1, seed: 9 });
         t.expect(r.peak > 0.01 && r.peak < 0.95 && r.clipped === 0, `${id} renders cleanly at Loud (peak ${r.peak})`);
       }
+    },
+  },
+  {
+    name: 'W4-S4-04 distance low-pass, gain and pan on the place bed, and one zone-set room-glue send',
+    viewports: ['desktop'],
+    async run(t) {
+      // Offline: the room send lengthens a chop's tail more in the springs than on the farm; the UI bus bypasses it.
+      const energy = (x, a, b) => { let e = 0; for (let i = Math.round(a * 22050); i < Math.round(b * 22050); i++) e += x[i] * x[i]; return e; };
+      const farm = await t.game('audioRender', 'chop', 0.6, true, { volume: 1, seed: 5, room: 'farm' });
+      const springs = await t.game('audioRender', 'chop', 0.6, true, { volume: 1, seed: 5, room: 'springs' });
+      const tf = energy(pcm(farm), 0.12, 0.4), ts = energy(pcm(springs), 0.12, 0.4);
+      t.log(`chop tail 120-400 ms: farm ${tf.toExponential(2)}, springs ${ts.toExponential(2)}; peaks ${farm.peak} / ${springs.peak}`);
+      t.expect(farm.built.room === 'farm' && springs.built.room === 'springs', 'the render names its room');
+      t.expect(ts > tf * 1.3, `the springs room rings longer than the farm (${(ts / tf).toFixed(2)}x)`);
+      t.expect(springs.peak < 0.95 && springs.clipped === 0, `the wettest room renders cleanly at Loud (peak ${springs.peak})`);
+      const u1 = await t.game('audioRender', 'ui_tap', 0.4, false, { volume: 1, seed: 5, room: 'farm' });
+      const u2 = await t.game('audioRender', 'ui_tap', 0.4, false, { volume: 1, seed: 5, room: 'springs' });
+      t.equal(u2.rms, u1.rms, 'the UI bus is clear of the room send');
+
+      // Offline: a far creek is quieter, darker and off to one side; still 2 continuous sources.
+      const near = await t.game('audioRender', 'ch1-farm-day', 4, true, { volume: 1, seed: 3, place: 'creek', near: [1, 6500, 0] });
+      const far = await t.game('audioRender', 'ch1-farm-day', 4, true, { volume: 1, seed: 3, place: 'creek', near: [0.2, 1300, -0.35] });
+      const bright = (r) => { const x = pcm(r); let e0 = 0, e1 = 0; for (let i = 1; i < x.length; i++) { e0 += x[i] * x[i]; e1 += (x[i] - x[i - 1]) ** 2; } return e1 / e0; };
+      t.log(`creek near ${near.rmsDb} dB, bright ${bright(near).toFixed(4)}, stereo ${near.stereo}; far ${far.rmsDb} dB, bright ${bright(far).toFixed(4)}, stereo ${far.stereo}`);
+      t.expect(far.rmsDb < near.rmsDb - 1 && bright(far) < bright(near) && far.built.continuousNoiseNodes === 2, 'the far creek is quieter and darker on the same 2 sources');
+      t.expect(Math.abs(far.stereo - near.stereo) > 0.01, `the far creek is panned (${near.stereo} -> ${far.stereo})`);
+
+      // Live: the director tracks the nearest landmark by distance.
+      await chapter(t, 1, { time: 600, day: 1, weather: 'clear' });
+      await t.page.mouse.click(5, 300);
+      await waitAmb(t, (a) => a.bed === 'ch1-farm-day' && a.sources === 2);
+      let a = await standAt(t, 24.5, 13.9);
+      t.expect(a.place === 'creek' && a.near[0] === 1 && a.near[1] === 6500, `on the bridge: the creek, full and open (${JSON.stringify(a.near)})`);
+      a = await standAt(t, 28.5, 13.9);
+      t.expect(a.place === 'creek' && a.near[0] > 0.15 && a.near[0] < 0.3 && a.near[1] > 1000 && a.near[1] < 1700 && a.near[2] === -0.35, `5.5 tiles east: fainter, darker, to the west (${JSON.stringify(a.near)})`);
+      await waitAmb(t, (a) => a.pPan != null && a.pPan < -0.3 && a.pLp < 1800);
+      t.equal((await amb(t)).sources, 2, 'still 2 continuous sources');
+      a = await standAt(t, 37.5, 14.9);
+      t.equal(a.place, 'valley', 'out of every landmark\'s reach: the valley bed');
+      // The room follows the zone.
+      a = await standAt(t, 52.5, 11.9);
+      t.equal(a.room, 'springs', 'the springs room');
+      await waitAmb(t, (a) => a.roomWet > 0.24);
+      a = await standAt(t, 4.5, 11.9);
+      t.equal(a.room, 'farm', 'the farm room');
+      await waitAmb(t, (a) => a.roomWet < 0.14, 8000);
+      a = await standAt(t, 30.5, 4.5);
+      t.equal(a.room, 'ridge', 'the ridge room');
+      await chapter(t, 2, { time: 600 });
+      a = await standAt(t, 37.5, 14.9);
+      t.equal(a.room, 'town', 'the town room');
+      await chapter(t, 4, { time: 600 });
+      a = await standAt(t, 12.5, 33.5);
+      t.equal(a.room, 'lake', 'the lake room');
     },
   },
 ];

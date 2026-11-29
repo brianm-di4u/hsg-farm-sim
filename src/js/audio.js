@@ -25,7 +25,8 @@ const A = {
   seq: 0,
   ambVol: 0.5,
   duck: false,
-  amb: { a: null, b: 'day', p: 'valley' },
+  amb: { a: null, b: 'day', p: 'valley', n: [1, 6500, 0], nk: '' },
+  room: 'farm',
   spotKinds: [],
   heard: [],
   era: 1,
@@ -99,45 +100,40 @@ function bakeNoiseBuffers(ctx, seed = 0x564F5631) {
   return { white, pink };
 }
 
+// A biquad of one type, frequency and Q (and gain, for a peaking band).
+function bq(ctx, type, f, q = 0.7, gain = 0) {
+  const b = ctx.createBiquadFilter();
+  b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = gain;
+  return b;
+}
+const chain = (...n) => { for (let i = 1; i < n.length; i++) n[i - 1].connect(n[i]); return n[n.length - 1]; };
+// W4-S4-04: the room-glue send per zone: [delay s, wet gain] (-18 dB farm .. -12 dB springs).
+const ROOM = { farm: [0.028, 0.126], lake: [0.045, 0.178], ridge: [0.04, 0.2], town: [0.032, 0.224], springs: [0.036, 0.251] };
+const ROOM_FB = 0.3, ROOM_TAU = 0.4;
+
 // Shared DSP graph used identically by live AudioContext and OfflineAudioContext renders.
 function createGraph(ctx, opts = {}) {
   const volume = opts.volume ?? A.volume;
-  const mute = opts.mute ?? false;
   const ambVol = opts.ambVol ?? 1;
   const seed = (opts.seed ?? 0x564F5631) >>> 0;
+  const gain = (v) => { const n = ctx.createGain(); n.gain.value = v; return n; };
 
-  const master = ctx.createGain();
-  master.gain.value = mute ? 0 : volume * MASTER_SCALE;
-
-  const sfxBus = ctx.createGain();
-  sfxBus.gain.value = 1;
+  const master = gain(opts.mute ? 0 : volume * MASTER_SCALE);
+  const sfxBus = gain(1);
   sfxBus.connect(master);
-  const uiBus = ctx.createGain(); // W4-S4-03: the UI voices have their own bus, clear of the room send
+  const uiBus = gain(1); // W4-S4-03: the UI voices have their own bus, clear of the room send
   uiBus.connect(master);
+  // W4-S4-04: one shared room-glue send off the SFX bus: a damped 28-45 ms feedback delay under an 1800 Hz low-pass,
+  // its length and wet level set per zone (setRoom). No convolver.
+  const R = ROOM[opts.room] || ROOM.farm, room = gain(R[1]), roomDl = ctx.createDelay(0.1), roomLp = bq(ctx, 'lowpass', 1800), fb = gain(ROOM_FB);
+  roomDl.delayTime.value = R[0];
+  chain(sfxBus, room, roomDl, roomLp, fb, roomDl);
+  roomLp.connect(master);
 
-  const ambBus = ctx.createGain();
-  ambBus.gain.value = AMB_BUS_GAIN * ambVol;
-  const hp = ctx.createBiquadFilter();
-  hp.type = 'highpass';
-  hp.frequency.value = 55;
-  hp.Q.value = 0.7;
-  const notch = ctx.createBiquadFilter();
-  notch.type = 'peaking';
-  notch.frequency.value = 2200;
-  notch.Q.value = 1.2;
-  notch.gain.value = -3;
-  // The modal duck: a low-pass (no resonance) and a gain at the end of the ambience bus.
-  const duckLp = ctx.createBiquadFilter();
-  duckLp.type = 'lowpass';
-  duckLp.Q.value = 0;
-  duckLp.frequency.value = opts.duck ? DUCK_HZ : 20000;
-  const duck = ctx.createGain();
-  duck.gain.value = opts.duck ? DUCK_GAIN : 1;
-  ambBus.connect(hp);
-  hp.connect(notch);
-  notch.connect(duckLp);
-  duckLp.connect(duck);
-  duck.connect(master);
+  const ambBus = gain(AMB_BUS_GAIN * ambVol);
+  // The modal duck: a low-pass (no resonance) and a gain at the end of the ambience bus, after the -3 dB 2.2 kHz carve.
+  const duckLp = bq(ctx, 'lowpass', opts.duck ? DUCK_HZ : 20000, 0), duck = gain(opts.duck ? DUCK_GAIN : 1);
+  chain(ambBus, bq(ctx, 'highpass', 55), bq(ctx, 'peaking', 2200, 1.2, -3), duckLp, duck, master);
 
   let tail = master;
   let limiter = null;
@@ -148,8 +144,7 @@ function createGraph(ctx, opts = {}) {
     limiter.ratio.value = 12;
     limiter.attack.value = 0.002;
     limiter.release.value = 0.08;
-    tail.connect(limiter);
-    tail = limiter;
+    tail = chain(tail, limiter);
   }
 
   let softClip = null;
@@ -157,27 +152,13 @@ function createGraph(ctx, opts = {}) {
     softClip = ctx.createWaveShaper();
     softClip.curve = softClipCurve();
     softClip.oversample = 'none';
-    tail.connect(softClip);
-    tail = softClip;
+    tail = chain(tail, softClip);
   }
 
   tail.connect(ctx.destination);
 
   const { white, pink } = bakeNoiseBuffers(ctx, seed);
-  return {
-    ctx,
-    master,
-    sfxBus,
-    uiBus,
-    ambBus,
-    duck,
-    duckLp,
-    limiter,
-    softClip,
-    whiteNoise: white,
-    pinkNoise: pink,
-    rng: makeRng(seed ^ 0x9E3779B9),
-  };
+  return { ctx, master, sfxBus, uiBus, ambBus, duck, duckLp, room, roomDl, limiter, softClip, whiteNoise: white, pinkNoise: pink, rng: makeRng(seed ^ 0x9E3779B9) };
 }
 
 function ensure() {
@@ -186,7 +167,7 @@ function ensure() {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return false;
     const ctx = new C();
-    live = createGraph(ctx, { volume: A.volume, mute: A.mute, ambVol: A.ambVol, duck: A.duck, seed: 0x564F5631 });
+    live = createGraph(ctx, { volume: A.volume, mute: A.mute, ambVol: A.ambVol, duck: A.duck, room: A.room, seed: 0x564F5631 });
     applyBed();
     A.hasLimiter = !!live.limiter;
     A.hasSoftClip = !!live.softClip;
@@ -562,14 +543,12 @@ function birdCall(g, t, gain, dst) {
 }
 // One continuous bed channel: a looping shared noise buffer through a filter, fading in from t over `fade` seconds.
 // Channel A also feeds a parallel band-pass (pf -> pg) from the same source: the place bed it crossfades into (W4-S5-01).
-function bedVoice(g, ch, t, fade, P) {
+// W4-S4-04: that path also runs through a distance low-pass (pl) and a pan (pp); N = [gain share, low-pass Hz, pan].
+function bedVoice(g, ch, t, fade, P, N = NEAR0) {
   const src = g.ctx.createBufferSource();
   src.buffer = ch.pink ? g.pinkNoise : g.whiteNoise;
   src.loop = true;
-  const flt = g.ctx.createBiquadFilter();
-  flt.type = ch.type || 'lowpass';
-  flt.frequency.value = ch.freq;
-  flt.Q.value = ch.q ?? 0.7;
+  const flt = bq(g.ctx, ch.type || 'lowpass', ch.freq, ch.q ?? 0.7);
   const gn = g.ctx.createGain();
   gn.gain.setValueAtTime(0.0001, t);
   gn.gain.linearRampToValueAtTime(ch.gain, t + fade);
@@ -587,34 +566,39 @@ function bedVoice(g, ch, t, fade, P) {
   src.connect(flt);
   flt.connect(cg);
   cg.connect(gn);
-  let pf = null, pg = null;
+  let pf = null, pl = null, pg = null, pp = null;
   if (P) {
-    pf = g.ctx.createBiquadFilter(); pf.type = 'bandpass'; pg = g.ctx.createGain();
-    [cg.gain.value, pf.frequency.value, pf.Q.value, pg.gain.value] = P;
-    src.connect(pf); pf.connect(pg); pg.connect(gn);
+    pf = bq(g.ctx, 'bandpass', P[1], P[2]); pl = bq(g.ctx, 'lowpass', N[1]); pg = g.ctx.createGain();
+    cg.gain.value = P[0]; pg.gain.value = P[3] * N[0];
+    chain(src, pf, pl, pg);
+    if (g.ctx.createStereoPanner) { pp = g.ctx.createStereoPanner(); pp.pan.value = N[2]; chain(pg, pp, gn); } else pg.connect(gn);
   }
   gn.connect(panDest(g, ch.pan || 0, g.ambBus));
   src.start(t, g.rng() * (NOISE_SECS - 0.1));
-  return { src, flt, cg, pf, pg, gn, lfo };
+  return { src, flt, cg, pf, pl, pg, pp, gn, lfo };
 }
 function fadeStop(v, t, d) {
   ramp(v.gn.gain, 0.0001, t, d);
   v.src.stop(t + d);
   if (v.lfo) v.lfo.stop(t + d);
 }
+// The place path's targets: [chapter-path gain, band-pass Hz, Q, place gain, distance low-pass Hz, pan].
+const placeParams = (v) => [v.cg.gain, v.pf.frequency, v.pf.Q, v.pg.gain, v.pl.frequency, v.pp && v.pp.pan];
+const placeTargets = (P, N) => [P[0], P[1], P[2], P[3] * N[0], N[1], N[2]];
 function ramp(p, v, t, d = XF) {
+  if (!p) return;
   p.cancelScheduledValues(t);
   p.setValueAtTime(p.value, t);
   p.linearRampToValueAtTime(v, t + d);
 }
 
-function scheduleAmbience(g, sceneName, seconds, place) {
+function scheduleAmbience(g, sceneName, seconds, place, near = NEAR0) {
   const def = AMBIENCE_SCENES[sceneName];
   if (!def) return null;
   let continuousNoiseNodes = 0;
   for (const ch of [def.chA, def.chB]) {
     if (!ch) continue;
-    const v = bedVoice(g, ch, 0, 0.025, ch === def.chA && PLACE[place]);
+    const v = bedVoice(g, ch, 0, 0.025, ch === def.chA && PLACE[place], near);
     v.gn.gain.setValueAtTime(ch.gain, Math.max(0.04, seconds - 0.03));
     v.gn.gain.linearRampToValueAtTime(0.0001, seconds);
     v.src.stop(seconds + 0.02);
@@ -662,7 +646,12 @@ function applyBed() {
   const P = PLACE[A.amb.p] || PLACE.valley;
   if (bed && bed.a === a) {
     if (bed.b !== A.amb.b) { bed.b = A.amb.b; bed.xfAt = t; ramp(bed.vb.flt.frequency, L.freq, t); ramp(bed.vb.flt.Q, L.q, t); ramp(bed.vb.gn.gain, L.gain, t); }
-    if (bed.p !== A.amb.p) { const v = bed.va; bed.p = A.amb.p; bed.pAt = t; [v.cg.gain, v.pf.frequency, v.pf.Q, v.pg.gain].forEach((q, i) => ramp(q, P[i], t)); }
+    const T = placeTargets(P, A.amb.n), Q = placeParams(bed.va);
+    if (bed.p !== A.amb.p) { bed.p = A.amb.p; bed.pAt = t; Q.forEach((q, i) => ramp(q, T[i], t)); }
+    // W4-S4-04: walking nearer or farther retargets the place path's share, low-pass and pan; inside a place change's
+    // crossfade the ramp keeps its end time, so the crossfade never becomes a step.
+    else if (bed.nk !== A.amb.nk) { const left = bed.pAt + XF - t; for (let i = 3; i < 6; i++) if (Q[i]) { if (left > 0.02) ramp(Q[i], T[i], t, left); else Q[i].setTargetAtTime(T[i], t, 0.1); } }
+    bed.nk = A.amb.nk;
     return;
   }
   let t1 = t;
@@ -670,13 +659,25 @@ function applyBed() {
   bed = null;
   if (!a) return;
   const def = AMBIENCE_SCENES[a];
-  bed = { a, b: A.amb.b, p: A.amb.p, xfAt: t1, pAt: t1, va: bedVoice(g, def.chA, t1, XF * 0.55, P), vb: bedVoice(g, { pink: true, type: 'bandpass', pan: def.chB.pan, ...L }, t1, XF * 0.55) };
+  bed = { a, b: A.amb.b, p: A.amb.p, nk: A.amb.nk, xfAt: t1, pAt: t1, va: bedVoice(g, def.chA, t1, XF * 0.55, P, A.amb.n), vb: bedVoice(g, { pink: true, type: 'bandpass', pan: def.chB.pan, ...L }, t1, XF * 0.55) };
 }
-// The chapter (0 = none: title), the weather/time layer ('day', 'night', 'rain', 'snow', 'fog') and the place (PLACE).
-export function setAmbience(ch, layer, place = 'valley') {
-  if (A.amb.a === ch && A.amb.b === layer && A.amb.p === place) return;
-  A.amb = { a: ch, b: layer, p: place };
+// The chapter (0 = none: title), the weather/time layer ('day', 'night', 'rain', 'snow', 'fog'), the place (PLACE) and
+// how near its landmark is (N, main.js ambPlace).
+const NEAR0 = [1, 6500, 0];
+export function setAmbience(ch, layer, place = 'valley', near = NEAR0) {
+  const nk = near.join();
+  if (A.amb.a === ch && A.amb.b === layer && A.amb.p === place && A.amb.nk === nk) return;
+  A.amb = { a: ch, b: layer, p: place, n: near, nk };
   applyBed();
+}
+// W4-S4-04: the zone sets the room send's length and wet level, gliding over ROOM_TAU so zones blend.
+export function setRoom(zone) {
+  if (A.room === zone || !ROOM[zone]) return;
+  A.room = zone;
+  if (!live) return;
+  const [d, w] = ROOM[zone], t = live.ctx.currentTime;
+  live.roomDl.delayTime.setTargetAtTime(d, t, ROOM_TAU);
+  live.room.gain.setTargetAtTime(w, t, ROOM_TAU);
 }
 // The sparse spot scheduler: one-shot nodes only, never a continuous one. `kinds` are the spots the director allows
 // now (main.js ambSpots); each keeps its own next-due time on the audio clock, re-drawn inside [min, max] s after it
@@ -716,7 +717,7 @@ export function setModalDuck(on) {
   live.duckLp.frequency.setTargetAtTime(on ? DUCK_HZ : 20000, t, DUCK_TAU);
 }
 export function ambienceState() {
-  return { bed: bed ? bed.a : null, layer: bed ? bed.b : null, sources: bed ? 2 : 0, xf: XF, xfAt: bed ? bed.xfAt : null, now: live ? live.ctx.currentTime : null, bFreq: bed ? +bed.vb.flt.frequency.value.toFixed(1) : null, duck: A.duck, duckGain: live ? +live.duck.gain.value.toFixed(3) : null, duckHz: live ? Math.round(live.duckLp.frequency.value) : null, vol: A.ambVol, place: bed ? bed.p : null, pAt: bed ? bed.pAt : null, pGain: bed ? +bed.va.pg.gain.value.toFixed(3) : null, spots: A.spotKinds.slice(), heard: A.heard.slice(), due: Object.keys(due).length };
+  return { bed: bed ? bed.a : null, layer: bed ? bed.b : null, sources: bed ? 2 : 0, xf: XF, xfAt: bed ? bed.xfAt : null, now: live ? live.ctx.currentTime : null, bFreq: bed ? +bed.vb.flt.frequency.value.toFixed(1) : null, duck: A.duck, duckGain: live ? +live.duck.gain.value.toFixed(3) : null, duckHz: live ? Math.round(live.duckLp.frequency.value) : null, vol: A.ambVol, place: bed ? bed.p : null, pAt: bed ? bed.pAt : null, pGain: bed ? +bed.va.pg.gain.value.toFixed(3) : null, near: A.amb.n, pLp: bed ? Math.round(bed.va.pl.frequency.value) : null, pPan: bed && bed.va.pp ? +bed.va.pp.pan.value.toFixed(3) : null, room: A.room, roomWet: live ? +live.room.gain.value.toFixed(3) : null, spots: A.spotKinds.slice(), heard: A.heard.slice(), due: Object.keys(due).length };
 }
 
 // ---------- probe hooks: audioList() & 4-arg audioRender(name, seconds, wantWav, opts) ----------
@@ -807,10 +808,10 @@ export async function audioRender(name, seconds, wantWav = false, opts) {
   const dur = Math.max(0.25, Number(seconds) > 0 ? Number(seconds) : defaultSecs);
   const frames = Math.ceil(rate * dur);
   const oc = new OC(2, frames, rate);
-  const g = createGraph(oc, { volume, mute: false, ambVol, seed, duck: !!O.duck });
+  const g = createGraph(oc, { volume, mute: false, ambVol, seed, duck: !!O.duck, room: O.room });
 
   let ambInfo = null;
-  if (ambName) ambInfo = scheduleAmbience(g, ambName, dur, O.place);
+  if (ambName) ambInfo = scheduleAmbience(g, ambName, dur, O.place, O.near);
   cues.forEach((c, i) => {
     const at = c.at != null ? c.at : 0.02 + i * 0.015;
     if (at < dur - 0.02) SOUNDS[c.id](g, at, O.arg);
@@ -862,6 +863,7 @@ export async function audioRender(name, seconds, wantWav = false, opts) {
       seed,
       duck: !!O.duck,
       place: O.place || null,
+      room: ROOM[O.room] ? O.room : 'farm',
       limiter: !!g.limiter,
       softClip: !!g.softClip,
       continuousNoiseNodes: ambInfo ? ambInfo.continuousNoiseNodes : 0,
