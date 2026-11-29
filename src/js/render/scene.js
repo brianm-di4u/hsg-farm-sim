@@ -320,9 +320,10 @@ export function feelAt(now) {
 }
 // A bite: the bobber plunges and a water ring snaps out around it.
 export function fishBite(x, y) { R.biteAt = R.tnow; addFx('water', x, y); }
-// Pixel pose frame for a use `since` ms ago: the wind-up runs up to the impact beat, then the impact and
-// recovery frames hold 60 ms each, so the strike pose, its FX and its hit-stop land together.
-const useFrame = (since) => { const b = R.useBeat || 60; return since < b ? Math.floor(since / b * 3) : Math.min(6, 3 + Math.floor((since - b) / 60)); };
+// Pixel pose frame for a use `since` ms ago: the wind-up runs up to the impact beat, so the strike pose, its FX and
+// its hit-stop land together; then the impact and recovery frames ease out, each held longer (45, 55, 65 ms, then the
+// rest pose to the end of the state's length), W4-S1-01.
+const useFrame = (since) => { const b = R.useBeat || 60, d = since - b; return d < 0 ? Math.floor(since / b * 3) : d < 45 ? 3 : d < 100 ? 4 : d < 165 ? 5 : 6; };
 // `to`: a caught fish flies on an arc from the bobber to the angler (forward_pour_hold reel, W4-S2-01).
 export function addPop(x, y, item, n, to) { R.pops.push({ x: x + 0.5, y: y + 0.2, ox: x + 0.5, oy: y + 0.2, to, item, n, t: 0 }); }
 // A pop's icon: pixel art larger than 24 art px is reduced once, nearest-neighbour, into a 24 px box (no smoothing).
@@ -602,11 +603,12 @@ export function draw(gm, ui) {
     let frame = pl.moving && !R.reduced ? walkFrame(pl.walk / (A.st === 'FATIGUED_WALK' ? 10 : 7)) : idleFrame(0);
     if (!pxPeople) { if (acting || fishing) frame = since < 110 && prof === 'strike' ? 'use0' : 'use1'; }
     else if (fishing) frame = A.st === 'FISH_WAIT' || (A.st === 'FISH_CAST' && rest === 2) ? 'use4' : A.st === 'FISH_BITE' ? 'use3' : ['use2', 'use3', 'use4'][A.st === 'FISH_REEL' ? [1, 0, 2][rest] : rest];
-    else if (acting) frame = prof === 'strike' ? (since < beat + 120 ? 'use' + Math.min(4, uf) : frame)
+    else if (acting) frame = prof === 'strike' ? (uf < 5 ? 'use' + uf : frame)
       : prof === 'reach' ? (rest === 2 ? frame : ['use4', 'use3'][rest]) : prof === 'pour' ? ['use4', 'use3', 'use3'][rest] : ['use2', 'use3', 'use4'][rest];
     const sp = PA.personSprite('player' + S.ch, look, pl.face, frame, u);
     const tool = acting && prof !== 'reach' && prof !== 'fish' ? A.tool : null;
-    const pose = prof === 'strike' ? null : prof === 'tiller' ? SWING[3] : prof === 'pour' ? SWING[rest ? 3 : 4] : SWING[rest + 2];
+    const P = POSE[prof] && POSE[prof][prof === 'tiller' ? 0 : rest];
+    const pose = P && [P[0], P[1], ((pl.face === 'down' ? P[3] : pl.face === 'up' ? P[4] : null) ?? P[2]) * Math.PI / 180];
     // Only the overhead strike raises the tool behind the head (facing down, on its wind-up); jug, scythe and tiller stay in front.
     const behind = pl.face === 'up' || (PX.on && prof === 'strike' && pl.face === 'down' && uf < 2);
     // Ch 5-6 tiller: a 1 art-px chassis shudder on its churn pulses (ticks 3, 5, 7).
@@ -616,7 +618,7 @@ export function draw(gm, ui) {
     if (fe.bump || shud) ctx.translate(fe.bump * q + shud, 0);
     if (tool && behind) toolSwing(ctx, S, pl, since, u, tool, pose);
     if (fishing && pl.face === 'up') R.rodTipPx = drawRod(ctx, pl, rodAngle(A, since, rest, now), u);
-    if (sp && PX.on && tool && prof === 'strike' && !still && since < beat + 120) pxCrouch(ctx, sp.c, pl.x * u + sp.ox, pl.y * u + sp.oy, SWING_BODY[Math.min(4, uf)]);
+    if (sp && PX.on && tool && prof === 'strike' && !still && uf < 5) pxCrouch(ctx, sp.c, pl.x * u + sp.ox, pl.y * u + sp.oy, SWING_BODY[Math.min(4, uf)]);
     else if (sp) ctx.drawImage(sp.c, pl.x * u + sp.ox, pl.y * u + sp.oy);
     if (sp) R.playerSprite = { c: sp.c, x: pl.x * u + sp.ox, y: pl.y * u + sp.oy };
     else ctx.drawImage(personSprite('player' + S.ch, look, pl.face, pl.moving && !R.reduced ? (Math.floor(pl.walk / 8) % 2) : 0, u), (pl.x - 0.5) * u, (pl.y - 1.5) * u);
@@ -934,7 +936,7 @@ function toolSwing(ctx, S, pl, since, u, id, pose) {
   if (!id || !ITEMS[id] || ITEMS[id].kind !== 'tool') return;
   const iconId = itemIconId(id, S);
   R.lastSwingIcon = iconId;
-  if (PX.on) return pxToolSwing(ctx, pl, pose || SWING[Math.max(0, useFrame(since))], u, iconId, pose ? 0 : SWING_BODY[Math.max(0, useFrame(since))]);
+  if (PX.on) return pxToolSwing(ctx, pl, pose || SWING[Math.max(0, useFrame(since))], u, iconId, pose ? null : SWING_BODY[Math.max(0, useFrame(since))]);
   const t = Math.min(1, since / 260), e = t < 0.35 ? t / 0.35 : 1, side = pl.face === 'left' ? -1 : 1;
   const a = pose ? pose[2] * side : (-2.3 + e * 2.5) * side, s = u * 0.62;
   const hx = pl.x * u + (pl.face === 'left' ? -0.28 : pl.face === 'right' ? 0.28 : 0.18) * u, hy = (pl.y - 0.72 + (pl.face === 'up' ? -0.1 : 0)) * u;
@@ -946,6 +948,10 @@ function toolSwing(ctx, S, pl, since, u, id, pose) {
 // Pixel style: the tool in five held poses that match the body's use frames (wind-up behind the head, top, strike,
 // impact with the head on the target tile, recover), a full tile long, so the arc and the contact read.
 const SWING = [[-0.22, -1.25, -2.6], [0.0, -1.45, -1.75], [0.3, -0.95, -0.7], [0.42, -0.25, 0.35], [0.36, -0.55, -0.15], [0.36, -0.42, -0.3], [0.38, -0.3, -0.45]];
+// W4-S1-01: the other profiles' held poses by rest phase, [dx, dy] in tiles and the angle in degrees [side, down, up].
+// The jug lifts, then tips forward in front of the chest (+38 side, +32 down, +28 up), never behind the head; the
+// scythe sweeps low at the hip (-55 -> +48 -> +28), clear of hats; the tiller pushes low and two-handed.
+const POSE = { pour: [[0.36, -0.55, 8], [0.42, -0.25, 38, 32, 28], [0.42, -0.25, 38, 32, 28]], sweep: [[0.3, -0.5, -55], [0.42, -0.4, 48], [0.38, -0.44, 28]], tiller: [[0.42, -0.25, 20]] };
 // The body through the same five poses, in art px: up on the toes for the wind-up (the whole figure rises), then the
 // upper body drops onto the hips at the strike and impact (a crouch), feet planted.
 // frames 5-6: the hoe brought upright to rest beside the body, blade on the ground
@@ -962,7 +968,10 @@ function pxToolSwing(ctx, pl, [dx, dy, ang], u, iconId, bodyDy) {
   const ic = PA.iconSprite(iconId, s) || iconCanvas(iconId, s);
   const down = pl.face === 'down', up = pl.face === 'up';
   const hx = Math.round(pl.x * u + (down || up ? (up ? -0.34 : 0.34) : dx * side) * u), hy = Math.round((pl.y + (down ? dy * 0.6 + 0.15 : up ? dy * 0.6 - 0.2 : dy * 0.85)) * u) + bodyDy;
-  ctx.save(); ctx.translate(hx, hy); ctx.rotate(down || up ? ang * 0.5 : ang * side); if (side < 0) ctx.scale(-1, 1);
+  // the strike's swing (bodyDy set) halves its arc facing down or up; a held POSE angle is already per facing
+  const r = down || up ? (bodyDy == null ? ang : ang * 0.5) : ang * side;
+  R.lastTool = { deg: Math.round(r * 180 / Math.PI), hy: hy - Math.round(pl.y * u) };
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(r); if (side < 0) ctx.scale(-1, 1);
   ctx.drawImage(ic, -Math.round(s * 0.2), -Math.round(s * 0.85));
   ctx.restore();
 }
