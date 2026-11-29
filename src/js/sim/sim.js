@@ -6,7 +6,8 @@ import { buildWorld, naturalObjects, W, H, G, groundBlocks, isWater, FIELD, PEN,
 import { makeNav, findPath } from './path.js';
 
 export const VERSION = 1;
-const SPEED = 4.5 / 60;          // tiles per tick
+// tiles per tick
+const SPEED = 4.5 / 60;
 const NPC_SPEED = 3 / 60;
 const INV_SIZE = 24;
 export const HOTBAR = 8;
@@ -87,7 +88,8 @@ export function enterChapter(gm, ch, opts = {}) {
   S.ch = ch; S.day = 0; S.time = D.DAY_START; S.tick = 0; S.weather = 'clear';
   if (!S.chaptersReached.includes(ch)) S.chaptersReached.push(ch);
   if (first || opts.money != null) S.money = opts.money ?? C.startMoney;
-  else S.money += Math.round(C.startMoney / 2); // a family gift at each new generation (game)
+  // a family gift at each new generation (game)
+  else S.money += Math.round(C.startMoney / 2);
   if (!first && prevAnimals.length) {
     const animalEntry = D.SHOPS[prevCh]?.stock.find(([id]) => id === 'animal');
     const unitPrice = animalEntry ? animalEntry[1] : 0;
@@ -261,7 +263,8 @@ export function addItem(S, id, n = 1) {
   const max = def && def.kind === 'tool' ? 1 : 99;
   for (const it of S.inv) if (it && it.id === id && it.n < max) { const k = Math.min(n, max - it.n); it.n += k; n -= k; if (!n) return 0; }
   for (let i = 0; i < S.inv.length && n > 0; i++) if (!S.inv[i]) { const k = Math.min(n, max); S.inv[i] = { id, n: k }; n -= k; }
-  return n; // leftover that didn't fit
+  // leftover that didn't fit
+  return n;
 }
 export function removeItem(S, id, n = 1) {
   for (let i = S.inv.length - 1; i >= 0 && n > 0; i--) {
@@ -309,8 +312,10 @@ export function target(gm) {
 }
 
 // ---------- the tick ----------
-export const LATE_WARN = D.DAY_END - 60; // 01:00, one game hour before the 02:00 collapse
-const BEDTIME = D.DAY_END - 180; // 23:00
+// 01:00, one game hour before the 02:00 collapse
+export const LATE_WARN = D.DAY_END - 60;
+// 23:00
+const BEDTIME = D.DAY_END - 180;
 // input: { mx, my } movement in -1..1. Modal UI stops the clock (the caller just doesn't tick).
 export function tick(gm, input = {}) {
   const S = gm.S;
@@ -322,7 +327,8 @@ export function tick(gm, input = {}) {
     S.tick = 0; S.time++;
     if (S.time >= D.DAY_END) { sleep(gm, { passOut: true }); return; }
     if (S.time === LATE_WARN) toast(gm, 'It\'s 01:00. Head home to bed before 02:00, or you\'ll collapse.', 'warn');
-    if (S.time === BEDTIME || S.time === LATE_WARN) sound(gm, 'bedtime'); // W4-S4-02: 23:00 and the 01:00 warning
+    // W4-S4-02: 23:00 and the 01:00 warning
+    if (S.time === BEDTIME || S.time === LATE_WARN) sound(gm, 'bedtime');
     const rp = S.time >= 720 ? 1 : 0;
     if (rp !== S.ripplePeriod) spawnRipples(gm, rp);
     visitCheck(gm);
@@ -339,7 +345,8 @@ export function tick(gm, input = {}) {
 // { tool, face, targets } fixed at tick 0; the sim has already committed. `imp` is the contact tick (sound, FX, recoil
 // and the soil reveal land there), `len` the whole pose, and moving cancels the recovery into WALK from `cancel`.
 export const ANIM_PROFILE = {
-  ACT_STRIKE: { len: 15, imp: 3, cancel: 5 }, // hoe; axe and pick are heavier (below)
+  // hoe; axe and pick are heavier (below)
+  ACT_STRIKE: { len: 15, imp: 3, cancel: 5 },
   ACT_POUR: { len: 15, imp: 2, cancel: 5 },
   ACT_SWEEP: { len: 14, imp: 2, cancel: 5 },
   ACT_TILLER: { len: 17, imp: 3, cancel: 5 },
@@ -395,7 +402,8 @@ function movePlayer(gm, input) {
   }
   if (!mx && !my) { p.moving = false; return; }
   const len = Math.hypot(mx, my);
-  let sp = SPEED * (S.energy <= 15 ? 0.7 : 1) * Math.min(1, len); // the touch pad's precision ring walks at 0.55x (W4-S2-02)
+  // the touch pad's precision ring walks at 0.55x (W4-S2-02)
+  let sp = SPEED * (S.energy <= 15 ? 0.7 : 1) * Math.min(1, len);
   if (S.autoPath) sp = Math.min(sp, Math.max(Math.abs((S.autoPath[0]?.x ?? 0) + 0.5 - p.x), Math.abs((S.autoPath[0]?.y ?? 0) + 0.9 - p.y), 0.02));
   const vx = mx / len * sp, vy = my / len * sp, A = gm.anim;
   // A diagonal's facing holds for 2 ticks after one of its keys lifts, so letting go of both never flips it.
@@ -477,7 +485,8 @@ function spend(gm, tool) {
   let c = D.ENERGY[tool] || 0;
   if (S.flags.whet && ['hoe', 'axe', 'pick', 'tiller'].includes(tool)) c = Math.max(1, c - 1);
   if (S.energy < c) { toast(gm, 'Too tired. Eat something, soak in the springs, or sleep.', 'warn'); sound(gm, 'nope'); return false; }
-  if (S.energy > 15 && S.energy - c <= 15) sound(gm, 'low_energy'); // W4-S4-02: crossing into low energy (the HUD's ! badge)
+  // W4-S4-02: crossing into low energy (the HUD's ! badge)
+  if (S.energy > 15 && S.energy - c <= 15) sound(gm, 'low_energy');
   S.energy -= c;
   return true;
 }
@@ -1033,7 +1042,8 @@ export function shopList(S) {
 }
 export function buy(gm, id, n = 1) {
   const S = gm.S;
-  gm.lastSale = null; // W5-S1-04: a purchase ends the undo window
+  // W5-S1-04: a purchase ends the undo window
+  gm.lastSale = null;
   const e = shopList(S).find((x) => x.id === id);
   if (!e) return false;
   const cost = e.price * n;
