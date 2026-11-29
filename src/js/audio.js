@@ -306,8 +306,8 @@ const BP3 = { filterType: 'bandpass', q: 3 };
 
 const SOUNDS = {
   till: (g, t) => { noiseBurst(g, 0.12, 0.25, 200, 0, t); tone(g, 90, 0.1, 'triangle', 0.2, 0, 0, t); },
-  // W4-S4-03: water pours as a pink trickle in two bands (was white noise over an 1800 Hz high-pass: radio static).
-  water: (g, t) => { filteredNoise(g, { f: 1100, q: 0.9, pink: 1, v: 0.12, a: 0.02, d: 0.08, s: 0.5, r: 0.16, t }); filteredNoise(g, { f: 2600, q: 1.2, v: 0.05, a: 0.01, d: 0.06, s: 0.6, r: 0.12, delay: 0.03, t }); },
+  // W4-S4-03: water pours as a pink trickle under 1.6 kHz with a 900 Hz band (was white noise over an 1800 Hz high-pass: radio static).
+  water: (g, t) => { filteredNoise(g, { type: 'lowpass', f: 1600, q: 1.1, pink: 1, v: 0.12, a: 0.02, d: 0.08, s: 0.5, r: 0.16, t }); filteredNoise(g, { f: 900, q: 1.4, pink: 1, v: 0.06, a: 0.01, d: 0.06, s: 0.6, r: 0.12, delay: 0.03, t }); },
   splash: (g, t) => { noiseBurst(g, 0.3, 0.18, 900, 0, t); tone(g, 500, 0.15, 'sine', 0.08, -300, 0, t); },
   plant: (g, t) => tone(g, 420, 0.08, 'triangle', 0.15, 120, 0, t),
   pickup: (g, t) => { tone(g, 660, 0.07, 'square', 0.08, 0, 0, t); tone(g, 990, 0.08, 'square', 0.07, 0, 0.06, t); },
