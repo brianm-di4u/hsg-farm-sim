@@ -196,7 +196,7 @@ function toTitle() {
         ? `Saved: Chapter ${s.ch}, ${sim.dateLabel(s)} · $${Math.round(s.money).toLocaleString('en-US')}`
         : s && s.error
           ? 'The saved game could not be read.'
-          : (!app.storageOK ? 'Saving is unavailable in this browser.' : '');
+          : (!app.storageOK ? 'Saving is unavailable. Storage is blocked: progress will not be saved after you close this tab.' : '');
   const hasStory = !!(s && !s.error && app.saveReadOnlyReason !== 'newer-version');
   const replayInfo = (rep && !rep.error && app.saveReadOnlyReason !== 'newer-version') ? { ch: rep.ch, date: sim.dateLabel(rep) } : null;
   ui.titleScreen(hasStory, info, replayInfo);
@@ -1119,8 +1119,7 @@ function boot() {
   document.getElementById('screen').addEventListener('pointerdown', (e) => { app.backdropDown = e.target === e.currentTarget; });
   window.addEventListener('resize', () => { scene.resize(); app.lastRenderTitle = false; app.dirty = true; layoutVisibility(); });
   if (window.matchMedia) window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', applySettings);
-  toTitle();
-  if (!app.storageOK) ui.toast('Saving is unavailable in this browser. You can still play.', 'warn');
+  toTitle(); // W5-P-N02: a blocked storage is explained by the Title note, not by a boot toast behind it
   app.loadMs = Math.round(performance.now() - T0);
   requestAnimationFrame(frame);
 }

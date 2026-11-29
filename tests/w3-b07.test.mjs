@@ -169,4 +169,30 @@ export const tests = [
       await t.checkLayout();
     },
   },
+  {
+    name: 'W5-P-N02 storage blocked: the Title note says so and no boot toast hides behind it',
+    initScript: () => {
+      const no = () => { throw new Error('storage blocked'); };
+      Object.defineProperty(window, 'localStorage', { get: no, configurable: true });
+    },
+    async run(t) {
+      const s = await t.state();
+      t.equal(s.storageOK, false, 'storage detected as blocked');
+      t.equal(s.modal, 'title', 'boots to the Title');
+      const note = await t.page.textContent('.title-note');
+      t.expect(/Storage is blocked: progress will not be saved after you close this tab\./.test(note) && /unavailable/.test(note), `the Title note explains it (${note})`);
+      t.equal(await t.page.$$eval('#toasts .toast', (e) => e.length), 0, 'no boot toast on the Title');
+      t.expect(!s.toasts.some((x) => /unavailable/i.test(x)), 'no storage toast was raised at boot');
+      // A toast raised on the Title docks at the top above it (z-index 25), clear of the notes.
+      await t.game('act', 'toast', 'Above the Title');
+      const L = await t.page.evaluate(() => {
+        const r = document.querySelector('#toasts .toast').getBoundingClientRect();
+        const n = [...document.querySelectorAll('.title-note')].map((e) => e.getBoundingClientRect());
+        return { t: r.top, z: getComputedStyle(document.getElementById('toasts')).zIndex, hit: n.some((x) => x.top < r.bottom && r.top < x.bottom) };
+      });
+      t.expect(L.t <= 40 && L.z === '25' && !L.hit, `the toast sits at the top, z 25, clear of the notes (${Math.round(L.t)})`);
+      await t.shot('w3b07-storage-blocked-title');
+      await t.checkLayout();
+    },
+  },
 ];

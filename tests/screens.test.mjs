@@ -393,4 +393,54 @@ export const tests = [
       }
     },
   },
+  {
+    name: 'W5-P-N02 Title with an active save fits 1024x600, 320x568 and 844x390 (and scrolls, never clips, at 150%)',
+    async run(t) {
+      const restoreVp = async () => {
+        await t.page.setViewportSize({ width: t.vp.width, height: t.vp.height });
+        await t.page.evaluate(() => window.dispatchEvent(new Event('resize')));
+        await t.waitFrames(2);
+      };
+      try {
+        await t.seed(5);
+        await t.game('newGame', { skipIntro: true });
+        t.expect(await t.game('act', 'save'), 'a Story save exists');
+        const measure = () => t.page.evaluate(() => {
+          const r = (e) => { const b = e.getBoundingClientRect(); return { text: e.textContent.trim().slice(0, 24), l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height }; };
+          const sc = document.querySelector('.screen.title');
+          return { btns: [...document.querySelectorAll('.title-menu button')].map(r), notes: [...document.querySelectorAll('.title-note')].map(r), overflowY: getComputedStyle(sc).overflowY, wrapTop: document.querySelector('.title-wrap').getBoundingClientRect().top };
+        });
+        for (const [w, h, text] of [[1024, 600, '1'], [320, 568, '1'], [844, 390, '1'], [1024, 600, '1.5']]) {
+          await t.page.setViewportSize({ width: w, height: h });
+          await t.page.evaluate(() => window.dispatchEvent(new Event('resize')));
+          if (text !== '1') { await t.game('scene', 'settings'); await click(t, 'text', text); }
+          await t.game('scene', 'title');
+          await t.waitFrames(2);
+          const m = await measure();
+          const label = `${w}x${h}${text !== '1' ? ' at ' + text + 'x' : ''}`;
+          t.equal(m.notes.length, 2, `${label}: the saved-game note and the disclosure note both show`);
+          t.expect(/Saved: Chapter/.test(m.notes[0].text), `${label}: the first note names the save`);
+          for (const e of [...m.btns, ...m.notes]) {
+            t.expect(e.l >= -1 && e.r <= w + 1 && e.t >= -1 && e.b <= h + 1, `${label}: "${e.text}" inside the viewport (${Math.round(e.t)}..${Math.round(e.b)})`);
+          }
+          for (const b of m.btns) t.expect(b.h >= 44, `${label}: "${b.text}" >= 44 px tall`);
+          await t.checkLayout();
+          await t.shot(`w3b07-title-save-${w}x${h}${text !== '1' ? '-' + text : ''}`);
+        }
+        // 150% on a 320x568 phone may not fit; it scrolls inside .screen.title and nothing is cut off above.
+        await t.page.setViewportSize({ width: 320, height: 568 });
+        await t.page.evaluate(() => window.dispatchEvent(new Event('resize')));
+        await t.game('scene', 'title');
+        await t.waitFrames(2);
+        const m = await measure();
+        t.equal(m.overflowY, 'auto', '.screen.title scrolls');
+        t.expect(m.wrapTop >= 0, `320x568 at 1.5x: the Title starts on screen (${Math.round(m.wrapTop)})`);
+        await t.checkLayout();
+        await t.game('scene', 'settings');
+        await click(t, 'text', '1');
+      } finally {
+        await restoreVp();
+      }
+    },
+  },
 ];
