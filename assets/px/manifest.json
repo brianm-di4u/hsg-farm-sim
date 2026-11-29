@@ -590,6 +590,39 @@
    "h": 35,
    "w": 34
   },
+  "chars-ch1": {
+   "cell": [
+    42,
+    63
+   ],
+   "file": "px/32/chars-ch1.png",
+   "h": 252,
+   "perDir": 13,
+   "rows": 4,
+   "w": 1638
+  },
+  "chars-ch2": {
+   "cell": [
+    42,
+    63
+   ],
+   "file": "px/32/chars-ch2.png",
+   "h": 252,
+   "perDir": 13,
+   "rows": 4,
+   "w": 1638
+  },
+  "chars-ch3": {
+   "cell": [
+    42,
+    63
+   ],
+   "file": "px/32/chars-ch3.png",
+   "h": 252,
+   "perDir": 13,
+   "rows": 4,
+   "w": 1638
+  },
   "chars-dress": {
    "cell": [
     42,

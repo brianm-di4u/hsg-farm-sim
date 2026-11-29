@@ -223,7 +223,10 @@ SIL Open Font License 1.1 (license text copied beside each file as `vendor/fonts
 | Nunito Sans | 400, 700 | @fontsource/nunito-sans@5.2.5 | body text, chapters 4–6 |
 
 No other third-party code or art is used: painted images are generated for this game (see VISUAL-REPORT.md),
-characters are rendered from `art-src/blender/characters.py`.
+characters are rendered from `art-src/blender/characters.py`. Since wave 3 (W3-B18, Owner Decision 94) the Chapter 1-3
+stewards and named people are pixel sprite sheets generated for this game with AI image tools (OpenAI image
+generation; prompts in `art-src/px-prompts/batch-12.md`, packed by `tools/pack-chars-px.py --native`); the
+townsfolk and Chapters 4-6 still use the Blender-rendered atlases.
 
 ## Pixel-art campaign (2026-11-01): pixel fonts
 
