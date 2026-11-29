@@ -152,16 +152,12 @@ body.hc .panel-s, body.hc .panel, body.hc .hotbar { border-width: 3px; }
 body.hc .toast { background: #000; }
 
 @media (max-width: 699px) {
-  #hud { padding: calc(6px + var(--safe-t)) calc(6px + var(--safe-r)) 6px calc(6px + var(--safe-l)); gap: 6px; flex-wrap: wrap; }
-  .hud-l { min-width: 0; padding: 4px 8px; }
-  .h-date { font-size: 0.8rem; } .h-row { font-size: 0.85rem; }
-  .h-stats { min-width: 0; padding: 4px 8px; } .h-money { font-size: 0.95rem; }
-  .h-energy .bar { min-width: 46px; }
-  .h-quest { order: 5; flex: 1 1 100%; max-width: 100%; min-width: 0; min-height: 44px; font-size: 0.78rem; padding: 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hud { padding: calc(6px + var(--safe-t)) calc(6px + var(--safe-r)) 6px calc(6px + var(--safe-l)); }
+  .hud-l, .h-stats { min-width: 0; }
+  .h-quest { max-width: 100%; min-width: 0; min-height: 44px; font-size: 0.78rem; padding: 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .h-quest .q:nth-child(n+3) { display: none; }
   .hbtn { width: 44px; height: 44px; font-size: 1.1rem; }
   .h-btns { gap: 4px; }
-  .hud-r { gap: 6px; }
   .hotbar { bottom: calc(6px + var(--safe-b)); gap: 2px; padding: 3px; }
   .slot { width: 44px; height: 44px; }
   .slot img { width: 34px; height: 34px; }
@@ -201,16 +197,13 @@ body.hc .toast { background: #000; }
 .pad { transition: opacity .3s; }
 #touch:not(:focus-within) .pad:not(:active) { opacity: .6; }
 @media (max-width: 699px) {
-  /* keep the date, money and buttons on one row in every era's typeface */
-  .h-date { white-space: nowrap; font-size: 0.74rem; }
-  .h-row { white-space: nowrap; font-size: 0.78rem; }
+  .h-date { font-size: 0.74rem; }
+  .h-row { font-size: 0.78rem; }
   .hud-l .h-row { gap: 4px; }
   .h-stats .h-money { white-space: nowrap; }
-  .hud-l { padding: 3px 7px; }
-  .h-stats { padding: 3px 7px; }
+  .hud-l, .h-stats { padding: 3px 7px; }
   .h-money { font-size: 0.86rem; }
   .h-energy { font-size: 0.72rem; gap: 4px; }
-  .h-energy .bar { min-width: 30px; width: 30px; }
 }
 
 /* painted seed icons: the packet with the crop on its corner */
@@ -313,8 +306,6 @@ body.hc .toast { background: #000; }
   .px .h-quest.homestretch b, .px .h-quest.homestretch .q:nth-child(2) { display: block; margin-right: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .px .h-quest .q-long { display: none; } /* the phone keeps the count ("0/5") and the first goal on one line */
   .px .hbtn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
-  .px .h-energy .bar { min-width: 48px; }
-  .px .hud-r { flex-wrap: wrap; max-width: 100%; }
   .px #app .title-wrap h1 { font-size: clamp(2rem, calc(3 * var(--px-fs)), 48px) !important; line-height: clamp(2.25rem, calc(3 * var(--px-lh)), 56px) !important; }
 }
 /* Small portrait phones (e.g. 320x568): tighten Title vertical rhythm so all >=44px buttons and .title-note fit completely. */
@@ -480,7 +471,6 @@ body.rm .hot-name { animation: none; }
   #hud, .px #hud { display: grid; grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: "d d" "s b" "q q"; gap: 4px; align-items: stretch; }
   .hud-r, .px .hud-r { display: contents; }
   .hud-l { grid-area: d; } .h-stats { grid-area: s; min-width: 0; } .h-btns { grid-area: b; align-self: center; } #hud .h-quest { grid-area: q; }
-  .h-date, .h-row { white-space: normal; }
   .h-energy .bar, .px .h-energy .bar { min-width: 16px; width: auto; }
 }
 @media (min-width: 360px) and (max-width: 699px) and (min-height: 501px) {
