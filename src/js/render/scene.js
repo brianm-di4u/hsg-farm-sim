@@ -272,6 +272,10 @@ export const TICK_MS = 1000 / 60;
 export function animNow(gm) { return (R.tnow = R.clockAt != null ? R.clockAt : gm && gm.anim ? gm.anim.tick * TICK_MS : R.tnow); }
 // A test-hook action on a frozen clock: its hit has landed (pending soil reveals show, no particles) and the pose is idle.
 export function settle() { R.fxQueue = []; R.useT = -1e9; R.feel = []; }
+// W4-P-N04: nothing from one scene carries into the next (a new or loaded game, the title, an era turn, a night's sleep).
+export function clearFx() { R.particles.length = R.pops.length = 0; settle(); R.lastT = R.biteAt = null; }
+// A modal opening mid-swing shows the soil the swing has tilled; its puff still lands once play resumes.
+export function revealSoil() { for (const q of R.fxQueue || []) q.shown = 1; }
 // ---------- impact feel (W4-S2-03) ----------
 // Contact lands on one beat after the press (CD-WF4-02): brisk verbs 33-50 ms, heavy strikes 67 ms, never 180 ms.
 export const IMPACT_MS = { water: 33, dirt: 50, chip: 67, spark: 67, reach: 33, reel: 50 };
@@ -1254,7 +1258,9 @@ function drawSoil(ctx, S, sx0, sy0, sx1, sy1, u) {
   const dry = pattern(ctx, 'tex-soil', u), wet = pattern(ctx, 'tex-soil-wet', u);
   const tiles = [];
   // A tile the hoe is still swinging at stays untilled until the impact frame (its soil puff is still queued).
-  const pend = R.fxQueue && R.fxQueue.length ? new Set(R.fxQueue.filter((q) => q.kind === 'dirt').map((q) => q.x + ',' + q.y)) : null;
+  const pend = R.fxQueue && R.fxQueue.length ? new Set(R.fxQueue.filter((q) => q.kind === 'dirt' && !q.shown).map((q) => q.x + ',' + q.y)) : null;
+  // test hook (W4-P-N04): tilled tiles still hidden under a queued puff
+  R.soilPend = pend ? pend.size : 0;
   for (const [k, st] of Object.entries(S.soil)) {
     if (pend && pend.has(k)) continue;
     const [x, y] = k.split(',').map(Number);

@@ -149,7 +149,7 @@ function startGame(gm, intro) {
   if (app.gm && app.gm !== gm && app.gm.anim && gm.anim) gm.anim.tick = Math.max(gm.anim.tick, app.gm.anim.tick);
   app.gm = gm;
   gm.S.assist = app.settings.assist;
-  app.ui.scene = 'game'; app.autoAct = null; app.next = null; app.sfx.length = 0;
+  app.ui.scene = 'game'; app.autoAct = null; app.next = null; app.sfx.length = 0; scene.clearFx();
   closeModal(true);
   theme(gm.S.ch); ui.resetHud();
   scene.invalidateChunks(); scene.snapCamera(gm);
@@ -190,7 +190,7 @@ function continueGame(replay = false) {
 }
 function toTitle() {
   if (app.gm && app.ui.scene === 'game') saveGame();
-  app.ui.scene = 'title';
+  app.ui.scene = 'title'; scene.clearFx();
   closeModal(true);
   theme(3);
   { const nf = document.getElementById('nightfx'); nf.getContext('2d').clearRect(0, 0, nf.width, nf.height); scene.R.nightOn = false; }
@@ -221,7 +221,7 @@ function openModal(name, data) {
   // W5-S5-02: remember the control that opened the first screen; the last close gives focus back to it.
   if (!app.ui.modal && !app.ui.ret) { const a = document.activeElement; app.ui.ret = a && a !== document.body && !a.closest('#screen') ? a : null; }
   app.ui.modal = name; app.ui.data = data ?? null;
-  app.held.clear(); app.pad.x = app.pad.y = 0; app.hold = null; flushSfx();
+  app.held.clear(); app.pad.x = app.pad.y = 0; app.hold = null; flushSfx(); scene.revealSoil();
   layoutVisibility();
   switch (name) {
     case 'inventory': ui.inventoryScreen(gm, app.ui.invTab, app.ui.invPick); break;
@@ -307,6 +307,7 @@ function doTurn() {
   const from = gm.S.ch;
   const r = sim.turnEra(gm);
   if (!r) return;
+  scene.clearFx();
   // W4-S5-03: the turn speaks in the new era's voice; the last one plays the chronicle cadence
   play(r.to == null ? 'finale' : 'era', r.to);
   if (r.to == null) {
@@ -429,6 +430,7 @@ function drainEvents() {
       case 'goals': play('goals'); ui.toast(e.ch === 6 ? 'Every goal is done! Sleep to finish the story.' : 'All five goals done! Go to bed to turn the era.', 'quest'); break;
       case 'slept': {
         const sum = e.summary;
+        scene.clearFx();
         // W4-S4-02: a 02:00 collapse is a thud, not the sleep cadence
         play(sum && sum.passOut ? 'collapse' : 'sleep');
         saveGame();
