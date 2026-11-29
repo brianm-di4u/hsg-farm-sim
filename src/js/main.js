@@ -111,7 +111,9 @@ function applySettings() {
   // W5-S5-03: high-contrast tokens and frames
   document.body.classList.toggle('hc', !!s.contrast); ui.applyTheme();
   scene.R.reduced = reducedMotion();
-  document.body.classList.toggle('rm', scene.R.reduced);
+  // W5-S4-06: one root contract for the CSS (html.rm zeroes UI motion; html.motion-full lifts the system rule)
+  const de = document.documentElement.classList;
+  de.toggle('rm', scene.R.reduced); de.toggle('motion-full', s.motion === 'full');
   setVolume(s.volume, s.mute);
   setAmbVol(s.ambVol);
   if (app.gm) app.gm.S.assist = s.assist;
@@ -338,7 +340,8 @@ function doTurn() {
 }
 function startWipe(from, to, done) {
   const c = document.getElementById('wipe');
-  if (scene.R.reduced) { c.hidden = true; done(); return; }
+  // W5-S4-06: reduced motion turns the era at once and says so in #sr
+  if (scene.R.reduced) { c.hidden = true; ui.say(`The era turns: Chapter ${to}, ${D.CHAPTERS[to].year}.`); done(); return; }
   c.hidden = false;
   // W4-P-N03: nothing pressed before the wipe fires after it
   app.queue.length = 0; app.held.clear(); app.pad.x = app.pad.y = 0; app.hold = null;
