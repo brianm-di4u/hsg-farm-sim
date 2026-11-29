@@ -1,6 +1,7 @@
 // W3-B19 (wave 3, WF-3 wave-2 art carry-overs, Owner Decisions 150, 152, 153):
 // W3-S5-04-R2 the deco-rocks / deco-bush strip parents live in art-src/px-parents/ and the orphan gate passes.
 // W3-S2-05-R2 snow-day buildings: snow only inside each sprite's declared roof outline (px-manifest roof_outlines).
+// W3-P-HYD-01 the street hydrant regenerated from an image model (closes the CD-WF3-07 interim exception).
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -132,6 +133,35 @@ export const tests = [
       // Tooling: the snow-only pack mode exists and refuses a building without an outline.
       const pack = fs.readFileSync(new URL('tools/pack-px.py', GAME), 'utf8');
       t.expect(pack.includes("ap.add_argument('--snow'") && pack.includes('def roof_mask(') && !pack.includes('snow_zone'), 'pack-px.py has the --snow mode and roof_mask, and no snow_zone band');
+    },
+  },
+  {
+    name: 'W3-P-HYD-01 street-hydrant regenerated from an image model: px-gen origin, prompt recorded, 16x22, <= 45% S',
+    viewports: ['desktop'],
+    async run(t) {
+      const rec = readJson('art-src/px-manifest.json').assets['street-hydrant'];
+      t.equal(rec.origin, 'px-gen', 'street-hydrant origin is px-gen again (CD-WF3-07 interim exception closed, Owner Decision 152)');
+      const prompts = fs.readFileSync(new URL(rec.prompts || 'art-src/px-prompts/batch-13.md', GAME), 'utf8');
+      t.expect(/`street-hydrant\.png` \(shipped/.test(prompts) && prompts.includes('fire hydrant'), `its prompt is recorded in ${rec.prompts}`);
+      // Not the W2-B18 painted repack any more.
+      const old = spawnSync('git', ['show', '4dbdf6c:assets/px/32/street-hydrant.png'], { cwd: fileURLToPath(GAME) }).stdout;
+      const cur = fs.readFileSync(new URL('assets/px/32/street-hydrant.png', GAME));
+      t.expect(old.length > 0 && !old.equals(cur), 'street-hydrant.png differs from the painted repack it replaces');
+      const px = await t.page.evaluate(async (fn) => (0, eval)(fn)(['assets/px/32/street-hydrant.png']), PIXELS.toString());
+      const s = px['assets/px/32/street-hydrant.png'];
+      t.expect(s && s.w === 16 && s.h === 22, `street-hydrant is 16x22 (${s && s.w}x${s && s.h})`);
+      let satMax = 0, red = 0, n = 0;
+      for (let i = 0; i < s.d.length; i += 4) {
+        if (!s.d[i + 3]) continue;
+        n++;
+        const r = s.d[i] / 255, g = s.d[i + 1] / 255, b = s.d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+        satMax = Math.max(satMax, mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)));
+        if (r > g + 0.04 && r > b + 0.04) red++;
+      }
+      t.expect(satMax <= 0.45, `street-hydrant saturation <= 45% S (${satMax.toFixed(3)})`);
+      t.expect(red / n >= 0.4, `it still reads as a red hydrant (${(red / n).toFixed(2)} of its pixels red)`);
+      const r = spawnSync(process.execPath, ['tools/check-pipeline.mjs', '--only', 'prefixes_and_scale,px32_parity', '--json'], { cwd: fileURLToPath(GAME), encoding: 'utf8' });
+      for (const g of JSON.parse(r.stdout).gates) t.expect(g.passed, `check-pipeline ${g.id} passes (${g.failures.join('; ')})`);
     },
   },
 ];
