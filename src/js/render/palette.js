@@ -67,6 +67,11 @@ export const UI_THEME = {
   5: { bg: '#FFF6E0', fg: '#222222', accent: '#1F7F78', accentFg: '#FFFFFF', muted: '#34424A', border: '#3FBFB5', font: 'var(--font-body-sans)', display: 'var(--disp-mid)', displayWeight: 400 },
   6: { bg: '#183F63', fg: '#F6F3EC', accent: '#F2A541', accentFg: '#183F63', muted: '#C3D3DF', border: '#4C8FA8', font: 'var(--font-body-sans)', display: 'var(--disp-modern)', displayWeight: 700 },
 };
+// W5-S5-03: High-contrast HUD tokens (every pair >= 7:1, AAA) that keep each chapter's polarity: dark on Ch 1/4/6,
+// light on Ch 2/3/5. The era's fonts and frame material stay.
+const HC_DARK = { bg: '#0A0C0F', fg: '#FFFFFF', accent: '#FFD43B', accentFg: '#0A0C0F', muted: '#D7DCE3', border: '#FFFFFF' };
+const HC_LIGHT = { bg: '#FFFFFF', fg: '#0A0C0F', accent: '#0B3D91', accentFg: '#FFFFFF', muted: '#30353D', border: '#0A0C0F' };
+export const hcTheme = (ch) => ({ ...(UI_THEME[ch] || UI_THEME[3]), ...([1, 4, 6].includes(ch) ? HC_DARK : HC_LIGHT), hc: 1 });
 
 // Night tint and light color per chapter's light source.
 // Canvas sign faces per chapter (Simple mode): system font stacks only. The bundled Simple-mode serif/sans faces were

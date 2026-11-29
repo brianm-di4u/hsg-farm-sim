@@ -7,7 +7,7 @@ import { iconURL, personSprite } from './render/art.js';
 import { PX } from './render/assets.js';
 import { pxTextSVG, pxText, pxTextWidth, pxSmall, pxSmallWidth } from './render/pxfont.js';
 import * as PA from './render/painted.js';
-import { UI_THEME } from './render/palette.js';
+import { UI_THEME, hcTheme } from './render/palette.js';
 import { questBubbleState, buildingClass } from './render/scene.js';
 
 export const qs = (s) => document.querySelector(s);
@@ -19,8 +19,12 @@ export function init(a, facts) { app = a; FACT = new Map(facts.map((f) => [f.id,
 export const fact = (id) => FACT.get(id);
 
 // ---------- theme ----------
-export function applyTheme(ch) {
-  const t = UI_THEME[ch] || UI_THEME[3];
+// W5-S5-03: the High-contrast HUD setting (body.hc) swaps in hcTheme(ch) and regenerates the notched pixel frames;
+// applySettings() calls this again (no argument: the last chapter) when the setting changes.
+let themeCh = 3;
+export function applyTheme(ch = themeCh) {
+  themeCh = ch;
+  const t = document.body.classList.contains('hc') ? hcTheme(ch) : UI_THEME[ch] || UI_THEME[3];
   const r = document.documentElement.style;
   r.setProperty('--ui-bg', t.bg); r.setProperty('--ui-fg', t.fg); r.setProperty('--ui-accent', t.accent);
   r.setProperty('--ui-accent-fg', t.accentFg); r.setProperty('--ui-muted', t.muted); r.setProperty('--ui-border', t.border); r.setProperty('--ui-font', t.font); r.setProperty('--ui-display', t.display || t.font); r.setProperty('--ui-display-weight', String(t.displayWeight || 700));
@@ -36,7 +40,7 @@ const MATERIAL = { 1: ['#7a5232', 'stitch'], 2: ['#8a6440', 'grain'], 3: ['#b887
 const svgURL = (body, n) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${n}" height="${n}" shape-rendering="crispEdges">${body}</svg>`);
 const rect = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
 function pxFrame(t, ch) {
-  const [mat, kind] = MATERIAL[ch] || MATERIAL[3], n = 12, ink = '#120e0a';
+  const [mat, kind] = MATERIAL[ch] || MATERIAL[3], n = 12, ink = t.hc ? t.fg : '#120e0a'; // high contrast: an outline in the text colour
   let b = rect(1, 0, n - 2, n, ink) + rect(0, 1, n, n - 2, ink); // outline with notched corners
   b += rect(1, 1, n - 2, n - 2, mat) + rect(1, 1, n - 2, 1, '#ffffff55') + rect(1, 1, 1, n - 2, '#ffffff40') + rect(1, n - 2, n - 2, 1, '#00000059') + rect(n - 2, 1, 1, n - 2, '#00000059');
   if (kind === 'stitch') b += rect(2, 2, 1, 1, '#e8d8b0') + rect(5, 2, 1, 1, '#e8d8b0') + rect(2, 5, 1, 1, '#e8d8b0');
@@ -51,7 +55,7 @@ function pxFrame(t, ch) {
 // A sunken slot: dark top-left, light bottom-right.
 function pxWell(t) {
   const n = 6;
-  return svgURL(rect(0, 0, n, n, '#00000040') + rect(1, 1, n - 1, n - 1, '#ffffff22') + rect(1, 1, n - 2, n - 2, t.bg) + rect(1, 1, n - 2, n - 2, '#00000022'), n);
+  return svgURL(rect(0, 0, n, n, t.hc ? t.fg : '#00000040') + rect(1, 1, n - 1, n - 1, '#ffffff22') + rect(1, 1, n - 2, n - 2, t.bg) + (t.hc ? '' : rect(1, 1, n - 2, n - 2, '#00000022')), n);
 }
 
 // ---------- HUD ----------
@@ -229,7 +233,8 @@ export function describeTarget(gm) {
   return describeTargetAction(gm).text;
 }
 
-// ---------- toasts ----------
+// ---------- toasts and the #sr live region ----------
+export function say(text) { const sr = qs('#sr'); sr.textContent = ''; sr.textContent = text; }
 export function toast(text, kind = 'info') {
   const box = qs('#toasts');
   // The same message again just bumps a counter on the toast already showing.
@@ -239,7 +244,7 @@ export function toast(text, kind = 'info') {
   if (!same) { el.className = 'toast ' + kind; el.textContent = text; el.dataset.text = text; box.appendChild(el); }
   while (box.children.length > 3) box.firstChild.remove();
   if (!same) el._t = setTimeout(() => el.remove(), kind === 'quest' ? 4200 : 2800);
-  const sr = qs('#sr'); sr.textContent = ''; sr.textContent = text;
+  say(text);
   app.toastLog.push(text); if (app.toastLog.length > 30) app.toastLog.shift();
 }
 

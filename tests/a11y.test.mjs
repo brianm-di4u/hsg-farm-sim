@@ -211,6 +211,90 @@ export const tests = [
     },
   },
   {
+    // W5-S5-03: High-contrast HUD keeps each chapter's polarity at >= 7:1 and regenerates the notched pixel frames;
+    // low energy, the jug, toasts and disabled buttons carry a shape or a >= 3:1 edge, not colour alone.
+    name: 'W5-S5-03 high-contrast tokens, pixel frames and non-colour cues',
+    async run(t) {
+      const probe = () => t.page.evaluate(() => {
+        const lum = (h) => { const v = h.trim().replace('#', '').match(/../g).map((x) => { x = parseInt(x, 16) / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+        const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return +((x + 0.05) / (y + 0.05)).toFixed(2); };
+        const st = document.documentElement.style, v = (k) => st.getPropertyValue('--ui-' + k);
+        return {
+          bg: v('bg'), fg: v('fg'), frame: st.getPropertyValue('--px-frame'), well: st.getPropertyValue('--px-well'), px: document.documentElement.classList.contains('px'),
+          img: getComputedStyle(document.querySelector('.hud-l')).borderImageSource, dark: lum(v('bg')) < 0.2,
+          min: Math.min(cr(v('fg'), v('bg')), cr(v('muted'), v('bg')), cr(v('accent'), v('bg')), cr(v('accent-fg'), v('accent')), cr(v('border'), v('bg'))),
+        };
+      });
+      const std = {};
+      for (let ch = 1; ch <= 6; ch++) { await chapter(t, ch); std[ch] = await probe(); }
+      await t.game('scene', 'settings');
+      await click(t, 'contrast', 'on');
+      t.expect((await probe()).fg !== std[6].fg, 'turning High-contrast HUD on changes the open screen at once');
+      await t.game('act', 'closeAll');
+      for (let ch = 1; ch <= 6; ch++) {
+        await chapter(t, ch);
+        const p = await probe();
+        t.expect(p.min >= 7, `ch${ch} high-contrast pairs are all >= 7:1 (min ${p.min})`);
+        t.equal(p.dark, [1, 4, 6].includes(ch), `ch${ch} keeps its ${[1, 4, 6].includes(ch) ? 'dark' : 'light'} polarity`);
+        t.expect(p.px && p.frame !== std[ch].frame && p.frame.includes(encodeURIComponent(p.fg.trim())) && p.img.includes('data:image/svg'), `ch${ch} pixel frame is regenerated with a text-colour outline and still drawn as a border image`);
+        t.expect(p.well !== std[ch].well, `ch${ch} slot wells are regenerated`);
+        t.equal((await contrastReport(t.page)).fails, [], `ch${ch} HUD text passes in high contrast`);
+      }
+      // Low energy: a '!' badge and a striped bar, not only a red fill. The jug meter has a dark edge.
+      await t.game('setState', { energy: 10, inv: [{ id: 'hoe' }, { id: 'jug' }] });
+      await t.game('step', 1);
+      const cues = await t.page.evaluate(() => ({
+        bang: getComputedStyle(document.querySelector('.h-energy.low'), '::before').content,
+        stripe: getComputedStyle(document.querySelector('#h-ebar')).backgroundImage,
+        jug: getComputedStyle(document.querySelector('.slot .jug')).borderTopColor,
+      }));
+      t.equal(cues.bang, '"!"', 'low energy shows a ! badge');
+      t.expect(/repeating-linear-gradient/.test(cues.stripe), 'low energy stripes the bar');
+      t.equal(cues.jug, 'rgb(10, 12, 15)', 'the jug meter has a dark backing edge');
+      for (const [kind, icon] of [['info', '◇'], ['good', '✓'], ['warn', '!'], ['quest', '★']]) {
+        await t.game('act', 'toast', `A ${kind} toast`, kind);
+        const c = await t.page.evaluate((k) => getComputedStyle([...document.querySelectorAll('.toast.' + k)].pop(), '::before').content, kind);
+        t.equal(c, `"${icon}"`, `${kind} toasts lead with ${icon}`);
+      }
+      await t.shot('w3b08-hc-ch6');
+      await t.game('scene', 'settings');
+      await click(t, 'contrast', 'off');
+      await t.game('act', 'closeAll');
+      t.equal((await probe()).frame, std[6].frame, 'Standard HUD restores the era frame');
+    },
+  },
+  {
+    name: 'W5-S5-03 disabled buttons keep >= 3:1 text and a dashed edge in every chapter',
+    async run(t) {
+      const read = () => t.page.evaluate(() => {
+        const parse = (c) => { const v = c.match(/rgba?\(([^)]+)\)/)[1].split(',').map(parseFloat); return { r: v[0], g: v[1], b: v[2], a: v[3] == null ? 1 : v[3] }; };
+        const lum = ({ r, g, b }) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+        const blend = (a, b) => ({ r: a.r * a.a + b.r * (1 - a.a), g: a.g * a.a + b.g * (1 - a.a), b: a.b * a.a + b.b * (1 - a.a), a: 1 });
+        const bgOf = (el) => { const st = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c.a > 0) { st.push(c); if (c.a >= 0.99) break; } } let bg = { r: 26, g: 22, b: 18, a: 1 }; for (let i = st.length - 1; i >= 0; i--) bg = blend(st[i], bg); return bg; };
+        const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return +((x + 0.05) / (y + 0.05)).toFixed(2); };
+        return [...document.querySelectorAll('#screen button[disabled]')].map((b) => {
+          const cs = getComputedStyle(b), bg = bgOf(b.parentElement);
+          return { t: b.textContent.trim(), op: +cs.opacity, dash: cs.borderTopStyle, text: cr(blend(parse(cs.color), bg), bg), edge: cr(blend(parse(cs.borderTopColor), bg), bg) };
+        });
+      });
+      let n = 0;
+      for (const hc of [false, true]) {
+        if (hc) { await t.game('scene', 'settings'); await click(t, 'contrast', 'on'); await t.game('act', 'closeAll'); }
+        for (let ch = 1; ch <= 6; ch++) {
+          await chapter(t, ch);
+          await t.game('scene', 'inventory');
+          await click(t, 'invtab', 'craft');
+          for (const b of await read()) {
+            n++;
+            t.expect(b.op === 1 && b.dash === 'dashed' && b.text >= 3 && b.edge >= 3, `ch${ch}${hc ? ' HC' : ''} disabled "${b.t}": text ${b.text}:1, edge ${b.edge}:1, ${b.dash}, opacity ${b.op}`);
+          }
+          await t.game('act', 'closeAll');
+        }
+      }
+      t.expect(n >= 12, `checked ${n} disabled buttons`);
+    },
+  },
+  {
     name: 'phone readability',
     viewports: ['mobile'],
     async run(t) {

@@ -105,7 +105,7 @@ function touchWanted() {
 function applySettings() {
   const s = app.settings;
   scene.updateUiFont(s.text);
-  document.body.classList.toggle('hc', !!s.contrast);
+  document.body.classList.toggle('hc', !!s.contrast); ui.applyTheme(); // W5-S5-03: high-contrast tokens and frames
   scene.R.reduced = reducedMotion();
   document.body.classList.toggle('rm', scene.R.reduced);
   setVolume(s.volume, s.mute);
@@ -1030,7 +1030,7 @@ const hooks = {
         case 'completeGoals': { for (const q of sim.goalsFor(gm.S.ch)) gm.S.quests[q.id].done = true; return true; }
         case 'card': { const C = D.CHAPTERS[gm.S.ch]; openModal('card', { kicker: 'History', title: args[1] || 'History', facts: args[0] || C.closing }); return true; }
         case 'closingCard': closingCard(gm.S.ch); return true;
-        case 'toast': ui.toast(args[0]); return true;
+        case 'toast': ui.toast(args[0], args[1]); return true;
         case 'animAt': app.fx.animAt = args[0]; if (app.fx.wipe) drawWipe(performance.now()); return true;
         case 'endWipe': { app.fx.animAt = null; if (app.fx.wipe) { const w = app.fx.wipe; app.fx.wipe = null; w.c.hidden = true; w.done(); } return true; }
         case 'close': closeModal(); return true;
