@@ -150,11 +150,14 @@ export function hotbar(gm) {
   let pl = qs('#hot-name');
   if (pl && pl.dataset.k !== S.sel + name) { pl.remove(); pl = null; }
   hb.querySelectorAll('.slot').forEach((b) => b.remove());
-  if (name && !pl) hb.insertAdjacentHTML('afterbegin', `<span id="hot-name" class="hot-name" data-k="${S.sel}${esc(name)}" aria-hidden="true">${esc(name)}</span>`);
+  // W5-S5-04: the plate also names the verb (drawn by CSS from data-v, so its text stays the item name).
+  if (name && !pl) hb.insertAdjacentHTML('afterbegin', `<span id="hot-name" class="hot-name" data-k="${S.sel}${esc(name)}" data-v="${verb(selIt.id)}" aria-hidden="true">${esc(name)}</span>`);
   hb.insertAdjacentHTML('beforeend', S.inv.slice(0, sim.HOTBAR).map((it, i) => `<button class="slot${i === S.sel ? ' sel' : ''}" data-act="hot" data-arg="${i}" aria-label="Slot ${i + 1}: ${it ? esc(D.itemName(it.id, S)) + (it.n > 1 ? ' ×' + it.n : '') : 'empty'}${i === S.sel ? ' (selected)' : ''}">
       ${num(i + 1, 'k')}${it ? `${icon(D.itemIconId(it.id, S))}${it.n > 1 ? `${num(it.n, 'n')}` : ''}` : ''}
       ${it && it.id === 'jug' ? `<span class="jug"><i style="width:${Math.round(S.jug / cap * 100)}%"></i></span>` : ''}</button>`).join(''));
 }
+const VERB = { hoe: 'Till', jug: 'Water', axe: 'Chop', pick: 'Mine', scythe: 'Cut', rod: 'Fish', seed: 'Plant', placeable: 'Place' };
+function verb(id) { const d = D.ITEMS[id]; return VERB[id] || VERB[d.kind] || (d.energy ? 'Eat · ' + keyName(app.settings.keys.eat[0]) : ''); }
 export function resetHud() { for (const k of Object.keys(last)) delete last[k]; }
 
 // ---------- prompt ----------
@@ -769,7 +772,8 @@ export function factHtml(id) {
 // ---------- settings ----------
 export const ACTIONS = { up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', use: 'Use tool / item', talk: 'Talk / interact', eat: 'Eat selected', prev: 'Previous hotbar slot', next: 'Next hotbar slot', inv: 'Pack', journal: 'Journal', pause: 'Menu / close', mute: 'Mute / unmute sound' };
 export function keyName(code) { return code.replace(/^Key/, '').replace(/^Digit/, '').replace('Arrow', '').replace('Space', 'Space').replace('Escape', 'Esc'); }
-export function settingsScreen(waiting) {
+// W5-S5-04: while a key is awaited the row offers a tappable Cancel; `note` says what the last key press did.
+export function settingsScreen(waiting, note = '') {
   const s = app.settings;
   const opt = (act, val, cur, label) => `<button class="tab ${cur === val ? 'on' : ''}" data-act="${act}" data-arg="${val}" aria-pressed="${cur === val}">${label}</button>`;
   show(`<div class="panel">${head('Settings')}
@@ -780,8 +784,8 @@ export function settingsScreen(waiting) {
     <h3>Ambience</h3><div class="tabs">${opt('amb', '0', String(s.ambVol), 'Off')}${opt('amb', '0.5', String(s.ambVol), 'Soft')}${opt('amb', '1', String(s.ambVol), 'Full')}</div>
     <h3>Graphics</h3><div class="tabs">${opt('gfx', 'pixel', s.gfx || 'pixel', 'Pixel')}${opt('gfx', 'simple', s.gfx || 'pixel', 'Simple (faster)')}</div>
     <h3>Assists</h3><div class="tabs">${opt('assist', 'on', s.assist ? 'on' : 'off', 'Wider fishing window')}${opt('assist', 'off', s.assist ? 'on' : 'off', 'Normal window')}${opt('contrast', 'on', s.contrast ? 'on' : 'off', 'High-contrast HUD')}${opt('contrast', 'off', s.contrast ? 'on' : 'off', 'Standard HUD')}</div>
-    <h3>Keys</h3>
-    <table class="keys">${Object.entries(ACTIONS).map(([a, label]) => `<tr><td>${label}</td><td>${s.keys[a].map((k) => `<span class="kbd">${esc(keyName(k))}</span>`).join(' ')}</td><td><button class="btn sm" data-act="rebind" data-arg="${a}">${waiting === a ? 'Press a key…' : 'Change'}</button></td></tr>`).join('')}</table>
+    <h3>Keys</h3>${note ? `<p class="small" role="status">${esc(note)}</p>` : ''}
+    <table class="keys">${Object.entries(ACTIONS).map(([a, label]) => `<tr><td>${label}</td><td>${s.keys[a].map((k) => `<span class="kbd">${esc(keyName(k))}</span>`).join(' ')}</td><td>${waiting === a ? `<button class="btn sm" data-act="rebind" data-arg="${a}" aria-pressed="true">Press a key…</button> <button class="btn sm" data-act="rebindcancel">Cancel</button>` : `<button class="btn sm" data-act="rebind" data-arg="${a}">Change</button>`}</td></tr>`).join('')}</table>
     <div class="row" style="margin-top:8px"><button class="btn sm" data-act="resetkeys">Reset keys</button></div>
   </div>`);
 }

@@ -56,6 +56,8 @@ function loadSettings() {
   if (Array.isArray(keys.inv) && keys.inv.length === 2 && keys.inv[0] === 'KeyI' && keys.inv[1] === 'Tab') {
     keys.inv = ['KeyI', 'KeyB'];
   }
+  // W5-S5-04: an action an older build's rebinding left with no key gets its free default keys back.
+  for (const a in DEFAULT_KEYS) if (!keys[a]?.length) keys[a] = DEFAULT_KEYS[a].filter((c) => !Object.values(keys).some((cs) => cs?.includes(c)));
   return { text: s.text || 1, motion: s.motion || 'auto', touch: s.touch || 'auto', mute: !!s.mute, volume: s.volume ?? 0.5, ambVol: [0, 0.5, 1].includes(s.ambVol) ? s.ambVol : 0.5, assist: !!s.assist, contrast: !!s.contrast, gfx: s.gfx === 'simple' ? 'simple' : 'pixel', keys }; // 'painted' (retired) reads as pixel
 }
 function saveSettings() { store(save.SETTINGS_KEY, JSON.stringify(app.settings)); }
@@ -570,17 +572,7 @@ function keyAction(code) {
 function onKeyDown(e) {
   unlock();
   if (app.fx.wipe) { if (keyAction(e.code) || /^Digit[1-8]$/.test(e.code)) e.preventDefault(); return; } // W4-P-N03: the era wipe takes no input
-  if (app.ui.rebinding) {
-    e.preventDefault();
-    const a = app.ui.rebinding;
-    if (e.code !== 'Escape') {
-      for (const [k, codes] of Object.entries(app.settings.keys)) app.settings.keys[k] = codes.filter((c) => c !== e.code);
-      app.settings.keys[a] = [e.code, ...app.settings.keys[a].filter((c) => c !== e.code)].slice(0, 2);
-      saveSettings();
-    }
-    app.ui.rebinding = null; ui.refresh(() => ui.settingsScreen(null));
-    return;
-  }
+  if (app.ui.rebinding) { e.preventDefault(); if (!e.repeat) rebindKey(app.ui.rebinding, e.code); return; }
   const act = keyAction(e.code);
   if (act === 'mute') { e.preventDefault(); if (!e.repeat) toggleMute(); return; }
   if (app.ui.modal) {
@@ -632,6 +624,29 @@ function onKeyDown(e) {
     case 'journal': play('ui_open'); openModal('journal'); break;
     case 'pause': play('ui_open'); openModal('pause'); break;
   }
+}
+// W5-S5-04: Esc cancels; Tab, Enter and the system keys stay reserved for menus; a key taken from an action that has
+// no other key swaps that action onto this action's old key, so no action is left without one. #sr says what happened.
+const RESERVED = /^(Tab|Enter|NumpadEnter|Meta|OS|ContextMenu)/;
+function rebindKey(a, code) {
+  const K = app.settings.keys, L = ui.ACTIONS, name = ui.keyName(code);
+  let note;
+  if (code === 'Escape') note = 'Key change cancelled.';
+  else if (RESERVED.test(code)) { note = `${name} is kept for menus. Press another key, or Cancel.`; ui.say(note); return ui.refresh(() => ui.settingsScreen(a, note)); }
+  else {
+    const old = K[a], spare = old.find((c) => c !== code);
+    let moved = '';
+    for (const [b, codes] of Object.entries(K)) {
+      if (b === a || !codes.includes(code)) continue;
+      K[b] = codes.filter((c) => c !== code);
+      if (!K[b].length && spare) { K[b] = [spare]; moved = ` ${L[b]} moved to ${ui.keyName(spare)}.`; }
+    }
+    K[a] = [code, ...old.filter((c) => c !== code && !(moved && c === spare))].slice(0, 2);
+    saveSettings();
+    note = `${L[a]}: ${name}.${moved}`;
+  }
+  app.ui.rebinding = null; ui.say(note);
+  ui.refresh(() => ui.settingsScreen(null, note));
 }
 function onKeyUp(e) { app.held.delete(e.code); if (app.hold && app.hold.code === e.code) app.hold = null; }
 
@@ -820,7 +835,8 @@ function onClick(e) {
     case 'assist': app.settings.assist = arg === 'on'; saveSettings(); applySettings(); refreshModal(); break;
     case 'contrast': app.settings.contrast = arg === 'on'; saveSettings(); applySettings(); refreshModal(); break;
     case 'gfx': if (app.settings.gfx !== arg) { app.settings.gfx = arg; saveSettings(); ui.toast(`${arg === 'simple' ? 'Simple' : 'Pixel'} graphics from the next start (reload the page).`, 'good'); } refreshModal(); break;
-    case 'rebind': app.ui.rebinding = arg; ui.refresh(() => ui.settingsScreen(arg)); break;
+    case 'rebind': app.ui.rebinding = arg; ui.say(`${ui.ACTIONS[arg]}: press a key, or Cancel.`); ui.refresh(() => ui.settingsScreen(arg)); break;
+    case 'rebindcancel': rebindKey(app.ui.rebinding, 'Escape'); break;
     case 'resetkeys': app.settings.keys = JSON.parse(JSON.stringify(DEFAULT_KEYS)); saveSettings(); refreshModal(); break;
   }
   app.dirty = true;

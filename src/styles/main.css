@@ -445,6 +445,7 @@ canvas.vmap { width: 100%; max-width: 540px; height: auto; aspect-ratio: 60 / 44
 @keyframes hn-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 .hot-name { animation: hn-fade 2.6s steps(4, end) forwards; }
 body.rm .hot-name { animation: none; }
+.hot-name[data-v]:not([data-v=""])::after { content: " \B7  " attr(data-v); color: var(--ui-muted); } /* W5-S5-04: item + verb */
 .h-date .d-last { font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
 /* W5-S3-03: hotbar -> 4 px -> nameplate -> 6 px -> #prompt everywhere; with the touch pad shown in portrait
    (body.touch-on, set in layoutVisibility()), the nameplate and prompt lift together clear of the pad. */

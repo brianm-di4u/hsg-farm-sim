@@ -122,4 +122,60 @@ export const tests = [
       t.equal((await dlg()).role, null, 'the Title is not marked as a dialog');
     },
   },
+  {
+    name: 'W5-S5-04 rebinding guards, swap, Cancel and #sr status; the nameplate names the item and its verb',
+    async run(t) {
+      await chapter(t, 1);
+      const keys = async () => (await t.state()).settings.keys;
+      const k0 = await keys();
+      await t.game('scene', 'settings');
+      await click(t, 'rebind', 'use');
+      t.expect(/Press a key/.test(await t.page.textContent('#screen')) && /press a key, or Cancel/.test(await sr(t)), 'waiting for a key is shown and announced');
+      t.expect(!!(await t.page.$('#screen [data-act="rebindcancel"]')), 'a tappable Cancel shows while waiting');
+      for (const k of ['Tab', 'Enter', 'Meta']) {
+        await t.page.keyboard.press(k);
+        const s = await t.state();
+        t.expect(s.modal === 'settings' && /Press a key/.test(await t.page.textContent('#screen')), `${k} is refused and the row keeps waiting`);
+        t.expect(/kept for menus/.test(await sr(t)), `refusing ${k} is announced (${await sr(t)})`);
+        t.equal(s.settings.keys, k0, `${k} changes no binding`);
+      }
+      t.expect((await focus(t)).act === 'rebind', 'focus stays on the waiting row');
+      await click(t, 'rebindcancel');
+      t.expect(!/Press a key/.test(await t.page.textContent('#screen')) && (await sr(t)) === 'Key change cancelled.', 'Cancel stops waiting and says so');
+      t.equal(await keys(), k0, 'Cancel changes nothing');
+      // F is Eat's only key: taking it for Use swaps Eat onto Use's old Space instead of leaving Eat with no key.
+      await click(t, 'rebind', 'use');
+      await t.page.keyboard.press('KeyF');
+      let k = await keys();
+      t.equal(k.use, ['KeyF', 'KeyJ'], 'Use is now F, J');
+      t.equal(k.eat, ['Space'], 'Eat swaps onto Space');
+      t.expect(/Use tool \/ item: F\. Eat selected moved to Space\./.test(await sr(t)), `the swap is announced (${await sr(t)})`);
+      t.expect(/moved to Space/.test(await t.page.textContent('#screen')), 'the swap is shown under Keys');
+      // E is one of Talk's two keys: Talk keeps K.
+      await click(t, 'rebind', 'use');
+      await t.page.keyboard.press('KeyE');
+      k = await keys();
+      t.expect(k.use.join() === 'KeyE,KeyF' && k.talk.join() === 'KeyK', `Talk keeps K when E moves to Use (${k.use} / ${k.talk})`);
+      t.expect(Object.values(k).every((c) => c.length >= 1), 'every action still has a key');
+      await click(t, 'resetkeys');
+      t.equal(await keys(), k0, 'Reset keys restores the defaults');
+      await t.game('act', 'closeAll');
+      // A settings file an older build left with an empty action gets its free default key back on load.
+      await t.page.evaluate(() => localStorage.setItem('vov-farm-settings', JSON.stringify({ keys: { eat: [] } })));
+      await t.reload();
+      t.equal((await keys()).eat, ['KeyF'], 'an emptied Eat gets F back on load');
+
+      // Nameplate: item name plus verb; the plate's own text stays the item name.
+      await chapter(t, 1, { setup: { inv: [{ id: 'hoe' }, { id: 'jug' }, { id: 'radish', n: 2 }, { id: 'seed:radish', n: 3 }] } });
+      const plate = () => t.page.evaluate(() => { const n = document.getElementById('hot-name'); return n && { text: n.textContent, after: getComputedStyle(n, '::after').content }; });
+      for (const [i, name, v] of [[0, 'Hoe', 'Till'], [1, 'Watering jug', 'Water'], [3, 'Washita radish seeds', 'Plant']]) {
+        await t.page.keyboard.press('Digit' + (i + 1)); await t.game('step', 1);
+        const p = await plate();
+        t.expect(p && p.text === name && p.after.includes(v), `slot ${i + 1}: "${p && p.text}" ${p && p.after}`);
+      }
+      await t.page.keyboard.press('Digit3'); await t.game('step', 1);
+      t.expect((await plate()).after.includes('Eat · F'), 'food names Eat and its key');
+      await t.shot('w3b08-nameplate');
+    },
+  },
 ];
