@@ -7,6 +7,9 @@
 // buttons wear chamfered era frames with no clip-path.
 // W5-S2-03: the HUD and the Morning Summary show 12x12 pixel weather icons beside the word (no emoji); the Pack satchel's
 // leather reads >= 4.5:1 on the Ch 1/4/6 dark panels; an open in-game screen dims #hud to 0.45 and takes its pointer.
+// W5-S2-04: --sem-* tokens follow each chapter's panel polarity (>= 3:1 on the panel) and colour the toast kinds and the
+// low-energy stripes beside their glyphs; .btn, .tab, .tag and .kbd each have their own chrome. The AAA body.hc tokens and
+// frames, the toast icons and the low-energy '!' are W3-B08's (a11y.test.mjs).
 import { chapter } from './helpers.mjs';
 
 const lum = (h) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
@@ -122,7 +125,7 @@ export const tests = [
           if (img) await img.decode().catch(() => {});
           return { text: el.textContent, src: img && img.src.slice(0, 26), nw: img && img.naturalWidth, nh: img && img.naturalHeight, w: img && img.getBoundingClientRect().width, alt: img && img.alt };
         });
-        t.expect(r.src === 'data:image/svg+xml,%3Csvg' && r.nw === 12 && r.nh === 12 && r.w === 12 && r.alt === '', `${w}: a 12x12 pixel SVG icon (${JSON.stringify(r)})`);
+        t.expect(/^data:image\/svg\+xml,%3Csvg/.test(r.src || '') && r.nw === 12 && r.nh === 12 && r.w === 12 && r.alt === '', `${w}: a 12x12 pixel SVG icon (${JSON.stringify(r)})`);
         t.expect(r.text === word && !EMOJI.test(r.text), `${w}: the word "${word}" stays, with no emoji (${r.text})`);
       }
       await t.game('setState', { summary: { date: 'Spring 2, 1871', shipped: [], total: 0, rent: 0, wilted: 0 } });
@@ -158,6 +161,51 @@ export const tests = [
       t.equal(await t.page.evaluate(() => getComputedStyle(document.querySelector('#hud > *')).pointerEvents), 'auto', 'and its panels take the pointer again');
       await t.game('scene', 'title');
       t.equal(await t.page.evaluate(() => document.body.classList.contains('modal-open')), false, 'the Title is not dimmed as a modal');
+    },
+  },
+  {
+    name: 'W5-S2-04 semantic tokens by panel polarity, toast and low-energy colours, and distinct btn/tab/tag/kbd chrome',
+    async run(t) {
+      const DARK = { opportunity: '#F4C542', positive: '#7EE88A', thermal: '#58E0FF', warning: '#F2A541', danger: '#FF6B5A' };
+      const LIGHT = { opportunity: '#8A5A00', positive: '#1E6B2E', thermal: '#0F5D7A', warning: '#9A4D00', danger: '#B42318' };
+      const tok = () => t.page.evaluate(() => { const cs = getComputedStyle(document.documentElement); return { bg: cs.getPropertyValue('--ui-bg').trim(), sem: Object.fromEntries(['opportunity', 'positive', 'thermal', 'warning', 'danger'].map((k) => [k, cs.getPropertyValue('--sem-' + k).trim()])) }; });
+      for (let ch = 1; ch <= 6; ch++) {
+        await chapter(t, ch);
+        const r = await tok(), want = [1, 4, 6].includes(ch) ? DARK : LIGHT;
+        t.equal(JSON.stringify(r.sem), JSON.stringify(want), `Ch ${ch}: the ${[1, 4, 6].includes(ch) ? 'dark' : 'light'}-panel semantic set`);
+        const low = Object.entries(r.sem).filter(([, c]) => ratio(c, r.bg) < 3).map(([k, c]) => `${k} ${ratio(c, r.bg).toFixed(2)}`);
+        t.equal(low.length, 0, `Ch ${ch}: every semantic colour reads >= 3:1 on the panel ${r.bg} (${low.join(', ')})`);
+      }
+      // Toast kinds and the low-energy stripes use the tokens (Ch 4, a dark panel).
+      await chapter(t, 4);
+      const rgb = (h) => `rgb(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ')})`;
+      for (const [kind, k] of [['good', 'positive'], ['warn', 'warning'], ['quest', 'opportunity']]) {
+        await t.game('act', 'toast', `Kind ${kind}`, kind);
+        await t.game('step', 1);
+        const s = await t.page.evaluate((txt) => { const e = [...document.querySelectorAll('#toasts .toast')].find((x) => x.textContent.includes(txt)); return e && { bar: getComputedStyle(e).boxShadow, icon: getComputedStyle(e, '::before').content }; }, `Kind ${kind}`);
+        t.expect(s && s.bar.includes(rgb(DARK[k])) && s.icon !== 'none', `a ${kind} toast's bar is --sem-${k} beside its icon (${JSON.stringify(s)})`);
+      }
+      await t.page.evaluate(() => { window.__vovApp.gm.S.energy = 8; });
+      await t.game('step', 1);
+      const stripe = await t.page.evaluate(() => getComputedStyle(document.querySelector('.h-energy.low .bar i')).backgroundImage);
+      t.expect(stripe.includes(rgb(DARK.danger)) && /repeating-linear-gradient/.test(stripe), `low energy is striped in --sem-danger (${stripe.slice(0, 90)})`);
+      // Chrome: the Help screen holds buttons, a Legend tag and key caps; the Journal holds tabs.
+      await t.game('scene', 'help');
+      await t.waitIdle();
+      const look = (sel, pseudo) => t.page.evaluate(([sel, pseudo]) => { document.activeElement?.blur(); const e = document.querySelector(sel); if (!e) return null; const c = getComputedStyle(e, pseudo); return { shadow: c.boxShadow, bg: c.backgroundColor, color: c.color, border: c.borderTopWidth, content: c.content, w: c.width }; }, [sel, pseudo || null]);
+      const btn = await look('#screen .btn:not([disabled])'), tag = await look('#screen .tag'), kbd = await look('#screen .kbd');
+      const fg = await t.page.evaluate(() => getComputedStyle(document.querySelector('#screen .panel')).color);
+      t.expect(btn && /0px 2px 0px/.test(btn.shadow.replace(/inset[^,]*(,|$)/g, '')), `.btn is raised: a bevel and a 2 px ledge (${btn && btn.shadow})`);
+      t.expect(tag && tag.bg === fg && tag.shadow === 'none' && tag.border === '2px', `.tag is a filled flat badge in the text colour (${JSON.stringify(tag)})`);
+      t.expect(kbd && /inset/.test(kbd.shadow) && !/0px 2px 0px/.test(kbd.shadow.replace(/inset[^,]*(,|$)/g, '')) && kbd.bg !== 'rgba(0, 0, 0, 0)', `.kbd is a recessed keycap (${JSON.stringify(kbd)})`);
+      await t.shot('w3b15-chrome-help');
+      await t.game('act', 'closeAll');
+      await t.game('scene', 'journal');
+      await t.waitIdle();
+      const tab = await look('#screen .tab'), notch = await look('#screen .tab', '::after');
+      t.expect(tab && !/0px 2px 0px/.test(tab.shadow.replace(/inset[^,]*(,|$)/g, '')) && notch && notch.content === '""' && notch.w === '6px', `.tab is a flat folder tab with a notched corner (${JSON.stringify({ tab, notch })})`);
+      t.expect(new Set([btn.shadow, tag.shadow, kbd.shadow, tab.shadow]).size === 4, 'the four chrome roles are all different');
+      await t.shot('w3b15-chrome-tabs');
     },
   },
 ];

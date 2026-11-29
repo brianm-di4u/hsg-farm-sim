@@ -71,7 +71,18 @@ export const UI_THEME = {
 // light on Ch 2/3/5. The era's fonts and frame material stay.
 const HC_DARK = { bg: '#0A0C0F', fg: '#FFFFFF', accent: '#FFD43B', accentFg: '#0A0C0F', muted: '#D7DCE3', border: '#FFFFFF' };
 const HC_LIGHT = { bg: '#FFFFFF', fg: '#0A0C0F', accent: '#0B3D91', accentFg: '#FFFFFF', muted: '#30353D', border: '#0A0C0F' };
-export const hcTheme = (ch) => ({ ...(UI_THEME[ch] || UI_THEME[3]), ...([1, 4, 6].includes(ch) ? HC_DARK : HC_LIGHT), hc: 1 });
+export const hcTheme = (ch) => ({ ...(UI_THEME[ch] || UI_THEME[3]), ...(darkPanel(ch) ? HC_DARK : HC_LIGHT), hc: 1 });
+// W5-S2-04: the UI's dual-encoded semantic tokens (--sem-*), synced to the WF-2 ledger above (SEMANTIC_ACCENTS): one
+// colour for the dark-panel chapters (1, 4, 6) and one for the light ones (2, 3, 5), each >= 3:1 on its panel and
+// always paired with a glyph or pattern (the toast icons, the low-energy '!' and stripes, the bite '!').
+export const SEM_TOKENS = Object.freeze({
+  opportunity: Object.freeze({ dark: '#F4C542', light: '#8A5A00', glyph: '★ !' }),
+  positive: Object.freeze({ dark: '#7EE88A', light: '#1E6B2E', glyph: '+ ✓' }),
+  thermal: Object.freeze({ dark: '#58E0FF', light: '#0F5D7A', glyph: 'droplet' }),
+  warning: Object.freeze({ dark: '#F2A541', light: '#9A4D00', glyph: '▲ !' }),
+  danger: Object.freeze({ dark: '#FF6B5A', light: '#B42318', glyph: '! ×' }),
+});
+export const darkPanel = (ch) => [1, 4, 6].includes(ch);
 
 // Night tint and light color per chapter's light source.
 // Canvas sign faces per chapter (Simple mode): system font stacks only. The bundled Simple-mode serif/sans faces were

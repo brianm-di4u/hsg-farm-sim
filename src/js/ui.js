@@ -7,7 +7,7 @@ import { iconURL, personSprite } from './render/art.js';
 import { PX } from './render/assets.js';
 import { pxTextSVG, pxText, pxTextWidth, pxSmall, pxSmallWidth } from './render/pxfont.js';
 import * as PA from './render/painted.js';
-import { UI_THEME, hcTheme } from './render/palette.js';
+import { UI_THEME, hcTheme, SEM_TOKENS, darkPanel } from './render/palette.js';
 import { questBubbleState, buildingClass } from './render/scene.js';
 
 export const qs = (s) => document.querySelector(s);
@@ -28,6 +28,8 @@ export function applyTheme(ch = themeCh) {
   const r = document.documentElement.style;
   r.setProperty('--ui-bg', t.bg); r.setProperty('--ui-fg', t.fg); r.setProperty('--ui-accent', t.accent);
   r.setProperty('--ui-accent-fg', t.accentFg); r.setProperty('--ui-muted', t.muted); r.setProperty('--ui-border', t.border); r.setProperty('--ui-font', t.font); r.setProperty('--ui-display', t.display || t.font); r.setProperty('--ui-display-weight', String(t.displayWeight || 700));
+  // W5-S2-04: the semantic tokens follow the chapter's panel polarity (also under high contrast)
+  for (const [k, v] of Object.entries(SEM_TOKENS)) r.setProperty('--sem-' + k, darkPanel(ch) ? v.dark : v.light);
   // W5-S4-01: each era's UI moves at its own pace (main.css motion tokens)
   r.setProperty('--dur-mult', (MATERIAL[ch] || MATERIAL[3])[2]);
   if (PX.on) { r.setProperty('--px-frame', `url("${pxFrame(t, ch)}")`); r.setProperty('--px-well', `url("${pxWell(t)}")`); }
