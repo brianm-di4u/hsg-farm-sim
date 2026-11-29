@@ -280,6 +280,14 @@ export function roll(el, from, to, ms = 240, delay = 0) {
   el._r = requestAnimationFrame(f);
   busyTo = Math.max(busyTo, t0 + d + 20);
 }
+// W5-S4-04: a ceremony's rows come in one after another (main.css: delay --i x its stagger, x the era pace); its
+// button row is not staggered, so it is drawn, focused and live on the first frame. Returns the rows.
+function stagger(sel, ms, max) {
+  const r = [...qs('#screen').querySelectorAll(sel)];
+  r.forEach((e, i) => e.style.setProperty('--i', Math.min(i, max)));
+  if (!rmOn()) busyTo = Math.max(busyTo, performance.now() + (Math.min(r.length - 1, max) * ms + 110) * mult());
+  return r;
+}
 // W5-S4-03: the +$N / -$N chip under the cash rises 10 px in 2 px steps and fades (650 ms); changes add up while it
 // shows. Reduced motion: a still "(+$N)" for 900 ms.
 function chip(d) {
@@ -995,10 +1003,13 @@ export function cardScreen(card) {
     ${(card.facts || []).map(factHtml).join('')}
     ${card.note ? `<p class="small muted">${esc(card.note)}</p>` : ''}
     <div class="row" style="justify-content:flex-end"><button class="btn primary" data-act="cardnext" data-focus>${esc(card.button || 'Continue')}</button></div></div>`);
+  // W5-S4-04: the six stewards come in 120 ms apart
+  if (card.chronicle) stagger('.chron-era', 120, 5);
 }
 export function summaryScreen(gm, sum) {
   const S = gm.S;
-  show(`<div class="panel" style="max-width:30rem" role="dialog" aria-label="Morning summary">
+  const tot = sum.total + sum.rent + (sum.standSales || 0);
+  show(`<div class="panel cer" style="max-width:30rem" role="dialog" aria-label="Morning summary">
     <div class="card-era">Good morning</div><h2>${esc(sim.dateLabel(S))}</h2>
     ${sum.passOut ? `<p><b>You collapsed after 2:00.</b> ${sum.carrier ? `${esc(sum.carrier)}, your neighbor, found you and carried you home.` : 'Someone carried you home.'} You lost ${money(sum.lost)} and woke tired (60% energy). A hot soak at the springs restores +30 energy${sim.soakFee(S) ? ` (${money(sim.soakFee(S))})` : ''}.</p>` : ''}
     ${sum.unfed ? `<p><span class="tag">Hungry pen</span> ${sum.unfed} ${esc(String(sum.animal || 'animal').toLowerCase())}${sum.unfed > 1 ? 's' : ''} went unfed overnight and gave nothing. Put hay or feed in the trough.</p>` : ''}
@@ -1006,8 +1017,11 @@ export function summaryScreen(gm, sum) {
     <ul class="list">${sum.shipped.map((e) => `<li class="li">${icon(e.id)}<div class="grow">${esc(D.itemName(e.id))} ×${e.n}</div><span class="price">${money(e.total)}</span></li>`).join('') || '<li class="muted">Nothing shipped.</li>'}</ul>
     ${sum.rent ? `<p>Rent and stand cash box: <b>${money(sum.rent)}</b></p>` : ''}
     ${sum.standSales ? `<p>Roadside stand sales (+25%): <b>${money(sum.standSales)}</b> (${(sum.standSold || []).map((e) => `${esc(D.itemName(e.id))} ×${e.n}`).join(', ')})</p>` : ''}
-    <p>Earned: <b>${money(sum.total + sum.rent + (sum.standSales || 0))}</b> · Cash: <b>${money(S.money)}</b></p>
+    <p>Earned: <b class="earned">${money(tot)}</b> · Cash: <b>${money(S.money)}</b></p>
     ${sum.wilted ? `<p>${sum.wilted} out-of-season crop${sum.wilted > 1 ? 's' : ''} wilted with the change of season. Clear them with the scythe for hay; the tilled soil stays.</p>` : ''}
     <p>Weather today: ${WX[S.weather]}${S.weather === 'rain' ? ' (crops are watered)' : S.weather === 'snow' ? ' (crops are watered by the snowmelt)' : ''}.</p>
     <div class="row" style="justify-content:flex-end"><button class="btn primary" data-act="cardnext" data-focus>Start the day</button></div></div>`);
+  // W5-S4-04: the rows come in 60 ms apart (the last by 420 ms) and Earned counts up (240 ms) as its row arrives
+  const rows = stagger('.cer > :not(.row)', 60, 7), e = qs('#screen .earned');
+  roll(e, 0, tot, 240, 60 * Math.min(7, rows.indexOf(e.parentNode)));
 }

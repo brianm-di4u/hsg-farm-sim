@@ -425,8 +425,11 @@ function drawWipe(now) {
     ctx.fillText(yearText, w.c.width / 2, w.c.height - 26 * scene.R.dpr);
     scene.R.lastWipeBanner = { mode: 'simple', font, subFont: null, from: w.from, to: w.to, yearText, titleText };
   }
-  if (p >= 1 && app.fx.animAt == null) { const done = w.done; app.fx.wipe = null; w.c.hidden = true; done(); }
+  if (p >= 1 && app.fx.animAt == null) endWipe();
 }
+function endWipe() { const w = app.fx.wipe; app.fx.wipe = null; w.c.hidden = true; w.done(); }
+// W5-S4-04: from 400 ms in, a fresh Space/Enter, click or tap ends the wipe (never while a test holds the clock)
+function skipWipe() { const w = app.fx.wipe; if (w && app.fx.animAt == null && performance.now() - w.t0 >= 400) endWipe(); }
 
 // ---------- events from the sim ----------
 // W5-S4-01: a refusal inside a screen nudges the control that asked (its re-rendered copy), or the panel
@@ -613,7 +616,7 @@ function keyAction(code) {
 function onKeyDown(e) {
   unlock();
   // W4-P-N03: the era wipe takes no input
-  if (app.fx.wipe) { if (keyAction(e.code) || /^Digit[1-8]$/.test(e.code)) e.preventDefault(); return; }
+  if (app.fx.wipe) { const sk = /^(Space|Enter)$/.test(e.code); if (sk || keyAction(e.code) || /^Digit[1-8]$/.test(e.code)) e.preventDefault(); if (sk && !e.repeat) skipWipe(); return; }
   if (app.ui.rebinding) { e.preventDefault(); if (!e.repeat) rebindKey(app.ui.rebinding, e.code); return; }
   const act = keyAction(e.code);
   if (act === 'mute') { e.preventDefault(); if (!e.repeat) toggleMute(); return; }
@@ -1127,7 +1130,7 @@ const hooks = {
         case 'closingCard': closingCard(gm.S.ch); return true;
         case 'toast': ui.toast(args[0], args[1]); return true;
         case 'animAt': app.fx.animAt = args[0]; if (app.fx.wipe) drawWipe(performance.now()); return true;
-        case 'endWipe': { app.fx.animAt = null; if (app.fx.wipe) { const w = app.fx.wipe; app.fx.wipe = null; w.c.hidden = true; w.done(); } return true; }
+        case 'endWipe': app.fx.animAt = null; if (app.fx.wipe) endWipe(); return true;
         case 'close': closeModal(); return true;
         case 'closeAll': closeModal(true); return true;
         case 'cardNext': cardNext(); return true;
@@ -1209,6 +1212,7 @@ function boot() {
     }
   });
   document.getElementById('view').addEventListener('pointerdown', canvasPointer);
+  document.getElementById('wipe').addEventListener('pointerdown', (e) => { e.preventDefault(); skipWipe(); });
   document.getElementById('view').addEventListener('wheel', (e) => { if (app.gm && !app.ui.modal && !app.fx.wipe && app.ui.scene === 'game') { selectSlot((app.gm.S.sel + (e.deltaY > 0 ? 1 : sim.HOTBAR - 1)) % sim.HOTBAR); e.preventDefault(); } }, { passive: false });
   document.getElementById('app').addEventListener('click', onClick);
   document.getElementById('screen').addEventListener('pointerdown', (e) => { app.backdropDown = e.target === e.currentTarget; });

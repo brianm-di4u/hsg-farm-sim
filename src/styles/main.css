@@ -552,6 +552,12 @@ canvas.vmap { width: 100%; max-width: 540px; height: auto; aspect-ratio: 60 / 44
 .prompt.bite::before { content: '!'; margin-right: 6px; padding: 0 4px; color: #f2c14e; background: #1a1206; }
 .hotbar .slot.sel { transform: translateY(calc(-1 * var(--px-step))); }
 
+/* W5-S4-04: the Morning Summary's rows come in 60 ms apart (the last by 420 ms) and the Chronicle's six stewards 120 ms
+   apart (ui.js sets --i), 4 px up in 2 px steps; the button row never waits. The closing copy does not replay them. */
+@keyframes row-in { from { opacity: 0; translate: 0 4px; } }
+.screen:not(.out) .cer > :not(.row), .screen:not(.out) .chron-era { animation: row-in calc(var(--dur-snap) * var(--dur-mult)) steps(2) calc(var(--i, 0) * var(--stg, 60ms) * var(--dur-mult)) backwards; }
+.chron-era { --stg: 120ms; }
+
 /* W5-S4-06: the reduced-motion bridge. main.js sets html.rm from the Motion setting (Follow system / Reduced) and
    html.motion-full for Full; the system rule covers the page before the script runs, unless Motion is Full. Every UI
    transition and animation stops (the .pad fade, the nameplate fade, presses, toasts, the screen beats): what they

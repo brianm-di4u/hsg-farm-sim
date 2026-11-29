@@ -2,6 +2,9 @@
 // W5-S4-03: HUD and hotbar feedback that stays still when all is well: the cash chip and balance roll, the energy ease,
 // ghost drain and restore flash, the low-energy and empty-jug cadence, the goal ring and 5/5 gold rim, the prompt pop and
 // the gold bite hop, the 2 px selected-slot lift and the 1400/200 ms nameplate; reduced motion keeps the static forms.
+// W5-S4-04: the era wipe skips on a fresh Space/Enter, click or tap from 400 ms in (never under the test clock, never
+// earlier, and the skip never presses the intro card's button); the Morning Summary's rows come in 60 ms apart with
+// Earned counting up, the Chronicle's six stewards 120 ms apart, and both buttons are focused and live at once.
 import { chapter, click } from './helpers.mjs';
 
 const css = (t, sel, props, pseudo = null) => t.page.evaluate(([sel, props, pseudo]) => {
@@ -20,6 +23,7 @@ const spend = (t, d) => t.page.evaluate((d) => {
   window.__vovApp.gm.S.money += d;
 }, d);
 const chipGone = (t) => t.page.waitForFunction(() => !document.querySelector('.m-chip'), null, { timeout: 3000 });
+const SUM = { date: 'Spring 1, 1886', shipped: [{ id: 'radish', n: 2, total: 30 }], total: 30, rent: 8, wilted: 0 };
 const motion = async (t, v) => { await t.game('scene', 'settings'); await click(t, 'motion', v); await t.game('act', 'closeAll'); };
 
 export const tests = [
@@ -146,6 +150,116 @@ export const tests = [
       t.expect(p.animationName === 'none' && p.backgroundColor === 'rgb(242, 193, 78)', `the bite prompt is solid gold and still (${JSON.stringify(p)})`);
       await t.page.evaluate(() => { window.__vovApp.gm.S.fishing = null; });
       await motion(t, 'auto');
+    },
+  },
+  {
+    name: 'W5-S4-04 the era wipe skips on a fresh Space/Enter, click or tap from 400 ms, never under the test clock',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 1);
+      const turn = async () => { await t.game('act', 'completeGoals'); await t.game('act', 'turnEra'); t.expect((await t.state()).wipe, 'the wipe runs'); };
+      const after400 = () => t.page.waitForFunction(() => { const w = window.__vovApp.fx.wipe; return w && performance.now() - w.t0 >= 420; }, null, { timeout: 3000 });
+      await turn();
+      const early = await t.page.evaluate(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', cancelable: true })); const w = window.__vovApp.fx.wipe; return { wipe: !!w, ms: w && Math.round(performance.now() - w.t0) }; });
+      t.expect(early.wipe && early.ms < 400, `Space in the first 400 ms does not skip (${early.ms} ms)`);
+      await after400();
+      t.expect(await t.page.evaluate(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', repeat: true, cancelable: true })); return !!window.__vovApp.fx.wipe; }), 'a held (repeating) Space does not skip');
+      await t.page.keyboard.press('Enter');
+      await t.game('step', 2);
+      let s = await t.state();
+      t.expect(!s.wipe && s.ch === 2 && s.modal === 'card', `Enter skips to the Chapter 2 intro card (${s.modal})`);
+      await t.game('act', 'closeAll');
+      await turn();
+      await after400();
+      await t.page.keyboard.press('Space');
+      await t.game('step', 2);
+      s = await t.state();
+      t.expect(!s.wipe && s.ch === 3 && s.modal === 'card', `Space skips and its key-up does not press the card's button (${s.modal})`);
+      await t.game('act', 'closeAll');
+      await turn();
+      await after400();
+      const v = t.page.viewportSize();
+      await t.page.mouse.click(v.width / 2, v.height / 2);
+      await t.game('step', 2);
+      s = await t.state();
+      t.expect(!s.wipe && s.ch === 4 && s.modal === 'card', `a click skips, and lands on nothing behind (${s.modal})`);
+      await t.game('act', 'closeAll');
+      await turn();
+      await after400();
+      await t.game('act', 'animAt', 900);
+      await t.page.keyboard.press('Space');
+      t.expect((await t.state()).wipe, 'under the test clock (animAt) Space does not skip, so frame 900 stays deterministic');
+      await t.game('act', 'endWipe');
+      t.equal((await t.state()).modal, 'card', 'endWipe still ends it');
+    },
+  },
+  {
+    name: 'W5-S4-04 Morning Summary rows stagger 60 ms with an Earned roll, the Chronicle stewards 120 ms; both buttons live on frame 0',
+    async run(t) {
+      await chapter(t, 3, { money: 500 });
+      await t.game('setState', { summary: SUM });
+      const f0 = await t.page.evaluate(() => {
+        window.__game.scene('summary');
+        const s = document.getElementById('screen'), b = s.querySelector('[data-act="cardnext"]'), row = b.closest('.row'), e = s.querySelector('.earned');
+        const rows = [...s.querySelectorAll('.cer > :not(.row)')].map((r) => { const cs = getComputedStyle(r); return cs.animationName + '@' + cs.animationDelay; });
+        window.__eLog = [];
+        new MutationObserver(() => window.__eLog.push(e.textContent)).observe(e, { childList: true, characterData: true, subtree: true });
+        return { focus: document.activeElement === b, text: b.textContent, rowAnim: getComputedStyle(row).animationName, btnOp: getComputedStyle(b).opacity, earned: e.textContent, rows };
+      });
+      t.expect(f0.focus && f0.text === 'Start the day' && f0.rowAnim === 'none' && f0.btnOp === '1', `'Start the day' is drawn and focused on frame 0, with no stagger (${JSON.stringify(f0)})`);
+      t.equal(f0.earned, '$38', 'Earned holds its final value before the first frame');
+      const delays = f0.rows.map((r) => parseFloat(r.split('@')[1]));
+      t.expect(f0.rows.every((r) => r.startsWith('row-in@')) && delays[0] === 0 && delays[1] === 0.06 && Math.max(...delays) <= 0.42, `rows come in 60 ms apart, the last by 420 ms (${f0.rows.join(' ')})`);
+      await t.waitIdle();
+      const log = await t.page.evaluate(() => window.__eLog);
+      t.expect(log.length >= 2 && log[log.length - 1] === '$38' && log.some((x) => x !== '$38'), `Earned counts up to $38 (${log.join(' ')})`);
+      await t.shot('w3b14-summary');
+      await t.game('act', 'closeAll');
+      // Enter and a click dismiss it on frame 0.
+      await t.page.evaluate(() => window.__game.scene('summary'));
+      await t.page.keyboard.press('Enter');
+      t.equal((await t.state()).modal, null, 'Enter dismisses the summary at once');
+      await t.page.evaluate(() => window.__game.scene('summary'));
+      await t.page.click('[data-act="cardnext"]', { noWaitAfter: true });
+      t.equal((await t.state()).modal, null, 'a click dismisses it at once');
+
+      // The Vale Family Chronicle: six stewards 120 ms apart, 'Keep farming' live at once.
+      await chapter(t, 6);
+      await t.game('act', 'completeGoals');
+      await t.game('act', 'turnEra');
+      const ch = await t.page.evaluate(() => {
+        const s = document.getElementById('screen'), b = s.querySelector('[data-act="cardnext"]');
+        return { focus: document.activeElement === b, text: b.textContent, eras: [...s.querySelectorAll('.chron-era')].map((r) => parseFloat(getComputedStyle(r).animationDelay)), anim: getComputedStyle(s.querySelector('.chron-era')).animationName, k: +getComputedStyle(document.documentElement).getPropertyValue('--dur-mult') };
+      });
+      t.expect(ch.focus && ch.text === 'Keep farming', `'Keep farming' is focused at once (${ch.text})`);
+      t.expect(ch.anim === 'row-in' && ch.k === 0.85 && ch.eras.join() === [0, 1, 2, 3, 4, 5].map((i) => +(i * 0.12 * ch.k).toFixed(3)).join(), `the six stewards come in 120 ms x the Ch 6 pace (0.85) apart (${ch.eras.join()})`);
+      await t.page.keyboard.press('Enter');
+      const st = await t.state();
+      t.expect(st.modal === null && st.finished, 'Enter keeps farming at once');
+    },
+  },
+  {
+    name: 'W5-S4-04 reduced motion: rows at once, no Earned roll, no closing-copy replay',
+    async run(t) {
+      await chapter(t, 3, { money: 500 });
+      await motion(t, 'reduced');
+      await t.game('setState', { summary: SUM });
+      const r = await t.page.evaluate(() => {
+        window.__game.scene('summary');
+        const s = document.getElementById('screen'), e = s.querySelector('.earned');
+        window.__eLog = [];
+        new MutationObserver(() => window.__eLog.push(e.textContent)).observe(e, { childList: true, characterData: true, subtree: true });
+        return [...s.querySelectorAll('.cer > :not(.row)')].map((x) => getComputedStyle(x).animationName);
+      });
+      t.expect(r.every((x) => x === 'none'), `rows appear at once (${r.join()})`);
+      await t.page.waitForTimeout(400);
+      t.equal(await t.page.evaluate(() => window.__eLog), [], 'Earned does not roll');
+      await t.game('act', 'closeAll');
+      await motion(t, 'auto');
+      await t.page.evaluate(() => window.__game.scene('summary'));
+      await t.page.keyboard.press('Enter');
+      const out = await t.page.evaluate(() => { const g = document.querySelector('#app > .screen.out'); return g && [...g.querySelectorAll('.cer > :not(.row)')].map((x) => getComputedStyle(x).animationName); });
+      t.expect(!out || out.every((x) => x === 'none'), `the closing copy does not replay the rows (${out && out.join()})`);
     },
   },
 ];
