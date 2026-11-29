@@ -310,6 +310,16 @@ export const ENERGY = { hoe: 2, jug: 1, brassJug: 2, axe: 3, pick: 3, scythe: 1,
 export const SPRING_DRAW_CAP = 6;
 export const JUG_CAP = [0, 12, 20, 20, 20];
 export const SOAK_FEE = [0, 0, 0, 5, 10, 15, 35];
+// W1-S1-18: the soak toast in each era's own setting (game flavor; the places come from the chapter intros and the
+// pool the renderer draws: an open hillside pool in Chapters 1-2, a stone basin below the Row from 1886).
+export const SOAK_LINE = [null,
+  'You ease into a steaming pool on the hillside',
+  'A long soak in the open pool as steam drifts past the plank bathhouses',
+  'A hot soak in the stone basin below the Row',
+  'A hot soak below the finished Row, with steam rising into the town',
+  'A hot soak the old-fashioned way, while the motor hotels fill up along the avenue',
+  'A hot soak at the springs, where the old bathhouses have found new lives',
+];
 
 // ---------- people ----------
 // skin: index into the skin palette. Schedules: [minuteOfDay, placeId]. Places come from world.js.

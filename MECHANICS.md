@@ -96,7 +96,8 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   blocks may be placed on that tile afterwards: Dr. Ambry visits the stand on that tile each evening.
 - **Energy:** 100 max. Shown as a bar with a number. At 15 or less the player walks slower; at 0 tools
   stop working. Food items restore energy (eat from the inventory). A **hot-spring soak** (interact with a
-  bath spot: free in Chapters 1–2, a game fee later) restores 30 energy once a day.
+  bath spot: free in Chapters 1–2, a game fee later) restores 30 energy once a day; its toast is set in the
+  era (`SOAK_LINE`: a hillside pool in 1807 through the restored springs of 2026).
 
 ## 5. Soil and crops
 

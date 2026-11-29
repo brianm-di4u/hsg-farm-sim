@@ -647,7 +647,8 @@ function soak(gm) {
   S.money -= fee; S.soakDay = S.totalDays;
   S.energy = Math.min(S.maxEnergy, S.energy + 30);
   sound(gm, 'soak');
-  toast(gm, fee ? `A hot soak, $${fee}. +30 energy.` : 'A long hot soak. +30 energy.', 'good');
+  const line = D.SOAK_LINE[S.ch] || 'A long hot soak';
+  toast(gm, fee ? `${line}. $${fee}, +30 energy.` : `${line}. +30 energy.`, 'good');
   return { done: true };
 }
 
