@@ -694,7 +694,8 @@ export function settingsScreen(waiting) {
 export function dialogScreen(d, gm) {
   const S = gm.S;
   const sel = sim.selected(S);
-  const canGive = sel && D.ITEMS[sel.id].kind !== 'tool';
+  const gifted = S.npcs[d.npc]?.giftDay === S.day; // W5-P-N03: one gift a day, so no dead Give button after it
+  const canGive = !gifted && sel && D.ITEMS[sel.id].kind !== 'tool';
   const facts = (d.facts || []).map(factHtml).join('');
   show(`<div class="dialog" role="dialog" aria-label="${esc(d.name)}"><canvas class="portrait" data-pid="${d.npc}" width="84" height="112" aria-hidden="true"></canvas>
     <div class="panel"><div class="row spread"><div><div class="who">${esc(d.name)} <span class="hearts small" aria-label="${d.hearts} hearts">${'♥'.repeat(d.hearts)}${'♡'.repeat(5 - d.hearts)}</span></div><div class="role">${esc(d.role)}</div></div></div>
@@ -702,7 +703,7 @@ export function dialogScreen(d, gm) {
     ${(d.reminders || []).map((r) => `<p class="text small"><span class="tag">Request</span>${esc(r)}</p>`).join('')}
     ${d.giftText ? `<p class="text"><i>${esc(d.giftText)}</i></p>` : ''}
     ${facts ? `<details><summary class="small">Source</summary>${facts}</details>` : ''}
-    <div class="row">${d.confirmDeliver && !d.done ? `<button class="btn" data-act="deliver" data-arg="${esc(d.npc)}|${esc(d.confirmDeliver.questId)}">Deliver anyway</button>` : ''}${canGive && !d.giftText ? `<button class="btn" data-act="give" data-arg="${d.npc}">Give ${esc(D.itemName(sel.id).toLowerCase())}</button>` : ''}<button class="btn primary" data-act="close" data-focus>Bye</button></div></div></div>`, 'dlg');
+    <div class="row">${d.confirmDeliver && !d.done ? `<button class="btn" data-act="deliver" data-arg="${esc(d.npc)}|${esc(d.confirmDeliver.questId)}">Deliver anyway</button>` : ''}${d.giftText ? '' : canGive ? `<button class="btn" data-act="give" data-arg="${d.npc}">Give ${esc(D.itemName(sel.id).toLowerCase())}</button>` : gifted ? '<span class="tag muted gifted">✓ Gifted today</span>' : ''}<button class="btn primary" data-act="close" data-focus>Bye</button></div></div></div>`, 'dlg');
   const c = document.querySelector('.dialog .portrait');
   if (c) { const ctx = c.getContext('2d'); ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(0, 0, 84, 112); portrait(ctx, d.npc, 84, 112, 160) || ctx.drawImage(personSprite(d.npc, D.PEOPLE[d.npc].look, 'down', 0, 80), 2, -6, 80, 120); }
 }

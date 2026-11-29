@@ -17,7 +17,7 @@ const DEFAULT_KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], lef
 const app = {
   gm: null, settings: null, storageOK: true, saveMode: 'story', saveReadOnly: false, saveReadOnlyReason: null, newerSaveVersion: null, lastWrittenSave: null,
   paused: false, hidden: false, seed: null, toastLog: [], held: new Set(), queue: [], modalQueue: [], sfx: [], hold: null,
-  ui: { scene: 'title', modal: null, data: null, invTab: 'items', invPick: null, shopTab: 'buy', jTab: 'goals', keepQuest: false, rebinding: null },
+  ui: { scene: 'title', modal: null, data: null, invTab: 'items', invPick: null, shopTab: 'buy', jTab: 'goals', keepQuest: false, rebinding: null, parentModal: null },
   fx: { wipe: null, animAt: null }, pad: { x: 0, y: 0 }, loadMs: 0, lastRenderTitle: false, dirty: true,
 };
 window.__vovApp = app;
@@ -242,10 +242,12 @@ function openModal(name, data) {
 }
 function refreshModal() { if (app.ui.modal && app.ui.modal !== 'title') openModal(app.ui.modal, app.ui.data); }
 function closeModal(all) {
+  const parent = all ? null : app.ui.parentModal;
   if (all) app.modalQueue.length = 0;
   ui.hide();
   const was = app.ui.modal;
-  app.ui.modal = null; app.ui.data = null; app.ui.invPick = null; app.ui.rebinding = null;
+  app.ui.modal = null; app.ui.data = null; app.ui.invPick = null; app.ui.rebinding = null; app.ui.parentModal = null;
+  if (parent) return openModal(parent); // W5-P-N03: a screen opened from Pause closes back to Pause
   if (!all && app.modalQueue.length) { const next = app.modalQueue.shift(); next(); return; }
   if (!all && app.ui.scene === 'title' && was !== 'title') { toTitle(); app.dirty = true; return; }
   layoutVisibility();
@@ -706,7 +708,10 @@ function cardNext() {
   if (d && d.after === 'turn') doTurn();
 }
 const UI_VERB = { open: 'ui_open', close: 'ui_close', cardnext: 'ui_close', invtab: 'ui_tab', shoptab: 'ui_tab', jtab: 'ui_tab' };
+// W5-P-N03: a press and click both on the dimmed backdrop (outside the panel) closes these utility screens.
+const BACKDROP_CLOSE = new Set(['inventory', 'journal', 'shop', 'bin', 'stand', 'chest', 'settings', 'help', 'about', 'chapters', 'sign', 'fund', 'pause']);
 function onClick(e) {
+  if (e.target.id === 'screen' && app.backdropDown && BACKDROP_CLOSE.has(app.ui.modal)) { play('ui_close'); closeModal(); app.dirty = true; return; }
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act, arg = el.dataset.arg;
@@ -714,7 +719,7 @@ function onClick(e) {
   if (act !== 'hot') play(UI_VERB[act] || 'ui_tap');
   const gm = app.gm;
   switch (act) {
-    case 'open': if (arg === 'journal' && el.dataset.tab) app.ui.jTab = el.dataset.tab; openModal(arg); break;
+    case 'open': if (arg === 'journal' && el.dataset.tab) app.ui.jTab = el.dataset.tab; app.ui.parentModal = app.ui.modal === 'pause' ? 'pause' : null; openModal(arg); break;
     case 'close': closeModal(); break;
     case 'cardnext': cardNext(); break;
     case 'continue': continueGame(false); break;
@@ -887,7 +892,7 @@ function renderTitle() {
 // ---------- test hooks ----------
 function compact() {
   const gm = app.gm;
-  const base = { scene: app.ui.scene, modal: app.ui.modal, paused: app.paused, hidden: app.hidden, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveMode: app.saveMode, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, audioSuspended: audioState.suspended, audioContextState: audioContextState(), audioLimiter: audioState.hasLimiter, audioSoftClip: audioState.hasSoftClip, audioNoiseBuffers: audioState.noiseBufferCount, audioNoiseAllocs: audioState.noiseBufferAllocs, audioLog: audioState.log.slice(), audioEra: audioState.era, amb: ambienceState(), audioSeq: audioState.seq, artCache: artCacheSize() };
+  const base = { scene: app.ui.scene, modal: app.ui.modal, parentModal: app.ui.parentModal, paused: app.paused, hidden: app.hidden, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveMode: app.saveMode, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, audioSuspended: audioState.suspended, audioContextState: audioContextState(), audioLimiter: audioState.hasLimiter, audioSoftClip: audioState.hasSoftClip, audioNoiseBuffers: audioState.noiseBufferCount, audioNoiseAllocs: audioState.noiseBufferAllocs, audioLog: audioState.log.slice(), audioEra: audioState.era, amb: ambienceState(), audioSeq: audioState.seq, artCache: artCacheSize() };
   if (!gm) return base;
   const S = gm.S;
   const t = sim.target(gm);
@@ -1086,6 +1091,7 @@ function boot() {
   document.getElementById('view').addEventListener('pointerdown', canvasPointer);
   document.getElementById('view').addEventListener('wheel', (e) => { if (app.gm && !app.ui.modal && !app.fx.wipe && app.ui.scene === 'game') { selectSlot((app.gm.S.sel + (e.deltaY > 0 ? 1 : sim.HOTBAR - 1)) % sim.HOTBAR); e.preventDefault(); } }, { passive: false });
   document.getElementById('app').addEventListener('click', onClick);
+  document.getElementById('screen').addEventListener('pointerdown', (e) => { app.backdropDown = e.target === e.currentTarget; });
   window.addEventListener('resize', () => { scene.resize(); app.lastRenderTitle = false; app.dirty = true; layoutVisibility(); });
   if (window.matchMedia) window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', applySettings);
   toTitle();
