@@ -256,6 +256,14 @@ export function swapSlots(S, a, b) { const t = S.inv[a]; S.inv[a] = S.inv[b]; S.
 
 // ---------- map queries ----------
 export const ground = (gm, x, y) => (x < 0 || y < 0 || x >= W || y >= H ? G.ROCK : gm.world.g[y * W + x]);
+// W4-S5-04: the footstep surface under the player's feet (snow covers soft ground; tilled soil is dirt).
+export function stepSurface(gm) {
+  const S = gm.S, x = Math.floor(S.player.x), y = Math.floor(S.player.y - 0.1), g = ground(gm, x, y);
+  if (g === G.BRIDGE || g === G.DOCK) return 'step_wood';
+  if (g === G.STREET || g === G.PLAZA || g === G.TUFA || g === G.ROCK) return 'step_stone';
+  if (S.weather === 'snow') return 'step_snow';
+  return (g === G.GRASS || g === G.FOREST) && !S.soil[x + ',' + y] ? 'step_grass' : 'step_grit';
+}
 const BLOCK_OBJ = new Set(['tree', 'stump', 'rock', 'outcrop', 'crystal', 'fence', 'chest', 'hut', 'stand', 'bin', 'trough', 'pen', 'sign', 'fund', 'sprinkler', 'drip', 'yard']);
 export function objAt(gm, x, y) { return gm.S.objs[key(x, y)] || gm.fixed[key(x, y)] || null; }
 export function blocked(gm, x, y) {
@@ -579,7 +587,7 @@ function soak(gm) {
   if (S.money < fee) { toast(gm, `A soak costs $${fee}.`); return { done: true }; }
   S.money -= fee; S.soakDay = S.totalDays;
   S.energy = Math.min(S.maxEnergy, S.energy + 30);
-  sound(gm, 'splash');
+  sound(gm, 'soak');
   toast(gm, fee ? `A hot soak, $${fee}. +30 energy.` : 'A long hot soak. +30 energy.', 'good');
   return { done: true };
 }
@@ -591,7 +599,7 @@ function mill(gm) {
   if (!canFit(S, [['cornmeal', n]], [['corn', n]])) return packFull(gm);
   removeItem(S, 'corn', n); addItem(S, 'cornmeal', n);
   S.cstats.crafted.cornmeal = (S.cstats.crafted.cornmeal || 0) + n;
-  sound(gm, 'craft'); toast(gm, `Ground ${n} corn into ${n} cornmeal.`, 'good');
+  sound(gm, 'grind'); toast(gm, `Ground ${n} corn into ${n} cornmeal.`, 'good');
   checkQuests(gm);
   return { done: true };
 }
@@ -599,14 +607,14 @@ function mill(gm) {
 function trough(gm) {
   const S = gm.S;
   const sel = selected(S);
-  let did = false, full = false;
+  let did = false, full = false, took = false, fed = false;
   const remain = {};
   for (const [id, n] of Object.entries(S.penOut)) if (n > 0) {
     const left = addItem(S, id, n);
     const got = n - left;
     if (got > 0) {
       S.cstats.collected[id] = (S.cstats.collected[id] || 0) + got;
-      toast(gm, `Collected ${got} ${D.itemName(id).toLowerCase()}.`, 'good'); did = true;
+      toast(gm, `Collected ${got} ${D.itemName(id).toLowerCase()}.`, 'good'); did = took = true;
     }
     if (left > 0) { remain[id] = left; full = true; }
   }
@@ -616,10 +624,13 @@ function trough(gm) {
   if (sel && (sel.id === 'hay' || sel.id === 'feed')) {
     const room = 20 - S.trough;
     const k = Math.min(room, sel.n);
-    if (k > 0) { removeItem(S, sel.id, k); S.trough += k; toast(gm, `Put ${k} ${sel.id === 'hay' ? 'hay' : 'feed'} in the trough (${S.trough}/20).`); did = true; }
+    if (k > 0) { removeItem(S, sel.id, k); S.trough += k; toast(gm, `Put ${k} ${sel.id === 'hay' ? 'hay' : 'feed'} in the trough (${S.trough}/20).`); did = fed = true; }
   }
   if (!did && !full) toast(gm, S.ch === 1 ? 'An empty spot for a pen.' : `The trough has ${S.trough} feed. Animals: ${S.animals.length}/${D.PEN_MAX}. Buy animals at the store.`);
-  if (!full || did) sound(gm, 'pickup');
+  // W4-S5-04: collecting is a pickup, filling the trough a hay rustle, petting a soft chirp; an empty pen is silent.
+  if (took) sound(gm, 'pickup');
+  if (fed) sound(gm, 'feed');
+  else if (!took && S.animals.length) sound(gm, 'pet');
   checkQuests(gm);
   return { done: true };
 }

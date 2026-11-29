@@ -18,6 +18,8 @@ const A = {
   hasSoftClip: false,
   noiseBufferCount: 0,
   noiseBufferAllocs: 0,
+  log: [],
+  seq: 0,
 };
 export const audioState = A;
 
@@ -180,7 +182,7 @@ function flushPending() {
   pendingCue = null;
   if (A.mute || A.suspended || !live || live.ctx.state !== 'running') return;
   if (performance.now() - p.at > RESUME_FRESH_MS) return;
-  fireCue(p.id);
+  fireCue(p.id, p.arg);
 }
 
 function requestResume() {
@@ -318,24 +320,43 @@ const SOUNDS = {
   era: (g, t) => { [262, 330, 392, 523, 659].forEach((f, i) => tone(g, f, 0.5, 'sine', 0.12, 0, i * 0.18, t)); },
   click: (g, t) => tone(g, 700, 0.04, 'square', 0.05, 0, 0, t),
   bird: (g, t) => { tone(g, 2200, 0.08, 'sine', 0.05, 400, 0, t); tone(g, 2600, 0.1, 'sine', 0.05, -300, 0.12, t); },
+  // W4-S5-04: soft surface footsteps (voice gain 0.08-0.11, about -22..-19 dB) and diegetic world-contact cues.
+  step_grass: (g, t) => step(g, t, 1500, 0.6, 0.07, 0.09, 0, 1),
+  step_grit: (g, t) => step(g, t, 3200, 0.9, 0.05, 0.1, 0, 0),
+  step_snow: (g, t) => step(g, t, 1100, 0.8, 0.11, 0.1, 0, 0),
+  step_wood: (g, t) => step(g, t, 760, 3, 0.05, 0.08, 180, 1),
+  step_stone: (g, t) => step(g, t, 2600, 2, 0.03, 0.09, 300, 0),
+  grind: (g, t) => { noiseBurst(g, 0.6, 0.3, 220, 0, t, { pink: 1, filterType: 'lowpass', attack: 0.08 }); tone(g, 70, 0.5, 'triangle', 0.12, -10, 0, t); noiseBurst(g, 0.45, 0.05, 3000, 0.08, t, { filterType: 'bandpass', q: 0.7, attack: 0.05 }); },
+  soak: (g, t) => { noiseBurst(g, 0.9, 0.08, 1300, 0, t, { pink: 1, filterType: 'bandpass', q: 0.6, attack: 0.25 }); noiseBurst(g, 0.55, 0.1, 480, 0.2, t, { pink: 1, filterType: 'lowpass', attack: 0.06 }); tone(g, 190, 0.45, 'sine', 0.05, -70, 0.25, t); },
+  pet: (g, t) => { tone(g, 540, 0.09, 'sine', 0.06, 160, 0, t); tone(g, 720, 0.1, 'sine', 0.05, 120, 0.1, t); noiseBurst(g, 0.12, 0.04, 1600, 0, t, { pink: 1, filterType: 'bandpass', q: 0.7, attack: 0.02 }); },
+  feed: (g, t) => { noiseBurst(g, 0.24, 0.09, 2200, 0, t, { pink: 1, filterType: 'bandpass', q: 0.6, attack: 0.03 }); tone(g, 150, 0.07, 'triangle', 0.09, -30, 0.12, t); },
 };
+// One footfall: a band of noise (pink for soft ground) plus an optional hollow thump, each jittered +/-10%.
+function step(g, t, f, q, dur, vol, thump, pink) {
+  const j = () => 0.9 + g.rng() * 0.2;
+  noiseBurst(g, dur * j(), vol, f * j(), 0, t, { filterType: 'bandpass', q, pink, attack: 0.003 });
+  if (thump) tone(g, thump * j(), dur, 'triangle', vol * 0.8, -thump * 0.3, 0, t);
+}
 
-function fireCue(id) {
+function fireCue(id, arg) {
   const f = SOUNDS[id];
   if (!f || !live) return;
   try {
-    f(live, live.ctx.currentTime);
+    f(live, live.ctx.currentTime, arg);
     A.played++;
   } catch { /* ignore */ }
 }
 
-export function play(id) {
-  if (A.mute || A.suspended || !SOUNDS[id] || !ensure()) return;
+// `arg` reaches the cue (the hotbar slot). Every requested cue is logged for the tests, audible or not.
+export function play(id, arg) {
+  if (!SOUNDS[id]) return;
+  A.seq++; A.log.push(id); if (A.log.length > 16) A.log.shift();
+  if (A.mute || A.suspended || !ensure()) return;
   if (live.ctx.state === 'running') {
     pendingCue = null;
-    fireCue(id);
+    fireCue(id, arg);
   } else if (live.ctx.state === 'suspended') {
-    pendingCue = { id, at: performance.now() };
+    pendingCue = { id, arg, at: performance.now() };
     requestResume();
   }
 }

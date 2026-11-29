@@ -529,6 +529,9 @@ function tickOnce() {
   sim.tick(gm, { mx, my });
   if (app.next && A.tick >= app.next.t0) { const n = app.next; app.next = null; sim.animStart(gm, n.st, n.snap); scene.R.useT = scene.animNow(gm); scene.R.useBeat = A.imp * scene.TICK_MS; }
   while (app.sfx.length && app.sfx[0].at <= A.tick) play(app.sfx.shift().id);
+  // W4-S5-04: a soft footstep on each stride contact (walk frames 0 and 3: every 14 ticks, 20 when fatigued).
+  const pl = gm.S.player;
+  if (pl.moving && /WALK$/.test(A.st) && pl.walk % (A.st === 'FATIGUED_WALK' ? 20 : 14) === 0) play(sim.stepSurface(gm));
   const h = app.hold;
   if (h && h.every && !app.queue.length && !gm.S.fishing && A.tick - A.t0 >= h.every) app.queue.push({ k: 'use', hold: true });
   // A tap's action fires on arrival; moving by hand (or a walk that ends early) cancels it.
@@ -841,7 +844,7 @@ function renderTitle() {
 // ---------- test hooks ----------
 function compact() {
   const gm = app.gm;
-  const base = { scene: app.ui.scene, modal: app.ui.modal, paused: app.paused, hidden: app.hidden, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveMode: app.saveMode, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, audioSuspended: audioState.suspended, audioContextState: audioContextState(), audioLimiter: audioState.hasLimiter, audioSoftClip: audioState.hasSoftClip, audioNoiseBuffers: audioState.noiseBufferCount, audioNoiseAllocs: audioState.noiseBufferAllocs, artCache: artCacheSize() };
+  const base = { scene: app.ui.scene, modal: app.ui.modal, paused: app.paused, hidden: app.hidden, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveMode: app.saveMode, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, audioSuspended: audioState.suspended, audioContextState: audioContextState(), audioLimiter: audioState.hasLimiter, audioSoftClip: audioState.hasSoftClip, audioNoiseBuffers: audioState.noiseBufferCount, audioNoiseAllocs: audioState.noiseBufferAllocs, audioLog: audioState.log.slice(), audioSeq: audioState.seq, artCache: artCacheSize() };
   if (!gm) return base;
   const S = gm.S;
   const t = sim.target(gm);
