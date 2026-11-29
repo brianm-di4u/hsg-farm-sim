@@ -199,7 +199,8 @@ function compactTools(S, tools) {
 
 export const emit = (gm, type, data = {}) => { gm.events.push({ type, ...data }); };
 const toast = (gm, text, kind = 'info') => emit(gm, 'toast', { text, kind });
-const sound = (gm, id) => emit(gm, 'sound', { id });
+// W4-S4-05: arg reaches the cue (the rock kind, the person who talks).
+const sound = (gm, id, arg) => emit(gm, 'sound', { id, arg });
 
 // ---------- calendar ----------
 export const season = (S) => D.SEASONS[Math.floor((S.day % D.YEAR_DAYS) / D.DAYS_PER_SEASON)];
@@ -730,7 +731,8 @@ function hoe(gm, x, y) {
   }
   if (!spend(gm, S.ch >= 5 && ok.length > 1 ? 'tiller' : 'hoe')) return { none: true };
   for (const [tx, ty] of ok) S.soil[key(tx, ty)] = S.weather === 'rain' || S.weather === 'snow' ? 2 : 1;
-  sound(gm, 'till');
+  // W4-S4-05: the Ch 5-6 Garden Tiller churns in three pulses.
+  sound(gm, S.ch >= 5 ? 'tiller' : 'till');
   return { done: true, fx: 'dirt', tiles: ok };
 }
 export function lineTiles(S, x, y, n = 3) {
@@ -842,7 +844,7 @@ function mine(gm, x, y) {
   const loot = o.t === 'rock' ? [['stone', 3]] : o.t === 'outcrop' ? [['novaculite', 2], ['stone', 1]] : [['quartz', 1], ['stone', 1]];
   if (!canFit(S, loot)) return packFull(gm);
   if (!spend(gm, 'pick')) return { none: true };
-  o.hp--; sound(gm, o.hp > 0 ? 'clink' : 'rock_break');
+  o.hp--; sound(gm, o.hp > 0 ? (o.t === 'outcrop' ? 'clink_novaculite' : 'clink') : 'rock_break', o.t);
   if (o.hp <= 0) {
     delete S.objs[k]; gm.navVersion++;
     for (const [id, n] of loot) { addItem(S, id, n); emit(gm, 'pop', { x, y, item: id, n }); }
@@ -1360,7 +1362,7 @@ export function talk(gm, id) {
   }
   out.reminders = reminders;
   out.hearts = hearts(n.pts);
-  sound(gm, 'talk');
+  sound(gm, 'talk', id);
   return out;
 }
 const clockOf = (m) => `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, '0')}`;

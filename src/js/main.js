@@ -58,7 +58,8 @@ function loadSettings() {
   }
   // W5-S5-04: an action an older build's rebinding left with no key gets its free default keys back.
   for (const a in DEFAULT_KEYS) if (!keys[a]?.length) keys[a] = DEFAULT_KEYS[a].filter((c) => !Object.values(keys).some((cs) => cs?.includes(c)));
-  return { text: s.text || 1, motion: s.motion || 'auto', touch: s.touch || 'auto', mute: !!s.mute, volume: s.volume ?? 0.5, ambVol: [0, 0.5, 1].includes(s.ambVol) ? s.ambVol : 0.5, assist: !!s.assist, contrast: !!s.contrast, gfx: s.gfx === 'simple' ? 'simple' : 'pixel', keys }; // 'painted' (retired) reads as pixel
+  // 'painted' (retired) reads as pixel
+  return { text: s.text || 1, motion: s.motion || 'auto', touch: s.touch || 'auto', mute: !!s.mute, volume: s.volume ?? 0.5, ambVol: [0, 0.5, 1].includes(s.ambVol) ? s.ambVol : 0.5, assist: !!s.assist, contrast: !!s.contrast, gfx: s.gfx === 'simple' ? 'simple' : 'pixel', keys };
 }
 function saveSettings() { store(save.SETTINGS_KEY, JSON.stringify(app.settings)); }
 function saveGame() {
@@ -107,7 +108,8 @@ function touchWanted() {
 function applySettings() {
   const s = app.settings;
   scene.updateUiFont(s.text);
-  document.body.classList.toggle('hc', !!s.contrast); ui.applyTheme(); // W5-S5-03: high-contrast tokens and frames
+  // W5-S5-03: high-contrast tokens and frames
+  document.body.classList.toggle('hc', !!s.contrast); ui.applyTheme();
   scene.R.reduced = reducedMotion();
   document.body.classList.toggle('rm', scene.R.reduced);
   setVolume(s.volume, s.mute);
@@ -122,15 +124,18 @@ function layoutVisibility() {
   document.getElementById('hotbar').hidden = !g || modalOpen;
   const touch = g && !modalOpen && touchWanted();
   document.getElementById('touch').hidden = !touch;
-  document.body.classList.toggle('touch-on', touch); // W5-S3-03: the nameplate and #prompt lift over the pad only when it shows
+  // W5-S3-03: the nameplate and #prompt lift over the pad only when it shows
+  document.body.classList.toggle('touch-on', touch);
   if (!g || modalOpen) document.getElementById('prompt').hidden = true;
-  for (const id of ['hud', 'hotbar', 'touch', 'view']) document.getElementById(id).inert = modalOpen; // W5-S5-02: the world sits behind an open screen
+  // W5-S5-02: the world sits behind an open screen
+  for (const id of ['hud', 'hotbar', 'touch', 'view']) document.getElementById(id).inert = modalOpen;
 }
 
 // W4-S5-02: the era frame and the UI's material voice change together.
 function theme(ch) { ui.applyTheme(ch); setEra(ch); }
 // W4-S5-02: one hotbar selection path for digits, Q/R, the wheel and hotbar clicks; the voice climbs with the slot.
-function selectSlot(i) { const S = app.gm.S, it = S.inv[i]; S.sel = i; play('ui_hotbar', i); ui.say(`Slot ${i + 1}: ${it ? D.itemName(it.id, S) : 'empty'}`); } // W5-S5-02: announced
+// W5-S5-02: announced
+function selectSlot(i) { const S = app.gm.S, it = S.inv[i]; S.sel = i; play('ui_hotbar', i); ui.say(`Slot ${i + 1}: ${it ? D.itemName(it.id, S) : 'empty'}`); }
 // W5-S1-03: one-tap mute (M, or Menu > Mute sound); Settings keeps its own Sound on / Muted / volume controls.
 function toggleMute() {
   app.settings.mute = !app.settings.mute; saveSettings(); applySettings();
@@ -140,7 +145,8 @@ function toggleMute() {
 
 // ---------- game lifecycle ----------
 function startGame(gm, intro) {
-  if (app.gm && app.gm !== gm && app.gm.anim && gm.anim) gm.anim.tick = Math.max(gm.anim.tick, app.gm.anim.tick); // one monotonic animation clock
+  // one monotonic animation clock
+  if (app.gm && app.gm !== gm && app.gm.anim && gm.anim) gm.anim.tick = Math.max(gm.anim.tick, app.gm.anim.tick);
   app.gm = gm;
   gm.S.assist = app.settings.assist;
   app.ui.scene = 'game'; app.autoAct = null; app.next = null; app.sfx.length = 0;
@@ -210,7 +216,8 @@ function toTitle() {
 // ---------- modals ----------
 function openModal(name, data) {
   const gm = app.gm;
-  if (name !== app.ui.modal) { app.ui.chestPick = null; if (gm) gm.lastSale = null; } // a sale stays undoable only while its shop is open
+  // a sale stays undoable only while its shop is open
+  if (name !== app.ui.modal) { app.ui.chestPick = null; if (gm) gm.lastSale = null; }
   // W5-S5-02: remember the control that opened the first screen; the last close gives focus back to it.
   if (!app.ui.modal && !app.ui.ret) { const a = document.activeElement; app.ui.ret = a && a !== document.body && !a.closest('#screen') ? a : null; }
   app.ui.modal = name; app.ui.data = data ?? null;
@@ -262,7 +269,8 @@ function closeModal(all) {
   ui.hide();
   const was = app.ui.modal;
   app.ui.modal = null; app.ui.data = null; app.ui.invPick = null; app.ui.rebinding = null; app.ui.parentModal = null;
-  if (parent) return openModal(parent); // W5-P-N03: a screen opened from Pause closes back to Pause
+  // W5-P-N03: a screen opened from Pause closes back to Pause
+  if (parent) return openModal(parent);
   if (!all && app.modalQueue.length) { const next = app.modalQueue.shift(); next(); return; }
   const r = app.ui.ret; app.ui.ret = null;
   if (!all && app.ui.scene === 'title' && was !== 'title') { toTitle(); app.dirty = true; return; }
@@ -299,7 +307,8 @@ function doTurn() {
   const from = gm.S.ch;
   const r = sim.turnEra(gm);
   if (!r) return;
-  play(r.to == null ? 'finale' : 'era', r.to); // W4-S5-03: the turn speaks in the new era's voice; the last one plays the chronicle cadence
+  // W4-S5-03: the turn speaks in the new era's voice; the last one plays the chronicle cadence
+  play(r.to == null ? 'finale' : 'era', r.to);
   if (r.to == null) {
     const S = gm.S;
     const st = S.stats || { shipped: 0, earned: 0, caught: 0, harvested: 0 };
@@ -330,11 +339,13 @@ function startWipe(from, to, done) {
   const c = document.getElementById('wipe');
   if (scene.R.reduced) { c.hidden = true; done(); return; }
   c.hidden = false;
-  app.queue.length = 0; app.held.clear(); app.pad.x = app.pad.y = 0; app.hold = null; // W4-P-N03: nothing pressed before the wipe fires after it
+  // W4-P-N03: nothing pressed before the wipe fires after it
+  app.queue.length = 0; app.held.clear(); app.pad.x = app.pad.y = 0; app.hold = null;
   c.width = Math.round(c.clientWidth * scene.R.dpr) || window.innerWidth; c.height = Math.round(c.clientHeight * scene.R.dpr) || window.innerHeight;
   const a = document.createElement('canvas'); a.width = c.width; a.height = c.height; scene.vista(a.getContext('2d'), a.width, a.height, from);
   const b = document.createElement('canvas'); b.width = c.width; b.height = c.height; scene.vista(b.getContext('2d'), b.width, b.height, to);
-  app.fx.wipe = { t0: performance.now(), dur: ERA_STING_S * 1000, a, b, c, done, from, to }; // the era stinger swells to the sweep's midpoint
+  // the era stinger swells to the sweep's midpoint
+  app.fx.wipe = { t0: performance.now(), dur: ERA_STING_S * 1000, a, b, c, done, from, to };
 }
 function drawWipe(now) {
   const w = app.fx.wipe;
@@ -412,13 +423,14 @@ function drainEvents() {
   for (const e of evs) {
     switch (e.type) {
       case 'toast': ui.toast(e.text, e.kind); break;
-      case 'sound': play(e.id === 'nope' && app.ui.modal ? 'ui_refuse' : e.id); break;
+      case 'sound': play(e.id === 'nope' && app.ui.modal ? 'ui_refuse' : e.id, e.arg); break;
       case 'pop': scene.addPop(e.x, e.y, e.item, e.n, e.to); break;
       case 'card': queueModal(() => openModal('card', { kicker: 'History', title: e.title, facts: e.facts })); break;
       case 'goals': play('goals'); ui.toast(e.ch === 6 ? 'Every goal is done! Sleep to finish the story.' : 'All five goals done! Go to bed to turn the era.', 'quest'); break;
       case 'slept': {
         const sum = e.summary;
-        play(sum && sum.passOut ? 'collapse' : 'sleep'); // W4-S4-02: a 02:00 collapse is a thud, not the sleep cadence
+        // W4-S4-02: a 02:00 collapse is a thud, not the sleep cadence
+        play(sum && sum.passOut ? 'collapse' : 'sleep');
         saveGame();
         queueModal(() => openModal('summary', sum));
         if (e.turn && !gm.S.finished) app.modalQueue.push(() => closingCard(gm.S.ch));
@@ -449,7 +461,8 @@ function handleResult(r, t, extra = 0) {
   if (r.eat) { sim.eat(gm, r.eat); return; }
   if (r.fx) {
     const kind = r.fx === 'water' ? 'water' : r.fx === 'dirt' ? 'dirt' : r.fx === 'spark' ? 'spark' : 'chip';
-    const baseDelay = (scene.R.pixel ? scene.IMPACT_MS[kind] : 0) + extra; // the unified impact beat (W4-S2-03, CD-WF4-02)
+    // the unified impact beat (W4-S2-03, CD-WF4-02)
+    const baseDelay = (scene.R.pixel ? scene.IMPACT_MS[kind] : 0) + extra;
     if (r.tiles && r.tiles.length) {
       const step = scene.R.reduced ? 0 : 40;
       scene.R.lastFxBatch = r.tiles.map(([tx, ty], idx) => {
@@ -502,10 +515,10 @@ function enterAct(gm, st, snap, now, e0, defer = 0) {
   if (defer) app.next = { st, snap, t0 };
   else { app.next = null; sim.animStart(gm, st, snap); scene.R.useT = now; scene.R.useBeat = P.imp * scene.TICK_MS; }
   const evs = gm.events.splice(e0);
-  for (const e of evs) if (e.type === 'sound' && e.id !== 'nope') app.sfx.push({ id: e.id, at: t0 + P.imp }); else gm.events.push(e);
+  for (const e of evs) if (e.type === 'sound' && e.id !== 'nope') app.sfx.push({ id: e.id, arg: e.arg, at: t0 + P.imp }); else gm.events.push(e);
   return P;
 }
-function flushSfx() { for (const s of app.sfx.splice(0)) play(s.id); }
+function flushSfx() { for (const s of app.sfx.splice(0)) play(s.id, s.arg); }
 // W4-S2-03: hit-stop, recoil and the refusal bump for an action's result (scene draws them; the sim never waits).
 function impactFeel(r, t, had, now, beat) {
   const S = app.gm.S, kick = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[S.player.face];
@@ -553,7 +566,7 @@ function tickOnce() {
   const walking = !!gm.S.autoPath;
   sim.tick(gm, { mx, my });
   if (app.next && A.tick >= app.next.t0) { const n = app.next; app.next = null; sim.animStart(gm, n.st, n.snap); scene.R.useT = scene.animNow(gm); scene.R.useBeat = A.imp * scene.TICK_MS; }
-  while (app.sfx.length && app.sfx[0].at <= A.tick) play(app.sfx.shift().id);
+  while (app.sfx.length && app.sfx[0].at <= A.tick) { const s = app.sfx.shift(); play(s.id, s.arg); }
   // W4-S5-04: a soft footstep on each stride contact (walk frames 0 and 3: every 14 ticks, 20 when fatigued).
   const pl = gm.S.player;
   if (pl.moving && /WALK$/.test(A.st) && pl.walk % (A.st === 'FATIGUED_WALK' ? 20 : 14) === 0) play(sim.stepSurface(gm));
@@ -571,7 +584,8 @@ function keyAction(code) {
 }
 function onKeyDown(e) {
   unlock();
-  if (app.fx.wipe) { if (keyAction(e.code) || /^Digit[1-8]$/.test(e.code)) e.preventDefault(); return; } // W4-P-N03: the era wipe takes no input
+  // W4-P-N03: the era wipe takes no input
+  if (app.fx.wipe) { if (keyAction(e.code) || /^Digit[1-8]$/.test(e.code)) e.preventDefault(); return; }
   if (app.ui.rebinding) { e.preventDefault(); if (!e.repeat) rebindKey(app.ui.rebinding, e.code); return; }
   const act = keyAction(e.code);
   if (act === 'mute') { e.preventDefault(); if (!e.repeat) toggleMute(); return; }
@@ -617,7 +631,8 @@ function onKeyDown(e) {
     case 'up': case 'down': case 'left': case 'right': app.held.add(e.code); break;
     case 'use': app.queue.push({ k: 'use', hold: true }); app.hold = { code: e.code, every: 0 }; break;
     case 'talk': app.queue.push({ k: 'talk' }); break;
-    case 'eat': app.queue.push({ k: 'eat' }); break; // eaten inside tickOnce, never from the DOM handler
+    // eaten inside tickOnce, never from the DOM handler
+    case 'eat': app.queue.push({ k: 'eat' }); break;
     case 'prev': selectSlot((app.gm.S.sel + sim.HOTBAR - 1) % sim.HOTBAR); break;
     case 'next': selectSlot((app.gm.S.sel + 1) % sim.HOTBAR); break;
     case 'inv': play('ui_open'); openModal('inventory'); break;
@@ -735,7 +750,8 @@ function setupTouch() {
     e.preventDefault(); unlock();
     if (app.ui.modal || app.fx.wipe) return;
     try { btnA.setPointerCapture(e.pointerId); } catch { /* */ }
-    app.queue.push({ k: 'use', hold: true }); app.hold = { code: 'btn-a', every: 0 }; // held A repeats (W4-S2-02)
+    // held A repeats (W4-S2-02)
+    app.queue.push({ k: 'use', hold: true }); app.hold = { code: 'btn-a', every: 0 };
   });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btnA.addEventListener(ev, releaseA);
   document.getElementById('btn-b').addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); if (!app.ui.modal && !app.fx.wipe) app.queue.push({ k: 'talk' }); });
@@ -849,7 +865,8 @@ function onHide() {
   app.held.clear();
   app.queue.length = 0;
   app.pad.x = app.pad.y = 0;
-  app.hold = null; app.sfx.length = 0; // hold-to-repeat stops with the tab (W4-S2-02)
+  // hold-to-repeat stops with the tab (W4-S2-02)
+  app.hold = null; app.sfx.length = 0;
   lastT = 0;
   acc = 0;
   suspendAudio();
@@ -958,7 +975,7 @@ function renderTitle() {
 // ---------- test hooks ----------
 function compact() {
   const gm = app.gm;
-  const base = { scene: app.ui.scene, modal: app.ui.modal, parentModal: app.ui.parentModal, paused: app.paused, hidden: app.hidden, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveMode: app.saveMode, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, audioSuspended: audioState.suspended, audioContextState: audioContextState(), audioLimiter: audioState.hasLimiter, audioSoftClip: audioState.hasSoftClip, audioNoiseBuffers: audioState.noiseBufferCount, audioNoiseAllocs: audioState.noiseBufferAllocs, audioLog: audioState.log.slice(), audioEra: audioState.era, amb: ambienceState(), audioSeq: audioState.seq, artCache: artCacheSize() };
+  const base = { scene: app.ui.scene, modal: app.ui.modal, parentModal: app.ui.parentModal, paused: app.paused, hidden: app.hidden, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveMode: app.saveMode, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, audioSuspended: audioState.suspended, audioContextState: audioContextState(), audioLimiter: audioState.hasLimiter, audioSoftClip: audioState.hasSoftClip, audioNoiseBuffers: audioState.noiseBufferCount, audioNoiseAllocs: audioState.noiseBufferAllocs, audioLog: audioState.log.slice(), audioEra: audioState.era, amb: ambienceState(), audioSeq: audioState.seq, audioVary: (audioState.vlog || []).slice(), artCache: artCacheSize() };
   if (!gm) return base;
   const S = gm.S;
   const t = sim.target(gm);
@@ -1161,7 +1178,8 @@ function boot() {
   document.getElementById('screen').addEventListener('pointerdown', (e) => { app.backdropDown = e.target === e.currentTarget; });
   window.addEventListener('resize', () => { scene.resize(); app.lastRenderTitle = false; app.dirty = true; layoutVisibility(); });
   if (window.matchMedia) window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', applySettings);
-  toTitle(); // W5-P-N02: a blocked storage is explained by the Title note, not by a boot toast behind it
+  // W5-P-N02: a blocked storage is explained by the Title note, not by a boot toast behind it
+  toTitle();
   app.loadMs = Math.round(performance.now() - T0);
   requestAnimationFrame(frame);
 }

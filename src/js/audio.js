@@ -8,6 +8,10 @@ const NOISE_SECS = 2;
 // time crossfade the bed over XF seconds.
 const DUCK_GAIN = 0.42, DUCK_HZ = 900, DUCK_TAU = 0.07, XF = 1.0;
 
+// W4-S4-05: the unvaried draw, the cues that keep their own jitter (vary) and a seed from a string (FNV-1a).
+const V1 = [1, 1, 1], FIXED = /^(quest|sleep|era|goals|heart|finale|click|ui_|step_|bird|talk)/;
+const hashId = (s = '') => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+
 let live = null;
 let pendingCue = null;
 let resuming = null;
@@ -121,13 +125,15 @@ function createGraph(ctx, opts = {}) {
   const master = gain(opts.mute ? 0 : volume * MASTER_SCALE);
   const sfxBus = gain(1);
   sfxBus.connect(master);
-  const uiBus = gain(1); // W4-S4-03: the UI voices have their own bus, clear of the room send
+  // W4-S4-03: the UI voices have their own bus, clear of the room send
+  const uiBus = gain(1);
   uiBus.connect(master);
   // W4-S4-04: one shared room-glue send off the SFX bus: a damped 28-45 ms feedback delay under an 1800 Hz low-pass,
   // its length and wet level set per zone (setRoom). No convolver.
   const R = ROOM[opts.room] || ROOM.farm, room = gain(R[1]), roomDl = ctx.createDelay(0.1), roomLp = bq(ctx, 'lowpass', 1800), fb = gain(ROOM_FB);
   roomDl.delayTime.value = R[0];
-  chain(sfxBus, room, bq(ctx, 'highpass', 220), roomDl, roomLp, fb, roomDl); // the 220 Hz high-pass keeps thumps dry
+  // the 220 Hz high-pass keeps thumps dry
+  chain(sfxBus, room, bq(ctx, 'highpass', 220), roomDl, roomLp, fb, roomDl);
   roomLp.connect(master);
 
   const ambBus = gain(AMB_BUS_GAIN * ambVol);
@@ -158,7 +164,7 @@ function createGraph(ctx, opts = {}) {
   tail.connect(ctx.destination);
 
   const { white, pink } = bakeNoiseBuffers(ctx, seed);
-  return { ctx, master, sfxBus, uiBus, ambBus, duck, duckLp, room, roomDl, limiter, softClip, whiteNoise: white, pinkNoise: pink, rng: makeRng(seed ^ 0x9E3779B9) };
+  return { ctx, master, sfxBus, uiBus, ambBus, duck, duckLp, room, roomDl, limiter, softClip, whiteNoise: white, pinkNoise: pink, rng: makeRng(seed ^ 0x9E3779B9), v: V1, ring: {}, vlog: [] };
 }
 
 function ensure() {
@@ -169,6 +175,7 @@ function ensure() {
     const ctx = new C();
     live = createGraph(ctx, { volume: A.volume, mute: A.mute, ambVol: A.ambVol, duck: A.duck, room: A.room, seed: 0x564F5631 });
     applyBed();
+    A.vlog = live.vlog;
     A.hasLimiter = !!live.limiter;
     A.hasSoftClip = !!live.softClip;
     A.noiseBufferCount = 2;
@@ -267,14 +274,16 @@ function env(p, t, v, a, d, s, r) {
 }
 // One sculpted oscillator: o = { type, v, a, d, s, r, slide, lp, q, delay, t, dest }. Square and sawtooth always pass a
 // low-pass (6x the pitch, never above 9.5 kHz), so no raw square blip reaches the bus (CD-WF4-07).
+// W4-S4-05: the cue's draw g.v = [pitch, filter, decay] scales every voice (V1 outside a varied cue).
 function adsrVoice(g, f, o) {
-  const c = g.ctx, t = (o.t ?? c.currentTime) + (o.delay || 0), osc = c.createOscillator(), gn = c.createGain();
+  const c = g.ctx, [vp, vf, vd] = g.v, t = (o.t ?? c.currentTime) + (o.delay || 0), osc = c.createOscillator(), gn = c.createGain();
   osc.type = o.type || 'sine';
+  f *= vp;
   osc.frequency.setValueAtTime(f, t);
-  const end = env(gn.gain, t, o.v, o.a, o.d, o.s, o.r);
-  if (o.slide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, f + o.slide), end);
+  const end = env(gn.gain, t, o.v, o.a, o.d * vd, o.s, o.r * vd);
+  if (o.slide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, f + o.slide * vp), end);
   let dst = o.dest || g.sfxBus;
-  const lp = o.lp || (/^(square|sawtooth)$/.test(osc.type) ? f * 6 : 0);
+  const lp = (o.lp || (/^(square|sawtooth)$/.test(osc.type) ? f * 6 : 0)) * vf;
   if (lp) { const fl = c.createBiquadFilter(); fl.frequency.value = Math.min(9500, lp); fl.Q.value = o.q ?? 0.7; fl.connect(dst); dst = fl; }
   osc.connect(gn); gn.connect(dst); osc.start(t); osc.stop(end + 0.02);
 }
@@ -285,9 +294,9 @@ function filteredNoise(g, o) {
   s.loop = true;
   const offset = g.rng() * (NOISE_SECS - 0.1);
   fl.type = o.type || 'bandpass';
-  fl.frequency.value = o.f;
+  fl.frequency.value = o.f * g.v[1];
   if (o.q != null) fl.Q.value = o.q;
-  const end = env(gn.gain, t, o.v, o.a, o.d, o.s, o.r);
+  const end = env(gn.gain, t, o.v, o.a, o.d * g.v[2], o.s, o.r * g.v[2]);
   s.connect(fl); fl.connect(gn); gn.connect(o.dest || g.sfxBus);
   s.start(t, offset); s.stop(end + 0.02);
 }
@@ -310,22 +319,29 @@ const SOUNDS = {
   water: (g, t) => { filteredNoise(g, { type: 'lowpass', f: 1600, q: 1.1, pink: 1, v: 0.15, a: 0.02, d: 0.08, s: 0.5, r: 0.16, t }); filteredNoise(g, { f: 900, q: 1.4, pink: 1, v: 0.06, a: 0.01, d: 0.06, s: 0.6, r: 0.12, delay: 0.03, t }); },
   splash: (g, t) => { noiseBurst(g, 0.3, 0.18, 900, 0, t); tone(g, 500, 0.15, 'sine', 0.08, -300, 0, t); },
   plant: (g, t) => tone(g, 420, 0.08, 'triangle', 0.15, 120, 0, t),
-  pickup: (g, t) => { tone(g, 660, 0.07, 'square', 0.08, 0, 0, t); tone(g, 990, 0.08, 'square', 0.07, 0, 0.06, t); },
+  pickup: (g, t) => tones(g, t, 'square', [660, 0.07, 0.08], [990, 0.08, 0.07, 0, 0.06]),
   chop: (g, t) => { noiseBurst(g, 0.07, 0.3, 400, 0, t); tone(g, 160, 0.08, 'triangle', 0.25, -60, 0, t); },
-  clink: (g, t) => { tone(g, 1400, 0.12, 'triangle', 0.15, 0, 0, t); tone(g, 2100, 0.08, 'sine', 0.08, 0, 0.02, t); },
+  clink: (g, t) => { tones(g, t, 'triangle', [1400, 0.12, 0.15]); tones(g, t, 'sine', [2100, 0.08, 0.08, 0, 0.02]); },
+  // W4-S4-05: a novaculite outcrop rings like flint: inharmonic 2.4 + 3.9 kHz partials over a short pick tick, longer
+  // and brighter than a field rock's 1400 + 2100 Hz clink.
+  clink_novaculite: (g, t) => { noiseBurst(g, 0.018, 0.08, 3000, 0, t, { filterType: 'bandpass', q: 2 }); tones(g, t, 'sine', [2400, 0.26, 0.09], [3900, 0.18, 0.05, 0, 0.003]); tones(g, t, 'triangle', [1100, 0.05, 0.07]); },
+  // The Ch 5-6 Garden Tiller churns in three staggered pulses on its swing's ticks 3, 5 and 7 (impact, +33, +67 ms).
+  tiller: (g, t) => [0, 0.033, 0.067].forEach((delay, i) => { filteredNoise(g, { type: 'lowpass', f: 640 - i * 90, pink: 1, v: 0.3, a: 0.004, d: 0.07, delay, t }); adsrVoice(g, 72 + i * 9, { type: 'sawtooth', v: 0.14, a: 0.003, d: 0.05, slide: -14, delay, t }); }),
   swish: (g, t) => noiseBurst(g, 0.15, 0.12, 2500, 0, t),
-  coin: (g, t) => { tone(g, 988, 0.08, 'square', 0.08, 0, 0, t); tone(g, 1319, 0.14, 'square', 0.08, 0, 0.07, t); },
+  coin: (g, t) => tones(g, t, 'square', [988, 0.08, 0.08], [1319, 0.14, 0.08, 0, 0.07]),
   drop: (g, t) => tone(g, 300, 0.1, 'triangle', 0.15, -120, 0, t),
-  craft: (g, t) => { tone(g, 523, 0.08, 'triangle', 0.15, 0, 0, t); tone(g, 659, 0.08, 'triangle', 0.15, 0, 0.08, t); tone(g, 784, 0.12, 'triangle', 0.15, 0, 0.16, t); },
+  craft: (g, t) => tones(g, t, 'triangle', [523, 0.08, 0.15], [659, 0.08, 0.15, 0, 0.08], [784, 0.12, 0.15, 0, 0.16]),
   place: (g, t) => tone(g, 220, 0.12, 'triangle', 0.2, -40, 0, t),
   // Two crunchy bites (was a 330 Hz square buzzer).
   eat: (g, t) => [0, 0.11].forEach((delay) => { filteredNoise(g, { f: 1400, q: 1.4, pink: 1, v: 0.095, a: 0.004, d: 0.05, delay, t }); adsrVoice(g, 180, { type: 'triangle', v: 0.06, a: 0.004, d: 0.05, slide: -40, delay, t }); }),
   cast: (g, t) => { noiseBurst(g, 0.2, 0.08, 3000, 0, t); tone(g, 700, 0.25, 'sine', 0.06, -400, 0, t); },
   // Two quick bobber plunks with a splash tick (was an 880 Hz square alarm).
   bite: (g, t) => [0, 0.12].forEach((delay) => { adsrVoice(g, 1250, { v: 0.1, a: 0.003, d: 0.07, slide: -650, delay, t }); filteredNoise(g, { f: 1800, q: 1.5, v: 0.06, a: 0.002, d: 0.04, delay, t }); }),
-  catch: (g, t) => { tone(g, 523, 0.1, 'triangle', 0.18, 0, 0, t); tone(g, 784, 0.1, 'triangle', 0.18, 0, 0.09, t); tone(g, 1047, 0.18, 'triangle', 0.18, 0, 0.18, t); },
+  catch: (g, t) => tones(g, t, 'triangle', [523, 0.1, 0.18], [784, 0.1, 0.18, 0, 0.09], [1047, 0.18, 0.18, 0, 0.18]),
   nope: (g, t) => tone(g, 160, 0.15, 'square', 0.08, -40, 0, t),
-  talk: (g, t) => tone(g, 500 + g.rng() * 120, 0.06, 'triangle', 0.08, 0, 0, t),
+  // W4-S4-05: each person talks in a range of their own inside 220-560 Hz: a base seeded by their id (240-440 Hz), two
+  // syllables up to 16% above it and a glide of -20..+40 Hz (no id: the old 500-620 Hz blip).
+  talk: (g, t, who) => { const h = hashId(who), b = who ? 240 + h % 201 : 500, sl = who ? (h >>> 8) % 61 - 20 : 0; for (const at of who ? [0, 0.085] : [0]) tone(g, b * (1 + g.rng() * 0.16), 0.06, 'triangle', 0.08, sl, at, t); },
   // W4-S5-03: milestone stingers voiced in the chapter's palette (`ch` overrides it: the era turn speaks the new era).
   quest: (g, t, ch) => stinger(g, t, 'quest', ch),
   sleep: (g, t, ch) => stinger(g, t, 'sleep', ch),
@@ -362,7 +378,7 @@ const SOUNDS = {
   bedtime: (g, t) => { sus(g, t, 392, 'sine', 0.06, 0.14); sus(g, t, 330, 'sine', 0.05, 0.2, 0, 0.32); },
   collapse: (g, t) => { noiseBurst(g, 0.25, 0.22, 300, 0, t, { pink: 1, filterType: 'lowpass' }); tones(g, t, 'triangle', [110, 0.4, 0.12, -50]); tones(g, t, 'sine', [220, 0.5, 0.04, -110, 0.15]); },
   tree_fall: (g, t) => { SOUNDS.chop(g, t); tones(g, t, 'sawtooth', [140, 0.3, 0.06, -60, 0.05]); noiseBurst(g, 0.3, 0.24, 500, 0.28, t, { pink: 1, filterType: 'lowpass', attack: 0.02 }); },
-  rock_break: (g, t) => { SOUNDS.clink(g, t); noiseBurst(g, 0.22, 0.2, 700, 0.02, t, { pink: 1, filterType: 'bandpass', q: 0.8 }); tones(g, t, 'triangle', [95, 0.15, 0.12, -30, 0.02]); },
+  rock_break: (g, t, kind) => { SOUNDS[kind === 'outcrop' ? 'clink_novaculite' : 'clink'](g, t); noiseBurst(g, 0.22, 0.2, 700, 0.02, t, { pink: 1, filterType: 'bandpass', q: 0.8 }); tones(g, t, 'triangle', [95, 0.15, 0.12, -30, 0.02]); },
   gift_love: (g, t) => tones(g, t, 'sine', [660, 0.1, 0.13], [880, 0.1, 0.13, 0, 0.09], [1320, 0.22, 0.13, 0, 0.18]),
   gift: (g, t) => tones(g, t, 'sine', [660, 0.1, 0.15], [880, 0.16, 0.15, 0, 0.1]),
   gift_neutral: (g, t) => tones(g, t, 'sine', [660, 0.16, 0.1, -70]),
@@ -372,12 +388,18 @@ const SOUNDS = {
 };
 // Per era: [noise band Hz (0 = none), partial A Hz, partial B Hz (0 = none), partial A wave].
 const ERA_UI = [0,
-  [500, 180, 0, 'triangle'], // 1807 stitch: taut hide and cedar tap (BPF 380-620 Hz + 180 Hz thump)
-  [460, 920, 0, 'triangle'], // 1871 grain: hollow sawn-plank knock (460 + 920 Hz)
-  [0, 1480, 2960, 'sine'], // 1886 bead: polished brass ping
-  [0, 1120, 2240, 'triangle'], // 1931 double: crisp gilt-enamel Deco tick
-  [1850, 620, 0, 'triangle'], // 1955 chrome: anodized detent click + 620 Hz latch
-  [0, 1320, 2640, 'sine'], // 2026 led: frosted glass pulse
+  // 1807 stitch: taut hide and cedar tap (BPF 380-620 Hz + 180 Hz thump)
+  [500, 180, 0, 'triangle'],
+  // 1871 grain: hollow sawn-plank knock (460 + 920 Hz)
+  [460, 920, 0, 'triangle'],
+  // 1886 bead: polished brass ping
+  [0, 1480, 2960, 'sine'],
+  // 1931 double: crisp gilt-enamel Deco tick
+  [0, 1120, 2240, 'triangle'],
+  // 1955 chrome: anodized detent click + 620 Hz latch
+  [1850, 620, 0, 'triangle'],
+  // 2026 led: frosted glass pulse
+  [0, 1320, 2640, 'sine'],
 ];
 // A 30 ms hit (+/-7% jitter); a tab sits 15% higher, the hotbar climbs a semitone a slot (voice gain 0.1, -20 dB; other verbs 0.07, -23 dB), open adds a rising
 // second hit (70 ms), close a falling one (55 ms), and a refusal two low, soft hits.
@@ -398,14 +420,21 @@ function uiVoice(g, t, verb, slot = 0) {
 export function setEra(ch) { A.era = ch; }
 // Stinger palettes per era: [root Hz, chord (semitones), wave, low-pass Hz (0 = none), overtone ratio, overtone gain, tremolo Hz].
 const ERA_ST = [0,
-  [146.8, [0, 7, 12, 19, 24], 'triangle', 0, 2, 0.3, 0], // 1807 open-fifth folk pluck (D)
-  [196, [0, 4, 7, 12, 16], 'triangle', 0, 3, 0.12, 0], // 1871 Americana triad (G)
-  [174.6, [0, 4, 7, 12, 16], 'sawtooth', 1200, 2.76, 0.22, 0], // 1886 parlor brass under a bell partial (F)
-  [155.6, [0, 4, 9, 11, 16], 'triangle', 2400, 2, 0.15, 0], // 1931 warm maj6/7 Deco chord (Eb)
-  [261.6, [0, 4, 7, 11, 14], 'sine', 0, 4, 0.2, 5.5], // 1955 vibraphone shimmer (C maj9, 5.5 Hz tremolo)
-  [220, [0, 4, 7, 12, 16, 19], 'triangle', 0, 2, 0.35, 0], // 2026 bright open major (A)
+  // 1807 open-fifth folk pluck (D)
+  [146.8, [0, 7, 12, 19, 24], 'triangle', 0, 2, 0.3, 0],
+  // 1871 Americana triad (G)
+  [196, [0, 4, 7, 12, 16], 'triangle', 0, 3, 0.12, 0],
+  // 1886 parlor brass under a bell partial (F)
+  [174.6, [0, 4, 7, 12, 16], 'sawtooth', 1200, 2.76, 0.22, 0],
+  // 1931 warm maj6/7 Deco chord (Eb)
+  [155.6, [0, 4, 9, 11, 16], 'triangle', 2400, 2, 0.15, 0],
+  // 1955 vibraphone shimmer (C maj9, 5.5 Hz tremolo)
+  [261.6, [0, 4, 7, 11, 14], 'sine', 0, 4, 0.2, 5.5],
+  // 2026 bright open major (A)
+  [220, [0, 4, 7, 12, 16, 19], 'triangle', 0, 2, 0.35, 0],
 ];
-export const ERA_STING_S = 1.8; // the era stinger and the era wipe (main.js startWipe) share this length
+// the era stinger and the era wipe (main.js startWipe) share this length
+export const ERA_STING_S = 1.8;
 // One stinger note in an era voice: attack `at`, exponential release to t + d.
 function sting(g, t, f, d, v, E, at = 0.006) {
   const c = g.ctx, o = c.createOscillator(), gn = c.createGain();
@@ -436,13 +465,28 @@ function step(g, t, f, q, dur, vol, thump, pink) {
   if (thump) tone(g, thump * j(), dur, 'triangle', vol * 0.8, -thump * 0.3, 0, t);
 }
 
+// W4-S4-05: anti-repetition. A recurring cue draws one of 7 pitch steps across +/-6% that is neither of its last two
+// (the 2-step ring guard), a filter cutoff within +/-10% and a decay within +/-8%; all of the cue's voices share it.
+// Stingers, UI voices, footsteps, birds and talk keep their own shapes and jitter.
+function vary(g, id) {
+  if (FIXED.test(id)) return V1;
+  const R = g.ring[id] || (g.ring[id] = []);
+  let s;
+  do s = Math.floor(g.rng() * 7); while (R.includes(s));
+  R.unshift(s); R.length = Math.min(2, R.length);
+  const v = [1 + (s - 3) * 0.02, 0.9 + g.rng() * 0.2, 0.92 + g.rng() * 0.16];
+  g.vlog.push([id, s, ...v.map((x) => +x.toFixed(3))]); if (g.vlog.length > 16) g.vlog.shift();
+  return v;
+}
+
 function fireCue(id, arg) {
   const f = SOUNDS[id];
   if (!f || !live) return;
   try {
+    live.v = vary(live, id);
     f(live, live.ctx.currentTime, arg);
     A.played++;
-  } catch { /* ignore */ }
+  } catch { /* ignore */ } finally { live.v = V1; }
 }
 
 // `arg` reaches the cue (the hotbar slot). Every requested cue is logged for the tests, audible or not.
@@ -625,11 +669,16 @@ function scheduleAmbience(g, sceneName, seconds, place, near = NEAR0) {
 // the same source: [chapter-path gain, place band-pass Hz, Q, place-path gain]. The valley is the chapter bed alone.
 const PLACE = {
   valley: [1, 900, 0.7, 0],
-  creek: [0.45, 1500, 0.7, 1.5], // Gulpha Creek's babble
-  springs: [0.4, 2700, 0.9, 1.3], // steam hiss off the tufa
-  cold: [0.5, 1900, 1.2, 1.4], // the Cold Spring trickle
-  lake: [0.5, 520, 0.6, 1.3], // Lake Hamilton's wash
-  mill: [0.45, 300, 1.3, 1.6], // the mill wheel's churn
+  // Gulpha Creek's babble
+  creek: [0.45, 1500, 0.7, 1.5],
+  // steam hiss off the tufa
+  springs: [0.4, 2700, 0.9, 1.3],
+  // the Cold Spring trickle
+  cold: [0.5, 1900, 1.2, 1.4],
+  // Lake Hamilton's wash
+  lake: [0.5, 520, 0.6, 1.3],
+  // the mill wheel's churn
+  mill: [0.45, 300, 1.3, 1.6],
 };
 const BED_A = [0, 'ch1-farm-day', 'ch2-mill-day', 'ch3-row-day', 'ch4-town-night', 'ch1-farm-day', 'ch6-lake-day'];
 const LAYER_B = {
@@ -814,7 +863,7 @@ export async function audioRender(name, seconds, wantWav = false, opts) {
   if (ambName) ambInfo = scheduleAmbience(g, ambName, dur, O.place, O.near);
   cues.forEach((c, i) => {
     const at = c.at != null ? c.at : 0.02 + i * 0.015;
-    if (at < dur - 0.02) SOUNDS[c.id](g, at, O.arg);
+    if (at < dur - 0.02) { g.v = O.vary ? vary(g, c.id) : V1; SOUNDS[c.id](g, at, O.arg); g.v = V1; }
   });
   A.era = era;
 
@@ -869,6 +918,7 @@ export async function audioRender(name, seconds, wantWav = false, opts) {
       continuousNoiseNodes: ambInfo ? ambInfo.continuousNoiseNodes : 0,
       spotCount: ambInfo ? ambInfo.spotCount : 0,
       cues: cues.map((c) => c.id),
+      vary: g.vlog,
     },
   };
   if (wantWav) res.wav = encodeWavBase64(L, R, rate);
