@@ -1,6 +1,7 @@
 // W4-B02 (wave 4, WF-1 mechanics_tone_unity).
 // W1-S1-17: First harvest says ship or sell; Chapters 1-5 close with a generational handoff note.
 // W1-S5-02: the Opening 60-Second Mood-Sync Ramp, played from the title (WF-1 coordination contract).
+// W1-S5-06: the WF-1 -> WF-4 era-audio contract holds in the running game (own UI material and a live bed per era).
 // W1-S1-18: the hot-spring soak speaks in each era's own setting (SOAK_LINE), fee and +30 energy unchanged.
 // Every check here is deterministic: a fixed run seed, a paused clock, no ambient or random state counted.
 import { chapter, click } from './helpers.mjs';
@@ -135,6 +136,36 @@ export const tests = [
       const sign = (await t.state()).modal === 'sign' ? await t.page.textContent('#screen') : '';
       t.expect(/Farm Bridgehead/.test(sign) && /Era notice:/.test(sign), 'the Farm Bridgehead at the creek gives its Era notice');
       await t.game('act', 'closeAll');
+    },
+  },
+  {
+    name: 'W1-S5-06 era-audio contract: each era runs its own UI material and a live 2-source bed, the bird is live, no music',
+    viewports: ['desktop'],
+    async run(t) {
+      const list = await t.game('audioList');
+      t.equal(list.music.length, 0, 'no music tracks (CD-WF6-02)');
+      const rows = await t.page.evaluate(() => window.__vovScene.ERA_COHESION.eras.map((e) => ({ ch: e.ch, amb: e.wf4Ambience, click: e.wf4UiClick })));
+      t.equal(rows.length, 6, 'the contract names six eras');
+      t.equal(new Set(rows.map((r) => r.click)).size, 6, 'six UI click materials, wood tap (1807) to glass (2026)');
+      for (const r of rows) t.expect(list.ambience.includes(r.amb), `Ch ${r.ch}: ${r.amb} is a real ambience scene`);
+      const beds = [];
+      for (let ch = 1; ch <= 6; ch++) {
+        await chapter(t, ch, { time: 420, weather: 'clear' });
+        await t.page.mouse.click(5, 300);
+        await t.page.waitForFunction(() => { const s = window.__game.getState(); return s.audioContextState === 'running' && s.amb.bed && s.amb.sources === 2; }, null, { timeout: 5000 });
+        await t.page.waitForFunction(() => window.__game.getState().amb.spots.includes('bird'), null, { timeout: 3000 });
+        const s = await t.state();
+        t.equal(s.audioEra, ch, `Ch ${ch}: the UI speaks in its own era material`);
+        t.expect(s.audioLimiter && s.audioSoftClip, `Ch ${ch}: the limiter and soft clip sit on the master (DIS-04)`);
+        beds.push(s.amb.bed);
+      }
+      t.log(`live beds by chapter: ${beds.join(', ')}`);
+      t.expect(beds.every((b) => list.ambience.includes(b)), 'every era runs a listed ambience bed');
+      // A hidden tab suspends the audio (DIS-04).
+      await t.page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+      await t.page.waitForFunction(() => window.__game.getState().audioContextState === 'suspended', null, { timeout: 4000 });
+      t.expect((await t.state()).audioSuspended, 'a hidden tab suspends the audio');
+      await t.page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
     },
   },
 ];

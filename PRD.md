@@ -174,8 +174,24 @@ badge; watered soil a droplet; quest-givers a "!" bubble — shape and label, ne
 
 ## 7. Audio
 WebAudio synthesized: till thud, water splash, chop, pick clink, pickup, coin, cast/bite/catch, door,
-era chime, soft morning bird. Quiet by default (master 0.5), mute toggle, volume slider. No music loop
-(known gap: a human hasn't listened).
+era chime, soft morning bird, footsteps and world-contact cues. No samples and no music tracks (`CD-WF6-02`,
+`CD-WF4-06`). Quiet by default (master 0.5), mute toggle, volume slider, and an Ambience Off / Soft / Full
+setting. Known gap: a human hasn't listened to the mix.
+
+**Era-audio materiality contract (`W1-S5-06`, WF-1 → WF-4).** Each era has its own ambient mood and its own
+UI material. WF-4 owns the sound design and its lift (`W4-S5-01` beds and spots, `W4-S5-02` UI voices, `W4-S5-04`
+footsteps, `W4-S4-05` variation); the ambience and UI columns of the cohesion matrix above are the handoff, and
+`tests/w4-b02.test.mjs` checks it in the running game.
+- **Moods:** one live bed per chapter (`ch1-farm-day`, `ch2-mill-day`, `ch3-row-day`, `ch4-town-night`, the Chapter 1
+  farm bed again in Chapter 5, `ch6-lake-day`) under a weather/time layer, with sparse spots by place and hour:
+  morning birds on dry days, summer and fall crickets, Chapter 1 campfire crackle, the Chapter 2–3 mill, the Row's
+  bells (Chapter 3), the muffled Chapter 4 radio and club (18 s or more apart), steam at the springs, lake lap from
+  Chapter 4. Known gap: Chapter 5 has no bed of its own yet (its listed scene, `ch5-farm-rain`, is a rainy-day preview).
+- **UI material:** hide-and-cedar tap (1807), sawn-plank knock (1871), brass ping (1886), gilt Deco tick (1931),
+  chrome detent (1955), frosted glass (2026), each hit jittered ±7%; footsteps follow the surface underfoot.
+- **Guards first (DIS-04, `CD-WF3-08`, `CD-WF4-07`, `CD-WF4-08`):** suspend on `visibilitychange`/`pagehide`, a
+  `DynamicsCompressorNode` limiter and soft clip on the master, a modal duck, the `audioList`/`audioRender` probe
+  hooks, and at most 2 continuous sources.
 
 ## 8. Accessibility and input
 - **Keyboard:** WASD/arrows move; Space/J use; E/K talk/interact; F eat; 1–8 hotbar; Q/R cycle hotbar; I/Tab
