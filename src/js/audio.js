@@ -307,7 +307,7 @@ const BP3 = { filterType: 'bandpass', q: 3 };
 const SOUNDS = {
   till: (g, t) => { noiseBurst(g, 0.12, 0.25, 200, 0, t); tone(g, 90, 0.1, 'triangle', 0.2, 0, 0, t); },
   // W4-S4-03: water pours as a pink trickle under 1.6 kHz with a 900 Hz band (was white noise over an 1800 Hz high-pass: radio static).
-  water: (g, t) => { filteredNoise(g, { type: 'lowpass', f: 1600, q: 1.1, pink: 1, v: 0.12, a: 0.02, d: 0.08, s: 0.5, r: 0.16, t }); filteredNoise(g, { f: 900, q: 1.4, pink: 1, v: 0.06, a: 0.01, d: 0.06, s: 0.6, r: 0.12, delay: 0.03, t }); },
+  water: (g, t) => { filteredNoise(g, { type: 'lowpass', f: 1600, q: 1.1, pink: 1, v: 0.15, a: 0.02, d: 0.08, s: 0.5, r: 0.16, t }); filteredNoise(g, { f: 900, q: 1.4, pink: 1, v: 0.06, a: 0.01, d: 0.06, s: 0.6, r: 0.12, delay: 0.03, t }); },
   splash: (g, t) => { noiseBurst(g, 0.3, 0.18, 900, 0, t); tone(g, 500, 0.15, 'sine', 0.08, -300, 0, t); },
   plant: (g, t) => tone(g, 420, 0.08, 'triangle', 0.15, 120, 0, t),
   pickup: (g, t) => { tone(g, 660, 0.07, 'square', 0.08, 0, 0, t); tone(g, 990, 0.08, 'square', 0.07, 0, 0.06, t); },
@@ -319,10 +319,10 @@ const SOUNDS = {
   craft: (g, t) => { tone(g, 523, 0.08, 'triangle', 0.15, 0, 0, t); tone(g, 659, 0.08, 'triangle', 0.15, 0, 0.08, t); tone(g, 784, 0.12, 'triangle', 0.15, 0, 0.16, t); },
   place: (g, t) => tone(g, 220, 0.12, 'triangle', 0.2, -40, 0, t),
   // Two crunchy bites (was a 330 Hz square buzzer).
-  eat: (g, t) => [0, 0.11].forEach((delay) => { filteredNoise(g, { f: 1400, q: 1.4, pink: 1, v: 0.11, a: 0.004, d: 0.05, delay, t }); adsrVoice(g, 180, { type: 'triangle', v: 0.06, a: 0.004, d: 0.05, slide: -40, delay, t }); }),
+  eat: (g, t) => [0, 0.11].forEach((delay) => { filteredNoise(g, { f: 1400, q: 1.4, pink: 1, v: 0.095, a: 0.004, d: 0.05, delay, t }); adsrVoice(g, 180, { type: 'triangle', v: 0.06, a: 0.004, d: 0.05, slide: -40, delay, t }); }),
   cast: (g, t) => { noiseBurst(g, 0.2, 0.08, 3000, 0, t); tone(g, 700, 0.25, 'sine', 0.06, -400, 0, t); },
   // Two quick bobber plunks with a splash tick (was an 880 Hz square alarm).
-  bite: (g, t) => [0, 0.12].forEach((delay) => { adsrVoice(g, 1250, { v: 0.12, a: 0.003, d: 0.07, slide: -650, delay, t }); filteredNoise(g, { f: 1800, q: 1.5, v: 0.06, a: 0.002, d: 0.04, delay, t }); }),
+  bite: (g, t) => [0, 0.12].forEach((delay) => { adsrVoice(g, 1250, { v: 0.1, a: 0.003, d: 0.07, slide: -650, delay, t }); filteredNoise(g, { f: 1800, q: 1.5, v: 0.06, a: 0.002, d: 0.04, delay, t }); }),
   catch: (g, t) => { tone(g, 523, 0.1, 'triangle', 0.18, 0, 0, t); tone(g, 784, 0.1, 'triangle', 0.18, 0, 0.09, t); tone(g, 1047, 0.18, 'triangle', 0.18, 0, 0.18, t); },
   nope: (g, t) => tone(g, 160, 0.15, 'square', 0.08, -40, 0, t),
   talk: (g, t) => tone(g, 500 + g.rng() * 120, 0.06, 'triangle', 0.08, 0, 0, t),
