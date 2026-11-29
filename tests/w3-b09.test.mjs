@@ -118,7 +118,8 @@ export const tests = [
       const [f] = await freeField(t, 3, 16, 1);
       const face = async (x, y, setup, obj) => {
         await t.game('act', 'teleport', x, y - 1, 'down');
-        await t.page.evaluate(([setup, k, o]) => { const S = window.__vovApp.gm.S; Object.assign(S, setup); if (o) S.objs[k] = o; else delete S.objs[k]; }, [setup, `${x},${y}`, obj || null]);
+        await t.game('setState', setup); // a 24-slot pack, so the loot fits
+        await t.page.evaluate(([k, o]) => { const S = window.__vovApp.gm.S; if (o) S.objs[k] = o; else delete S.objs[k]; }, [`${x},${y}`, obj || null]);
       };
       const use = (n = 12) => cuesAfter(t, async () => { await t.game('act', 'use'); await t.game('step', n); });
       // The empty jug on dry soil knocks hollow; an empty hand on grass is a plain 'nope'.
