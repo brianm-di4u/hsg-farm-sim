@@ -18,7 +18,7 @@ const CHUNK = 16;
 const CHUNK_CACHE = () => (PX.on ? 26 : 10);
 export const R = {
   canvas: null, ctx: null, dpr: 1, cssW: 0, cssH: 0, ts: 40, u: 40, cam: { x: 0, y: 0 }, chunks: new Map(),
-  cu: 40, fallback: new Set(), particles: [], pops: [], night: null, useT: -1e9, tnow: 0, artFlushT: 0, reduced: false, mobile: false, offsetY: 0, frames: 0, chunkBakes: 0, lastT: null, hover: null, textScale: 1,
+  cu: 40, fallback: new Set(), particles: [], pops: [], night: null, useT: -1e9, petAt: -1e9, gait: {}, tnow: 0, artFlushT: 0, reduced: false, mobile: false, offsetY: 0, frames: 0, chunkBakes: 0, lastT: null, hover: null, textScale: 1,
 };
 
 export function setup(canvas) {
@@ -276,7 +276,7 @@ export function animNow(gm) { return (R.tnow = R.clockAt != null ? R.clockAt : g
 // A test-hook action on a frozen clock: its hit has landed (pending soil reveals show, no particles) and the pose is idle.
 export function settle() { R.fxQueue = []; R.useT = -1e9; R.feel = []; }
 // W4-P-N04: nothing from one scene carries into the next (a new or loaded game, the title, an era turn, a night's sleep).
-export function clearFx() { for (const p of R.particles.splice(0)) if (p.tier) FREE.push(p); LIVE.fill(0); R.pops.length = 0; settle(); R.lastT = R.biteAt = null; }
+export function clearFx() { for (const p of R.particles.splice(0)) if (p.tier) FREE.push(p); LIVE.fill(0); R.pops.length = 0; settle(); R.lastT = R.biteAt = null; R.petAt = -1e9; R.gait = {}; }
 // ---------- the particle pool (W4-S3-03, CD-WF4-04) ----------
 // 160 slots made once: 96 Tier-1 ambient (steam, smoke, mist), 48 Tier-2 action, 16 Tier-3 climax. R.particles lists
 // the live ones; a dead one is swap-removed and its slot goes back to the free list, so no frame allocates or filters.
@@ -565,19 +565,28 @@ export function draw(gm, ui) {
       else ctx.drawImage(ic, (x + 0.15) * u, (y + 0.05) * u);
     } });
   }
-  for (const a of S.animals) list.push({ y: a.y, sh: [a.x, a.y, a.kind === 'hen' ? 0.2 : 0.45], d: () => {
-    const sp = PA.animalSprite(a.kind, a.face || 'right', u);
-    const bob = R.reduced ? 0 : Math.sin(now / 340 + a.x * 3) * u * 0.015;
-    if (sp) ctx.drawImage(sp.c, a.x * u + sp.ox, a.y * u + sp.oy + bob); else ctx.drawImage(animalSprite(a.kind, a.face || 'right', u), (a.x - 0.5) * u, (a.y - 0.95) * u);
-  } });
+  // W4-S1-04: livestock lift 1 art px on every other step while they walk (cow 380, goat 240, hen 160 ms a step) and
+  // hop 2-3 art px in turn when petted, all on whole art px; still under reduced motion. WF-3's 2-frame strips: W4-B11.
+  R.animDy = [];
+  S.animals.forEach((a, i) => list.push({ y: a.y, sh: [a.x, a.y, a.kind === 'hen' ? 0.2 : 0.45], d: () => {
+    const sp = PA.animalSprite(a.kind, a.face || 'right', u), k = Math.floor((now - R.petAt) / TICK_MS) - i * 3;
+    const dy = R.reduced ? 0 : -(HOP[k] || 0) - (a.tx && (a.x !== a.tx || a.y !== a.ty) && Math.floor(now / STEP_MS[a.kind]) % 2 ? 1 : 0);
+    R.animDy[i] = dy;
+    if (sp) ctx.drawImage(sp.c, Math.round(a.x * u / q) * q + sp.ox, Math.round(a.y * u / q + dy) * q + sp.oy); else ctx.drawImage(animalSprite(a.kind, a.face || 'right', u), (a.x - 0.5) * u, (a.y - 0.95) * u + dy * q);
+  } }));
   // The pixel style's atlases have a 6-step walk, a 5-frame tool swing and a 2-frame idle breath.
   const pxPeople = PX.on && !!PA.pxPeople();
   // `t` counts frames of the 4-frame stride; the 6-step pixel walk plays the same cycle.
   const walkFrame = (t) => 'walk' + (Math.floor(pxPeople ? t * 1.5 : t) % (pxPeople ? 6 : 4));
   const idleFrame = (seed, breath = 650) => (pxPeople && !R.reduced && Math.floor(now / breath + seed) % 2 ? 'idle1' : 'idle');
   for (const [id, n] of Object.entries(S.npcs)) {
+    // W4-S1-04: on arriving a person settles 180 ms, still facing the way they walked, before turning.
+    const g = R.gait[id] || (R.gait[id] = { mv: false, f: n.face, at: -1e9 });
+    if (g.mv && !n.moving) g.at = now;
+    g.mv = n.moving; if (n.moving) g.f = n.face;
+    g.face = !R.reduced && now >= g.at && now - g.at < 180 ? g.f : n.face || 'down';
     if (n.hidden || !inView(Math.floor(n.x), Math.floor(n.y))) continue;
-    const p = PEOPLE[id], [step, breath] = gaitOf(id), face = n.face || 'down';
+    const p = PEOPLE[id], [step, breath] = gaitOf(id), face = R.gait[id].face;
     list.push({ y: n.y, sh: [n.x, n.y, 0.3], d: () => {
       const moving = n.moving && !R.reduced;
       const sp = PA.personSprite(id, p.look, face, moving ? walkFrame(now / step) : idleFrame(n.x * 0.7, breath), u);
@@ -910,6 +919,7 @@ function drawBuildingCues(ctx, b, sp, u, S, cls, open) {
 const GAIT = [, [145, 720], [155, 760], [135, 660], [130, 620], [125, 600], [130, 650]];
 // Named people get one of three gaits, fixed by name: steady, brisk, stately.
 const NPC_GAIT = [[140, 700], [125, 620], [160, 820]];
+const HOP = [1, 2, 3, 3, 2, 1], STEP_MS = { cow: 380, goat: 240, hen: 160 };
 export const gaitOf = (id) => NPC_GAIT[noise(id.length, id.charCodeAt(0), 31) * 3 | 0];
 const ACT_PROFILE = { ACT_STRIKE: 'strike', ACT_SWEEP: 'sweep', ACT_TILLER: 'tiller', ACT_POUR: 'pour', ACT_PLANT_HARVEST: 'reach', FISH_CAST: 'fish', FISH_REEL: 'fish' };
 // Rod angle (deg) per fishing state: a wrist-flick cast (-42 -> +32 -> +18), held at +16 with a breath sway while

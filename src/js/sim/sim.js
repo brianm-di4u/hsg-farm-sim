@@ -456,9 +456,10 @@ function moveNpcs(gm) {
     if (n.path && n.path.length) {
       const t = n.path[0];
       const dx = t.x + 0.5 - n.x, dy = t.y + 0.9 - n.y;
-      const d = Math.hypot(dx, dy);
-      if (d <= NPC_SPEED) { n.x = t.x + 0.5; n.y = t.y + 0.9; n.path.shift(); }
-      else { n.x += dx / d * NPC_SPEED; n.y += dy / d * NPC_SPEED; n.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); }
+      // W4-S1-04: the last third of the last tile eases out (down to 0.45x) into the stop.
+      const d = Math.hypot(dx, dy), v = n.path.length === 1 ? Math.max(NPC_SPEED * 0.45, Math.min(NPC_SPEED, d * 0.15)) : NPC_SPEED;
+      if (d <= v) { n.x = t.x + 0.5; n.y = t.y + 0.9; n.path.shift(); }
+      else { n.x += dx / d * v; n.y += dy / d * v; n.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); }
       n.moving = true;
       if (!n.path.length) { n.path = null; n.placeArrived = n.place; n.moving = false; n.face = 'down'; }
     } else n.moving = false;
@@ -995,17 +996,22 @@ export function rollFish(S, water, opts = {}) {
 }
 
 // ---------- animals ----------
+// W4-S1-04: livestock walk every tick at their own pace (tiles/s). A new spot is rolled only on every 6th tick, from a
+// stream of its own (seed, chapter, day, minute, tick, animal), so the pen never draws on the game's stream (AC27).
+const PACE = { cow: 0.65, goat: 1.05, hen: 1.35 };
 function animalTick(gm) {
   const S = gm.S;
-  if (!S.animals.length || S.tick % 6) return;
-  for (const a of S.animals) {
-    if (!a.tx || Math.hypot(a.tx - a.x, a.ty - a.y) < 0.1) {
-      if (rnd(S) < 0.02) { a.tx = PEN.x0 + 0.5 + rnd(S) * (PEN.x1 - PEN.x0); a.ty = PEN.y0 + 0.7 + rnd(S) * (PEN.y1 - PEN.y0); }
-      continue;
+  S.animals.forEach((a, i) => {
+    if (!a.tx || (a.x === a.tx && a.y === a.ty)) {
+      if (S.tick % 6) return;
+      const r = stream('pen', S.seed, S.ch, S.day, S.time, S.tick, i);
+      if (rnd(r) < 0.02) { a.tx = PEN.x0 + 0.5 + rnd(r) * (PEN.x1 - PEN.x0); a.ty = PEN.y0 + 0.7 + rnd(r) * (PEN.y1 - PEN.y0); }
+      return;
     }
-    const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
-    a.x += dx / d * 0.08; a.y += dy / d * 0.08; a.face = dx > 0 ? 'right' : 'left';
-  }
+    const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy), v = (PACE[a.kind] || 1) / 60;
+    if (d <= v) { a.x = a.tx; a.y = a.ty; } else { a.x += dx / d * v; a.y += dy / d * v; }
+    a.face = dx > 0 ? 'right' : 'left';
+  });
 }
 
 // ---------- shop, bin, crafting ----------
