@@ -347,6 +347,8 @@ export function tick(gm, input = {}) {
   if (S.tick >= D.TICKS_PER_MIN) {
     S.tick = 0; S.time++;
     if (S.time >= D.DAY_END) { sleep(gm, { passOut: true }); return; }
+    // W1-S3-07: a gentle bedtime nudge at 23:00, three game hours before the 02:00 collapse; a toast, so play goes on.
+    if (S.time === BEDTIME) toast(gm, 'It\'s 23:00. Time to start for home: the day ends at 02:00.');
     if (S.time === LATE_WARN) toast(gm, 'It\'s 01:00. Head home to bed before 02:00, or you\'ll collapse.', 'warn');
     // W4-S4-02: 23:00 and the 01:00 warning
     if (S.time === BEDTIME || S.time === LATE_WARN) sound(gm, 'bedtime');

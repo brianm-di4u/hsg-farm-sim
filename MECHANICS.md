@@ -33,7 +33,8 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   per frame with interpolation-free drawing (movement is smooth enough at 60 Hz). `pause()` stops ticks;
   `step(n)` runs `n` ticks synchronously (tests, balance).
 - **Clock:** one game minute = 15 ticks (0.25 s). A day runs 06:00 → 02:00 (1,200 game minutes,
-  5 real minutes). A warning toast fires at 01:00. At 02:00 the player collapses: the chapter neighbor with the
+  5 real minutes). A gentle bedtime nudge toast fires at 23:00 ("Time to start for home"; it never stops
+  play) and a warning toast at 01:00, each with the bedtime chime. At 02:00 the player collapses: the chapter neighbor with the
   most friendship points carries them home (named on the morning summary), they wake at 06:00, lose 10% of
   cash (max $100) and start at 60% energy; the summary notes that a hot soak restores +30. Menus, dialogue
   and cards stop the clock.

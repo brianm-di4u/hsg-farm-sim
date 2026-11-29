@@ -147,7 +147,7 @@ identity to WF-3 art, WF-5 pixel typography/frames, and WF-4 procedural audio wi
 
 ## 5. Screens and UX flow
 Title (New game · Continue · Chapter select · Settings · Help · About) → opening card → play.
-In play: HUD (date, time, weather icon, money, energy bar + number, quest tracker, hotbar), with buttons
+In play: HUD (date with the season's day as Day X/7 and a last-day flag, time, weather icon, money, energy bar + number, quest tracker, hotbar), with buttons
 for Menu and Journal. Panels: Inventory/Crafting, Shop (buy/sell), Journal (Goals · Quests · People ·
 Almanac), Settings, Help (controls, how to farm, game-content note), Pause (Resume · Save · Settings ·
 Title). Overlays: dialogue box (portrait, name, text, choices), morning summary (shipped items, earnings,
@@ -246,7 +246,7 @@ migrations (`MECHANICS.md` §10). The game works with storage blocked (a toast e
 | AC6 | Planting & watering | Seeds plant only on tilled soil in season; watering marks soil (droplet); jug empties and refills at water |
 | AC7 | Growth & harvest | Watered crops advance one stage a day; ripe crops show a badge; harvest adds the crop; regrow crops regrow |
 | AC8 | Seasons | Out-of-season crops wilt at the season change; seasons rotate every 7 days; year label advances after 28 |
-| AC9 | Day/night & sleep | Clock runs 06:00→02:00; night overlay with lamps; sleeping ends the day, autosaves and shows the summary; collapsing at 02:00 costs cash |
+| AC9 | Day/night & sleep | Clock runs 06:00→02:00; night overlay with lamps; a non-blocking bedtime nudge at 23:00 and a warning at 01:00; sleeping ends the day, autosaves and shows the summary; collapsing at 02:00 costs cash |
 | AC10 | Weather | Rain waters crops; snow and fog appear; daily weather is deterministic for a seed |
 | AC11 | Energy | Tools cost energy; low energy slows; 0 energy blocks tools; food and soaks restore |
 | AC12 | Shipping & economy | Bin items are paid overnight at listed prices; morning summary totals them |
