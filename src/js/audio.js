@@ -127,7 +127,7 @@ function createGraph(ctx, opts = {}) {
   // its length and wet level set per zone (setRoom). No convolver.
   const R = ROOM[opts.room] || ROOM.farm, room = gain(R[1]), roomDl = ctx.createDelay(0.1), roomLp = bq(ctx, 'lowpass', 1800), fb = gain(ROOM_FB);
   roomDl.delayTime.value = R[0];
-  chain(sfxBus, room, roomDl, roomLp, fb, roomDl);
+  chain(sfxBus, room, bq(ctx, 'highpass', 220), roomDl, roomLp, fb, roomDl); // the 220 Hz high-pass keeps thumps dry
   roomLp.connect(master);
 
   const ambBus = gain(AMB_BUS_GAIN * ambVol);
@@ -650,7 +650,7 @@ function applyBed() {
     if (bed.p !== A.amb.p) { bed.p = A.amb.p; bed.pAt = t; Q.forEach((q, i) => ramp(q, T[i], t)); }
     // W4-S4-04: walking nearer or farther retargets the place path's share, low-pass and pan; inside a place change's
     // crossfade the ramp keeps its end time, so the crossfade never becomes a step.
-    else if (bed.nk !== A.amb.nk) { const left = bed.pAt + XF - t; for (let i = 3; i < 6; i++) if (Q[i]) { if (left > 0.02) ramp(Q[i], T[i], t, left); else Q[i].setTargetAtTime(T[i], t, 0.1); } }
+    else if (bed.nk !== A.amb.nk) { const left = bed.pAt + XF - t; for (let i = 3; i < 6; i++) if (Q[i]) { if (left > 0.02) ramp(Q[i], T[i], t, left); else Q[i].setTargetAtTime(T[i], t, NEAR_TAU); } }
     bed.nk = A.amb.nk;
     return;
   }
@@ -663,7 +663,7 @@ function applyBed() {
 }
 // The chapter (0 = none: title), the weather/time layer ('day', 'night', 'rain', 'snow', 'fog'), the place (PLACE) and
 // how near its landmark is (N, main.js ambPlace).
-const NEAR0 = [1, 6500, 0];
+const NEAR0 = [1, 6500, 0], NEAR_TAU = 0.45;
 export function setAmbience(ch, layer, place = 'valley', near = NEAR0) {
   const nk = near.join();
   if (A.amb.a === ch && A.amb.b === layer && A.amb.p === place && A.amb.nk === nk) return;
