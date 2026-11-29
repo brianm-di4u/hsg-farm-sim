@@ -1,5 +1,6 @@
 // W3-B19 (wave 3, WF-3 wave-2 art carry-overs, Owner Decisions 150, 152, 153):
 // W3-S5-04-R2 the deco-rocks / deco-bush strip parents live in art-src/px-parents/ and the orphan gate passes.
+// W3-S2-05-R2 snow-day buildings: snow only inside each sprite's declared roof outline (px-manifest roof_outlines).
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -61,6 +62,76 @@ export const tests = [
       // The built page no longer lists them.
       const live = await t.page.evaluate(() => Object.keys(ART_MANIFEST_PX['32']));
       for (const n of parents) t.expect(!live.includes(n), `${n} not in the built page's ART_MANIFEST_PX`);
+    },
+  },
+  {
+    name: 'W3-S2-05-R2 snow-day buildings: snow only inside each declared roof outline, summer sprites and windows unchanged',
+    viewports: ['desktop'],
+    async run(t) {
+      const man = readJson('assets/px/manifest.json')['32'];
+      const pxMan = readJson('art-src/px-manifest.json');
+      const outlines = pxMan.roof_outlines || {};
+      const blds = Object.keys(man).filter((n) => n.startsWith('bld-') && !n.endsWith('-snow')).sort();
+      t.expect(blds.length >= 54, `${blds.length} building sprites`);
+      // Each building has a snow variant and an outline (its own, or its remap parent's).
+      const outlineOf = (n) => outlines[n] || outlines[pxMan.assets[n]?.derived_from];
+      for (const n of blds) {
+        t.expect(!!man[n + '-snow'], `${n}-snow exists`);
+        t.expect(!!outlineOf(n), `${n} has a roof outline in px-manifest roof_outlines`);
+      }
+      // Summer sprites are byte-identical to 4dbdf6c, the commit W3-B19 started from (only the -snow files were regenerated).
+      const base = spawnSync('git', ['rev-parse', '--verify', '-q', '4dbdf6c^{commit}'], { cwd: fileURLToPath(GAME), encoding: 'utf8' }).stdout.trim();
+      if (base) {
+        const changed = spawnSync('git', ['diff', '--name-only', base, '--', 'assets/px/32/'], { cwd: fileURLToPath(GAME), encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+        const summer = changed.filter((f) => /\/bld-[^/]+\.png$/.test(f) && !f.endsWith('-snow.png'));
+        t.equal(summer.length, 0, `no summer bld-* sprite changed since 4dbdf6c (${summer.join(', ')})`);
+      }
+      // The pixel test, in the page: the same even-odd rule as tools/pack-px.py point_in_poly, on pixel centres.
+      const meta = await t.page.evaluate(() => window.__vovScene.PA.BUILDING_META);
+      const res = await t.page.evaluate(async ({ fn, blds, outlines, meta, parents }) => {
+        const SP = await (0, eval)(fn)(blds.flatMap((n) => [`assets/px/32/${n}.png`, `assets/px/32/${n}-snow.png`]));
+        const inPoly = (px, py, poly) => {
+          let inside = false;
+          for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+            const [xi, yi] = poly[i], [xj, yj] = poly[j];
+            if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) inside = !inside;
+          }
+          return inside;
+        };
+        const out = {};
+        for (const n of blds) {
+          const a = SP[`assets/px/32/${n}.png`], b = SP[`assets/px/32/${n}-snow.png`];
+          const o = outlines[n] || outlines[parents[n]];
+          if (!a || !b || !o) { out[n] = { missing: true }; continue; }
+          const roof = (x, y) => o.in.some((p) => inPoly(x + 0.5, y + 0.5, p)) && !(o.out || []).some((p) => inPoly(x + 0.5, y + 0.5, p));
+          let outside = 0, alpha = 0, roofN = 0, roofSnow = 0;
+          for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) {
+            const i = (y * a.w + x) * 4;
+            const diff = a.d[i] !== b.d[i] || a.d[i + 1] !== b.d[i + 1] || a.d[i + 2] !== b.d[i + 2];
+            if (a.d[i + 3] !== b.d[i + 3]) alpha++;
+            const r = roof(x, y);
+            if (diff && !r) outside++;
+            if (r && a.d[i + 3]) { roofN++; if (diff) roofSnow++; }
+          }
+          const m = meta[n] || meta[n.replace(/-[bc]$/, '')];
+          const winChanged = (m?.windows || []).filter(([fx, fy]) => { const i = (Math.floor(fy * a.h) * a.w + Math.floor(fx * a.w)) * 4; return [0, 1, 2, 3].some((k) => a.d[i + k] !== b.d[i + k]); }).length;
+          out[n] = { size: a.w === b.w && a.h === b.h, outside, alpha, cover: roofN ? +(roofSnow / roofN).toFixed(3) : 0, winChanged };
+        }
+        return out;
+      }, { fn: PIXELS.toString(), blds, outlines, meta, parents: Object.fromEntries(blds.map((n) => [n, pxMan.assets[n]?.derived_from])) });
+      for (const n of blds) {
+        const r = res[n];
+        t.expect(r && !r.missing, `${n} and ${n}-snow decode with an outline`);
+        if (!r || r.missing) continue;
+        t.expect(r.size, `${n}-snow keeps the summer footprint`);
+        t.equal(r.outside, 0, `${n}-snow: no pixel changed outside the roof outline`);
+        t.equal(r.alpha, 0, `${n}-snow: silhouette (alpha) unchanged`);
+        t.expect(r.cover >= 0.6, `${n}-snow: snow covers the roof (${r.cover} of the roof's opaque pixels)`);
+        t.equal(r.winChanged, 0, `${n}-snow: every BUILDING_META window anchor keeps its summer pixel`);
+      }
+      // Tooling: the snow-only pack mode exists and refuses a building without an outline.
+      const pack = fs.readFileSync(new URL('tools/pack-px.py', GAME), 'utf8');
+      t.expect(pack.includes("ap.add_argument('--snow'") && pack.includes('def roof_mask(') && !pack.includes('snow_zone'), 'pack-px.py has the --snow mode and roof_mask, and no snow_zone band');
     },
   },
 ];
