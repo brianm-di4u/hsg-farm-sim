@@ -199,7 +199,7 @@ export const SILHOUETTE_GATE = Object.freeze({
     'wayfindingAnchors',
   ]),
   wayfindingCoords: Object.freeze({
-    bridgehead: Object.freeze([21, 12]),
+    bridgehead: Object.freeze([21, 14]),
     ridgeTrail: Object.freeze([38, 12]),
     aveSouth: Object.freeze([36, 26]),
     coldSpring: Object.freeze([8, 3]),

@@ -47,22 +47,34 @@ export function attach(S) {
 }
 
 // Wave 2 made some walkable tiles solid (the yard centerpieces, the crossroads signposts). A save written
-// while the player stood on one would load with the player frozen, so on load move them to the nearest
-// tile they fit on. A player who already fits is left exactly where they were.
+// while the player stood on one would load frozen or sealed off, so on load move them to the nearest tile
+// walkable from the farm door (W3-B17). A player already on such a tile is left exactly where they were.
 export function unstickPlayer(gm) {
-  const p = gm.S.player;
-  if (playerFits(gm, p.x, p.y)) return false;
+  const p = gm.S.player, home = farmReach(gm);
   const tx = Math.floor(p.x), ty = Math.floor(p.y - 0.1);
+  if (playerFits(gm, p.x, p.y) && home[ty * W + tx]) return false;
   for (let r = 1; r < Math.max(W, H); r++) {
     let best = null, bd = Infinity;
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
       const x = tx + dx, y = ty + dy, d = dx * dx + dy * dy;
-      if (d < bd && playerFits(gm, x + 0.5, y + 0.9)) { bd = d; best = { x, y }; }
+      if (d < bd && x >= 0 && x < W && y >= 0 && y < H && home[y * W + x]) { bd = d; best = { x, y }; }
     }
     if (best) { p.x = best.x + 0.5; p.y = best.y + 0.9; p.moving = false; gm.S.autoPath = null; return true; }
   }
   return false;
+}
+// Tiles walkable from the farm door: a 4-way flood over unblocked tiles (row 0 is out of reach).
+export function farmReach(gm) {
+  const d = gm.world.places.farmDoor, home = new Uint8Array(W * H), q = [d.y * W + d.x];
+  home[q[0]] = 1;
+  while (q.length) {
+    const i = q.pop(), x = i % W, y = (i - x) / W;
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      if (ny >= 1 && !blocked(gm, nx, ny) && !home[ny * W + nx]) { home[ny * W + nx] = 1; q.push(ny * W + nx); }
+    }
+  }
+  return home;
 }
 
 export function rebuildWorld(gm) {
@@ -1769,7 +1781,9 @@ export function startDay(gm, first) {
   for (const [k, o] of Object.entries(S.objs)) if (o.t === 'stump' && S.totalDays - (o.since || 0) >= 7) S.objs[k] = { t: 'tree', k: 'pine', hp: 3 };
   if (S.day % 7 === 0 && !first) {
     const rr = stream(S.seed, 'rocks', S.ch, S.day);
-    for (let i = 0; i < 4; i++) { const x = ri(rr, 25, 50), y = ri(rr, 1, 6), k = key(x, y); if (ground(gm, x, y) === G.FOREST && !S.objs[k] && !S.forage[k]) S.objs[k] = { t: rnd(rr) < 0.5 ? 'outcrop' : 'rock', hp: 3 }; }
+    // never on or beside a signpost, which would close off ground (W3-B17)
+    const bySign = (x, y) => gm.world.fixed.some((f) => f.t === 'sign' && Math.abs(f.x - x) <= 1 && Math.abs(f.y - y) <= 1);
+    for (let i = 0; i < 4; i++) { const x = ri(rr, 25, 50), y = ri(rr, 1, 6), k = key(x, y); if (ground(gm, x, y) === G.FOREST && !S.objs[k] && !S.forage[k] && !bySign(x, y)) S.objs[k] = { t: rnd(rr) < 0.5 ? 'outcrop' : 'rock', hp: 3 }; }
   }
   gm.navVersion++;
   spawnRipples(gm, 0);

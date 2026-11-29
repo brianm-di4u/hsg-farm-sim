@@ -183,12 +183,12 @@ export function buildWorld(seed, ch, opts = {}) {
     }
   }
   // Signs and fixed objects (not saved; rebuilt with the map).
-  // 3 collision-free crossroads signposts (W2-S5-01): Farm Bridgehead (21,12) & Central Ave/Ridge Trailhead (38,12)
-  // across all 6 chapters, plus Avenue South Spur (36,26) in Ch 2-6.
+  // 3 collision-free crossroads signposts (W2-S5-01): Farm Bridgehead (21,14) & Central Ave/Ridge Trailhead (38,12)
+  // across all 6 chapters, plus Avenue South Spur (36,26) in Ch 2-6. At (21,12) the bridgehead sign closed the x=21 creek bank (W3-B17).
   const fixed = [
     { x: 51, y: 12, t: 'sign', k: 'springs' },
     { x: 43, y: 5, t: 'sign', k: 'quarry' },
-    { x: 21, y: 12, t: 'sign', k: 'bridgehead' },
+    { x: 21, y: 14, t: 'sign', k: 'bridgehead' },
     { x: 38, y: 12, t: 'sign', k: 'ridgeTrail' },
     { x: 16, y: 3, t: 'sign', k: 'mapleOak' },
     { x: BIN.x, y: BIN.y, t: 'bin' },
@@ -295,5 +295,7 @@ export function naturalObjects(world, seed, ch, keepFarm) {
   // Ch 2 on: a small clearing round the walled Cold Spring basin (8..9, 3) so it can be seen from its footpath
   // (W3-S3-03). Trees and rocks are lifted after the seeded pass, so the rest of the forest keeps its seeded layout.
   if (ch >= 2) for (let y = 3; y <= 6; y++) for (let x = 7; x <= 10; x++) delete objs[x + ',' + y];
+  // No tree or rock beside a signpost, so a sign never closes off ground (W3-B17); lifted after the seeded pass.
+  for (const f of world.fixed) if (f.t === 'sign') for (let y = f.y - 1; y <= f.y + 1; y++) for (let x = f.x - 1; x <= f.x + 1; x++) delete objs[x + ',' + y];
   return objs;
 }

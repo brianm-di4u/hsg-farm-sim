@@ -443,7 +443,7 @@ export const tests = [
         const fixedAt = (x, y) => (gm.world.fixed || []).find((o) => o.x === x && o.y === y) || null;
         const fundObj = fixedAt(36, 12);
         const coldTile = gm.world.special['8,3'] || null;
-        const signs = [fixedAt(21, 12), fixedAt(38, 12), fixedAt(36, 26)].map((o) => o?.t || null);
+        const signs = [fixedAt(21, 14), fixedAt(38, 12), fixedAt(36, 26)].map((o) => o?.t || null);
         return {
           briefKeys,
           checks,
@@ -457,7 +457,7 @@ export const tests = [
       t.equal(gate.checks.length, 6, 'exports all 6 mandatory monochrome/grayscale silhouette checks');
       t.equal(gate.fundType, 'fund', 'Ch 6 Maurice Restoration Kiosk sits at locked coordinate (36,12)');
       t.equal(gate.coldTile, 'cold', 'Cold Spring basin sits at locked coordinate (8,3)');
-      t.equal(gate.signs.join(','), 'sign,sign,sign', 'all 3 crossroads wayfinding signposts sit at (21,12), (38,12), (36,26)');
+      t.equal(gate.signs.join(','), 'sign,sign,sign', 'all 3 crossroads wayfinding signposts sit at (21,14), (38,12), (36,26)');
 
       // Verify Ch 1 placed rental hut <=2-tile width gate and monochrome/grayscale silhouette separation on ripe & wilted crops.
       await chapter(t, 1, { at: 'field', time: 600 });

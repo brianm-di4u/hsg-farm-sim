@@ -4,9 +4,14 @@
 // 2. Plaque and nook text (W2-S5-02, W1-S5-04, W2-S5-03; CD-WF0-05): unsupported history removed, citations on topic,
 //    and no in-world sign quotes a source (USGS, the Park Service, the Encyclopedia of Arkansas) before it existed.
 // 3. Orphan sprites (W2-P-N02 side effect, W3-S5-04 gate): the unused deco-* dressing and icon-basket/icon-key retired.
+// 4. W3-B17 (W2-S5-01-R2, Owner Decision 154, STANDARDS ruling 5): a loaded player always lands on a tile walkable from the
+//    farm door (not only one step from a solid tile), and no signpost walls off walkable ground (the bridgehead sign moved
+//    from (21,12), where it closed the x=21 creek-bank strip in Ch 2-6, to (21,14)).
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as D from '../src/js/sim/data.js';
+import * as sim from '../src/js/sim/sim.js';
+import { W as MW, H as MH } from '../src/js/sim/world.js';
 import { chapter, holdKey } from './helpers.mjs';
 
 const FACTS = JSON.parse(fs.readFileSync(new URL('../data/facts.json', import.meta.url), 'utf8')).facts;
@@ -24,22 +29,145 @@ function signs(ch) {
 }
 
 // A save as the wave-base build wrote it (v1, without the fields wave 2 added), with the player on tile (x, y).
-async function baseSaveAt(t, ch, x, y) {
-  await chapter(t, ch);
+async function baseSaveAt(t, ch, x, y, seed) {
+  await chapter(t, ch, { seed });
   const st = await t.page.evaluate(() => JSON.parse(JSON.stringify(window.__vovApp.gm.S)));
   for (const k of ['chronicle', 'ripples', 'ripplePeriod', 'springDraws', 'standStock']) delete st[k];
   st.player = { ...st.player, x: x + 0.5, y: y + 0.9, face: 'down', moving: false };
   return JSON.stringify({ v: 1, savedAt: 0, state: st });
 }
 
+// 4-way flood over unblocked tiles from the farm door (row 0 is out of the player's reach), in Node against the sources.
+function floodFromDoor(gm, wall) {
+  const d = gm.world.places.farmDoor, seen = new Uint8Array(MW * MH), q = [d.y * MW + d.x];
+  seen[q[0]] = 1;
+  while (q.length) {
+    const i = q.pop(), x = i % MW, y = (i - x) / MW;
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      if (ny < 1 || wall(nx, ny) || seen[ny * MW + nx]) continue;
+      seen[ny * MW + nx] = 1; q.push(ny * MW + nx);
+    }
+  }
+  return seen;
+}
+// The same flood in the running page, through the game's own collision, and the tile the player stands on.
+const landing = (t) => t.page.evaluate(() => {
+  const gm = window.__vovApp.gm, { W, H } = gm.world, blk = (x, y) => window.__game.act('blocked', x, y);
+  const d = gm.world.places.farmDoor, seen = new Uint8Array(W * H), q = [d.y * W + d.x];
+  seen[q[0]] = 1;
+  while (q.length) {
+    const i = q.pop(), x = i % W, y = (i - x) / W;
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      if (ny < 1 || blk(nx, ny) || seen[ny * W + nx]) continue;
+      seen[ny * W + nx] = 1; q.push(ny * W + nx);
+    }
+  }
+  const p = gm.S.player, tx = Math.floor(p.x), ty = Math.floor(p.y - 0.1);
+  const strip = [7, 8, 9, 10, 11].every((y) => seen[y * W + 21]);
+  return { x: p.x, y: p.y, tx, ty, reach: !!seen[ty * W + tx], strip };
+});
+// Save fields a load must leave alone (everything but the position, the clock and the fields attach() fills in).
+const KEPT = ['ch', 'seed', 'day', 'totalDays', 'money', 'energy', 'inv', 'chest', 'jug', 'objs', 'crops', 'soil', 'forage', 'quests', 'almanac', 'flags', 'bin', 'cstats', 'stats', 'chaptersReached'];
+const kept = (S) => JSON.stringify(KEPT.map((k) => S[k]));
+
 export const tests = [
+  {
+    name: 'W3-B17 pre-wave saves at the bridgehead, the creek mouth and the Maple-Leaf Oak land on a tile walkable from the farm door',
+    async run(t) {
+      // Seed 24 is a Ch 5 game whose trees close the (20..21,33) creek-mouth island; on seed 7 trees close the Maple-Leaf
+      // Oak clearing round (16,3) in Ch 2 and Ch 5. The old nearest-free-tile rule left the player sealed in all of these.
+      const cases = [
+        { ch: 2, x: 21, y: 12, what: 'Ch 2 old bridgehead signpost tile' },
+        { ch: 4, x: 21, y: 12, what: 'Ch 4 old bridgehead signpost tile' },
+        { ch: 2, x: 21, y: 9, what: 'Ch 2 x=21 creek-bank strip' },
+        { ch: 5, x: 22, y: 33, seed: 24, what: 'Ch 5 creek mouth', moves: true, viaTitle: true },
+        { ch: 5, x: 21, y: 33, seed: 24, what: 'Ch 5 creek-mouth island (walkable, cut off)', moves: true },
+        { ch: 2, x: 16, y: 3, what: 'Ch 2 Maple-Leaf Oak marker', moves: true },
+        { ch: 5, x: 16, y: 3, what: 'Ch 5 Maple-Leaf Oak marker', moves: true },
+        { ch: 2, x: 4, y: 13, what: 'Ch 2 wake tile (4,13)' },
+      ];
+      for (const c of cases) {
+        const raw = await baseSaveAt(t, c.ch, c.x, c.y, c.seed);
+        if (c.viaTitle) {
+          // Through the title's Continue, the way a player meets it.
+          await t.page.evaluate((r) => localStorage.setItem('vov-farm-save', r), raw);
+          await t.reload();
+          await t.page.click('[data-act="continue"]');
+          await t.game('pause');
+        } else {
+          // Load and read the state in one page turn, before any tick, so the comparison sees only what loading did.
+          const r = await t.page.evaluate((s) => ({ ok: window.__game.act('loadRaw', s), S: JSON.parse(JSON.stringify(window.__vovApp.gm.S)) }), raw);
+          t.equal(r.ok, true, `${c.what}: save loads`);
+          t.equal(kept(r.S), kept(JSON.parse(raw).state), `${c.what}: the rest of the save is unchanged`);
+        }
+        const L = await landing(t);
+        const moved = Math.hypot(L.x - (c.x + 0.5), L.y - (c.y + 0.9));
+        t.expect(L.reach, `${c.what}: lands on (${L.tx},${L.ty}), ${moved.toFixed(2)} tiles away, walkable from the farm door`);
+        if (c.moves) t.expect(moved > 0, `${c.what}: the player leaves the sealed tile (moved ${moved.toFixed(2)})`);
+        else t.expect(moved === 0, `${c.what}: a player already connected to the farm is not moved (moved ${moved.toFixed(2)})`);
+      }
+      // The gameplay spawn point is unchanged.
+      const p = sim.newGame({ seed: 7, era: 2 }).S.player;
+      t.equal(`${p.x},${p.y}`, '4.5,13.9', 'new games still start at (4.5,13.9)');
+    },
+  },
+  {
+    name: 'W3-B17 no signpost walls off walkable ground; forage on the farm and creek banks is reachable from the farm door',
+    viewports: ['desktop'],
+    async run(t) {
+      // a) In the running build: the bridgehead sign stands at (21,14) and the x=21 strip is open in Ch 2-6.
+      for (let ch = 2; ch <= 6; ch++) {
+        await chapter(t, ch);
+        const L = await landing(t);
+        t.expect(L.strip, `Ch ${ch}: the x=21 creek-bank strip (21,7..11) is walkable from the farm door`);
+        t.equal(await t.game('act', 'blocked', 21, 12), false, `Ch ${ch}: (21,12) is open ground again`);
+        t.equal((await t.game('act', 'objAt', 21, 14))?.k, 'bridgehead', `Ch ${ch}: the Farm Bridgehead sign stands at (21,14)`);
+      }
+      // b) Over many new games (sources, in Node): the ground the farm door reaches is the same with and without the fixed
+      //    props (signposts, yard, bin, fund), apart from the prop tiles themselves. The pen fence and trough stay: the pen
+      //    is closed by design. Days 0..21 include three weekly ridge-rock spawns.
+      const KEEP = new Set(['pen', 'trough']);
+      const CLEAR = new Set(['tree', 'stump', 'rock', 'outcrop', 'crystal']);
+      const lost = [], farForage = [], toolForage = [];
+      let forage = 0;
+      for (let ch = 1; ch <= 6; ch++) for (let seed = 1; seed <= 12; seed++) {
+        const gm = sim.newGame({ seed, era: ch });
+        for (let day = 0; day < 22; day++) {
+          if (day) sim.sleep(gm);
+          const blk = (x, y) => sim.blocked(gm, x, y);
+          const withProps = floodFromDoor(gm, blk);
+          const fixed = gm.fixed;
+          gm.fixed = Object.fromEntries(Object.entries(fixed).filter(([, f]) => KEEP.has(f.t)));
+          const noProps = floodFromDoor(gm, blk);
+          gm.fixed = fixed;
+          for (let i = 0; i < MW * MH; i++) {
+            const k = `${i % MW},${(i - (i % MW)) / MW}`;
+            if (noProps[i] && !withProps[i] && !fixed[k]) lost.push(`Ch ${ch} seed ${seed} day ${day} (${k})`);
+          }
+          // c) Today's forage: on the farm and creek banks (y >= 7) it is walkable from the door as the map stands. On the
+          //    wooded ridge (y <= 6) it may sit behind trees and rocks, which the axe and pick clear, but never behind a prop.
+          const clearable = (x, y) => { const o = gm.S.objs[`${x},${y}`]; return !gm.fixed[`${x},${y}`] && !!o && CLEAR.has(o.t) && (o.hp ?? 0) < 99; };
+          const withTools = floodFromDoor(gm, (x, y) => blk(x, y) && !clearable(x, y));
+          for (const k of Object.keys(gm.S.forage)) {
+            const [x, y] = k.split(',').map(Number);
+            forage++;
+            if (y >= 7 && !withProps[y * MW + x]) farForage.push(`Ch ${ch} seed ${seed} day ${day} (${k})`);
+            if (!withTools[y * MW + x]) toolForage.push(`Ch ${ch} seed ${seed} day ${day} (${k})`);
+          }
+        }
+      }
+      t.equal(lost.slice(0, 12).join('; '), '', `no signpost or other prop closes off walkable ground (6 chapters x 12 seeds x 22 days; ${lost.length} tile-days lost)`);
+      t.equal(farForage.slice(0, 12).join('; '), '', `every farm and creek-bank forage tile is walkable from the farm door (${forage} forage tiles; ${farForage.length} out of reach)`);
+      t.equal(toolForage.slice(0, 12).join('; '), '', `every forage tile is reachable from the farm door once trees and rocks are cleared (${toolForage.length} out of reach)`);
+    },
+  },
   {
     name: 'W2-B19 pre-wave save standing on a now-solid tile loads free to walk',
     async run(t) {
       const cases = [
         { ch: 2, x: 10, y: 9, what: 'Ch 2 yard wagon' },
         { ch: 2, x: 11, y: 10, what: 'Ch 2 yard wagon (corner)' },
-        { ch: 2, x: 21, y: 12, what: 'Ch 2 bridgehead signpost' },
+        { ch: 2, x: 21, y: 14, what: 'Ch 2 bridgehead signpost (at (21,14) since W3-B17)' },
         { ch: 2, x: 38, y: 12, what: 'Ch 2 ridge-trail signpost' },
         { ch: 3, x: 36, y: 26, what: 'Ch 3 south-spur signpost' },
         { ch: 5, x: 9, y: 9, what: 'Ch 5 yard tractor' },

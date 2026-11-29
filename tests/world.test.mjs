@@ -579,36 +579,37 @@ export const tests = [
   {
     name: 'W2-S5-01 crossroads signposts, Journal Map tab, and People hangout hints',
     async run(t) {
-      // 1. All 3 collision-free crossroads signposts across all 6 chapters: (21,12) & (38,12) in Ch 1-6; (36,26) in Ch 2-6.
+      // 1. All 3 collision-free crossroads signposts across all 6 chapters: (21,14) & (38,12) in Ch 1-6; (36,26) in Ch 2-6.
+      // The Farm Bridgehead moved from (21,12) to (21,14), south of the farm road, in W3-B17 (Owner Decision 154).
       for (const ch of [1, 2, 3, 4, 5, 6]) {
         await chapter(t, ch, { at: 'town', time: 600 });
         const signs = await t.page.evaluate((era) => {
           const gm = window.__vovApp.gm, bmap = gm.bmap;
-          const s21 = window.__game.act('objAt', 21, 12);
+          const s21 = window.__game.act('objAt', 21, 14);
           const s38 = window.__game.act('objAt', 38, 12);
           const s36 = window.__game.act('objAt', 36, 26);
           return {
             s21, s38, s36,
-            clear21: bmap[12 * 60 + 21] === -1 && !window.__game.act('blocked', 21, 13),
+            clear21: bmap[14 * 60 + 21] === -1 && !window.__game.act('blocked', 21, 13),
             clear38: bmap[12 * 60 + 38] === -1 && !window.__game.act('blocked', 38, 13),
             clear36: bmap[26 * 60 + 36] === -1 && !window.__game.act('blocked', 36, 27),
             noSign9: window.__game.act('objAt', 9, 12) === null,
             noHudMinimap: !document.querySelector('#hud canvas'),
           };
         }, ch);
-        t.equal(signs.s21?.k, 'bridgehead', `Ch ${ch}: Farm Bridgehead signpost at (21,12)`);
+        t.equal(signs.s21?.k, 'bridgehead', `Ch ${ch}: Farm Bridgehead signpost at (21,14)`);
         t.equal(signs.s38?.k, 'ridgeTrail', `Ch ${ch}: Ridge Trailhead signpost at (38,12)`);
         if (ch >= 2) t.equal(signs.s36?.k, 'southSpur', `Ch ${ch}: Avenue South Spur signpost at (36,26)`);
         t.expect(signs.clear21 && signs.clear38 && signs.clear36 && signs.noSign9, `Ch ${ch}: crossroads signposts clear buildings and road lanes`);
         t.expect(signs.noHudMinimap, `Ch ${ch}: zero permanent HUD minimap canvas (CD-WF2-01)`);
       }
 
-      // Interact with Farm Bridgehead (21,12) in Ch 1 and Avenue South Spur (36,26) in Ch 2.
+      // Interact with Farm Bridgehead (21,14) in Ch 1 and Avenue South Spur (36,26) in Ch 2.
       await chapter(t, 1, { at: 'farmGate', time: 600 });
-      await t.game('act', 'teleport', 21, 13, 'up');
+      await t.game('act', 'teleport', 21, 13, 'down');
       const beforeAlm = (await t.state()).almanac;
       await t.game('act', 'interact');
-      t.equal((await t.state()).modal, 'sign', 'Farm Bridgehead (21,12) opens sign modal');
+      t.equal((await t.state()).modal, 'sign', 'Farm Bridgehead (21,14) opens sign modal');
       const bhTxt = await t.page.textContent('#screen');
       t.expect(/Farm Bridgehead/.test(bhTxt) && /Era notice:/.test(bhTxt) && /Cold Spring/.test(bhTxt), 'Farm Bridgehead displays directional guide and Era notice');
       t.equal((await t.state()).almanac, beforeAlm, 'crossroads signpost does not log unrelated spring facts');

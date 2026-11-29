@@ -200,10 +200,10 @@ export const tests = [
       await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'corn', n: 3 }] });
       t.equal((await t.state()).binGlint, false, 'no glint outside Chapter 1');
 
-      // 4. Era Notice on the Farm Bridgehead (21,12) in every chapter (W2-S5-01), and the 5/5 door beacon (W1-S3-06).
+      // 4. Era Notice on the Farm Bridgehead (21,14 since W3-B17) in every chapter (W2-S5-01), and the 5/5 door beacon (W1-S3-06).
       for (let ch = 1; ch <= 6; ch++) {
         await chapter(t, ch, { time: 600 });
-        await t.game('act', 'teleport', 21, 13, 'up');
+        await t.game('act', 'teleport', 21, 13, 'down');
         await t.game('act', 'interact');
         const txt = (await t.state()).modal === 'sign' ? await t.page.textContent('#screen') : '';
         t.expect(/Farm Bridgehead/.test(txt) && /Era notice:/.test(txt), `Ch ${ch}: Farm Bridgehead shows its Era notice`);
