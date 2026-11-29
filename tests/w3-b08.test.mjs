@@ -70,8 +70,10 @@ export const tests = [
       // In-place refresh: the panel node survives, and so do its scroll position and the focused control.
       await t.game('scene', 'settings');
       await click(t, 'text', '1.5');
-      const mark = await t.page.evaluate(() => { const p = document.querySelector('#screen .panel'); p.__b08 = 1; p.scrollTop = 99999; return { top: p.scrollTop, can: p.scrollHeight > p.clientHeight }; });
+      await t.page.evaluate(() => { const p = document.querySelector('#screen .panel'); p.__b08 = 1; p.scrollTop = 99999; });
       await t.page.focus('#screen [data-act="assist"][data-arg="on"]');
+      // Read the scroll after focusing: focus() itself scrolls the option into view.
+      const mark = await t.page.evaluate(() => { const p = document.querySelector('#screen .panel'); return { top: p.scrollTop, can: p.scrollHeight > p.clientHeight }; });
       await t.page.keyboard.press('Enter');
       const after = await t.page.evaluate(() => { const p = document.querySelector('#screen .panel'); return { same: p.__b08 === 1, top: p.scrollTop }; });
       f = await focus(t);
