@@ -1,7 +1,9 @@
 // W4-B02 (wave 4, WF-1 mechanics_tone_unity).
+// W1-S1-17: First harvest says ship or sell; Chapters 1-5 close with a generational handoff note.
+// W1-S5-02: the Opening 60-Second Mood-Sync Ramp, played from the title (WF-1 coordination contract).
 // W1-S1-18: the hot-spring soak speaks in each era's own setting (SOAK_LINE), fee and +30 energy unchanged.
 // Every check here is deterministic: a fixed run seed, a paused clock, no ambient or random state counted.
-import { chapter } from './helpers.mjs';
+import { chapter, click } from './helpers.mjs';
 
 const SOAK_FEE = [0, 0, 0, 5, 10, 15, 35];
 
@@ -69,6 +71,70 @@ export const tests = [
       const txt = await t.page.textContent('#screen');
       t.expect(/In 1886 the farm passes to Nora Vale\..*Retiring livestock \(2 milk cows\) will pass to a neighbor for \$750 \(75% estate settlement\)/s.test(txt), 'Ch 2 with two cows: handoff, then the livestock settlement');
       await t.shot('w4b02-closing-handoff');
+    },
+  },
+  {
+    name: 'W1-S5-02 opening ramp: title, era-face intro card, first three farm inputs, then the pull east to the creek',
+    viewports: ['desktop', 'mobile'],
+    async run(t) {
+      // 0-10 s Title: a fresh profile starts on the title with New game offered.
+      await t.seed(7);
+      let s = await t.state();
+      t.equal(s.scene, 'title', 'the ramp starts on the title');
+      t.expect(await t.page.$('[data-act="newgame"]'), 'New game is offered');
+
+      // 10-25 s Intro: the Chapter 1 card, in the era's bundled pixel display face, facts in view (CD-WF6-05).
+      // The title's New game runs newGame(); the test build skips its intro card unless asked, so ask for it.
+      await t.game('newGame', { seed: 7, skipIntro: false });
+      t.equal((await t.state()).modal, 'card', 'New game opens on the chapter intro card');
+      const card = await t.page.evaluate(() => {
+        const h2 = document.querySelector('#screen h2');
+        return { title: h2 ? h2.textContent : '', font: h2 ? getComputedStyle(h2).fontFamily : '', text: document.getElementById('screen').textContent };
+      });
+      t.equal(card.title, 'Steam Valley', 'the intro card names Chapter 1');
+      t.expect(/Pixelify Sans/i.test(card.font) && !/Jacquard|Micro 5/i.test(card.font), `the heading is the frontier pixel face, not blackletter (${card.font})`);
+      t.expect(/Source:/.test(card.text), 'the intro facts and their sources stay in view');
+      await t.shot('w4b02-ramp-intro');
+      await click(t, 'cardnext');
+      await t.game('pause');
+
+      // 25-45 s First three farm inputs: Ada on the (4,14) gate facing cleared (4,15) with the Hoe, a farm verb on
+      // the prompt, and the first real press tills (no "Till inside your field" scold).
+      s = await t.state();
+      t.equal(s.modal, null, 'Begin closes the card onto the farm');
+      t.equal(`${s.player.x},${s.player.y},${s.player.face}`, '4.5,14.9,down', 'Day-1 arrival on the garden gate, facing the field');
+      t.equal(`${s.target.x},${s.target.y}`, '4,15', 'the first target is the cleared field tile (4,15)');
+      t.equal(s.selItem, 'hoe', 'the Hoe is in hand');
+      t.equal(await t.game('act', 'describe'), 'Till soil', 'the prompt names the farm verb');
+      await t.page.keyboard.press('Space');
+      await t.game('step', 2);
+      s = await t.state();
+      t.expect(s.soil['4,15'] >= 1, 'the first press tills (4,15)');
+      t.expect(!s.toasts.some((m) => /Till inside your field/.test(m)), 'no scold on the first press');
+      const scatter = await t.page.evaluate(() => (window.__vovScene.R.lastScatter || []).filter((d) => d.x >= 1 && d.x <= 21 && d.y >= 14 && d.y <= 32).length);
+      t.equal(scatter, 0, 'no walk-through scatter drawn in or round the field (CD-WF2-05)');
+      // Plant the pre-tilled starter bed (3..5,17) and water it: the third seed unfurls the goals.
+      for (const x of [3, 4, 5]) {
+        await t.game('act', 'teleport', x, 16, 'down');
+        await t.game('act', 'selectItem', 'seed:radish');
+        await t.game('act', 'use');
+      }
+      await t.game('act', 'selectItem', 'jug');
+      await t.game('act', 'use');
+      s = await t.state();
+      t.equal(s.crops.filter((c) => c.y === 17 && c.x >= 3 && c.x <= 5).length, 3, 'three seeds in the starter bed');
+      t.equal(s.soil['5,17'], 2, 'and the last one watered');
+      t.equal(s.spotlight, false, 'the Break ground spotlight unfurls into the chapter goals');
+
+      // 45-60 s East creek pull: the y=13 path runs open from the gate east to Gulpha Creek, where the Farm Bridgehead
+      // sign gives the era notice.
+      const open = await t.page.evaluate(() => { const out = []; for (let x = 4; x <= 21; x++) if (window.__game.act('blocked', x, 13)) out.push(x); return out; });
+      t.equal(open.join(','), '', 'nothing blocks the path east along y=13 from the gate to the creek');
+      await t.game('act', 'teleport', 21, 13, 'down');
+      await t.game('act', 'interact');
+      const sign = (await t.state()).modal === 'sign' ? await t.page.textContent('#screen') : '';
+      t.expect(/Farm Bridgehead/.test(sign) && /Era notice:/.test(sign), 'the Farm Bridgehead at the creek gives its Era notice');
+      await t.game('act', 'closeAll');
     },
   },
 ];

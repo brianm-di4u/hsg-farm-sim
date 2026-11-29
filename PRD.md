@@ -153,6 +153,17 @@ Almanac), Settings, Help (controls, how to farm, game-content note), Pause (Resu
 Title). Overlays: dialogue box (portrait, name, text, choices), morning summary (shipped items, earnings,
 weather), history card (facts + sources), era wipe, toasts (live region).
 
+### Opening 60-Second Mood-Sync Ramp (`W1-S5-02`)
+A WF-1 coordination contract over work already built and scored elsewhere; it carries no lift of its own.
+`tests/w4-b02.test.mjs` plays the whole ramp from the title, on desktop and phone.
+
+| Beat | What the player gets | Built and scored under |
+|---|---|---|
+| 0–10 s Title | the era vista behind the title menu | WF-5 (`CD-WF6-04` vistas) |
+| 10–25 s Intro | the chapter card in the era's bundled pixel display face (Chapter 1: `--disp-frontier`, Pixelify Sans; never Jacquard 12 blackletter), facts and sources in view | `W1-S1-02`, WF-5 (`CD-WF5-03`, `CD-WF6-05`) |
+| 25–45 s First three farm inputs | Ada on the (4,14) garden gate facing cleared (4,15) with the Hoe and a "Till soil" prompt; the first press tills; the pre-tilled 3×2 starter bed (3..5, 17..18) takes seeds and water; no walk-through scatter in or round FIELD | `W1-S2-04` (DIS-03), WF-2 `W2-S1-12`, `W2-S1-03` (`CD-WF2-05`) |
+| 45–60 s East creek pull | the Break ground spotlight unfurls after 3 seeds; the open y=13 path leads east from the gate to Gulpha Creek and the Farm Bridgehead's Era notice, with the springs' steam beyond | WF-2 `W2-S4-02`, `W2-S5-01` |
+
 ## 6. Art direction
 Procedural Canvas art, palettes pasted from `shared/design/tokens.css` (`ERA_PALETTE` mapping above),
 motifs from `research/visual-style-guide.md` (log cabin, plank bathhouse, cream brick and red tile,
