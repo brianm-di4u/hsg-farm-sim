@@ -7,7 +7,7 @@ import * as scene from './render/scene.js';
 import * as ui from './ui.js';
 import { play, ERA_STING_S, setEra, unlock, setVolume, setAmbience, setRoom, ambSpots, setAmbVol, setModalDuck, ambienceState, suspend as suspendAudio, resume as resumeAudio, contextState as audioContextState, audioState, audioList, audioRender } from './audio.js';
 import { artCacheSize, clearArt } from './render/art.js';
-import { FONT_FAMILIES, PIXEL_FONT_LOADS, UI_THEME } from './render/palette.js';
+import { PIXEL_FONT_LOADS, UI_THEME } from './render/palette.js';
 import { ART, want, allNames } from './render/assets.js';
 import * as PA from './render/painted.js';
 import { terrainReady } from './render/terrain.js';
@@ -1171,10 +1171,8 @@ function wantAll() { if (!app.wantedAll) { app.wantedAll = true; setTimeout(() =
 function boot() {
   if (document.fonts && document.fonts.load) {
     app.fontsReady = false;
-    const loads = [
-      ...FONT_FAMILIES.map((f) => document.fonts.load(`700 20px "${f}"`).catch(() => null)),
-      ...PIXEL_FONT_LOADS.map(([wt, f]) => document.fonts.load(`${wt} 16px "${f}"`).catch(() => null)),
-    ];
+    // W5-S2-01: each bundled pixel face at the weight it declares (Simple mode's stacks are system fonts)
+    const loads = PIXEL_FONT_LOADS.map(([wt, f]) => document.fonts.load(`${wt} 16px "${f}"`).catch(() => null));
     Promise.all(loads).then(() => { app.fontsReady = true; clearArt(); app.lastRenderTitle = false; app.dirty = true; });
   }
   app.storageOK = probeStorage();

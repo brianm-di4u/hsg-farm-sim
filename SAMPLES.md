@@ -232,15 +232,19 @@ Seven families under the SIL Open Font License 1.1, downloaded from `github.com/
 bullet, ellipsis, arrows, ×, ✓) as WOFF2 (`vendor/fonts/*.woff2`; licence texts as `vendor/fonts/LICENSE-<family>.txt`).
 `tools/build-fonts.mjs` inlines them into `assets/fonts.css` (since wave 2 they are its only faces). They are used only by the pixel style.
 
+**Removed 2026-11-29 (W5-S2-01, CD-WF3-04 / CD-WF5-03):** Jacquard 12, Jacquarda Bastarda 9 and Micro 5, with their licence
+texts, no longer ship. The era display headings use Pixelify Sans, Silkscreen and Jersey 10 (since W2-S2-02). Their rows
+below are kept as history.
+
 | Family | File | Used for |
 |---|---|---|
 | DotGothic16 | `dotgothic16.woff2` | body text (added after loop 1: Pixelify Sans's small-size 2/8, 5/S and C/O were ambiguous) |
-| Pixelify Sans (variable 400–700) | `pixelify-sans.woff2` | fallback |
-| Jacquard 12 | `jacquard-12.woff2` | 1807 and 1871 display |
-| Jacquarda Bastarda 9 | `jacquarda-bastarda-9.woff2` | 1886 display |
-| Silkscreen 400, 700 | `silkscreen-400.woff2`, `silkscreen-700.woff2` | 1931 display |
+| Pixelify Sans (variable 400–700) | `pixelify-sans.woff2` | bold emphasis; 1807, 1871, 1886 and 2026 display |
+| Jacquard 12 | `jacquard-12.woff2` | removed (was 1807 and 1871 display) |
+| Jacquarda Bastarda 9 | `jacquarda-bastarda-9.woff2` | removed (was 1886 display) |
+| Silkscreen 400, 700 | `silkscreen-400.woff2`, `silkscreen-700.woff2` | 1931 display, subheads, badges, the wipe year |
 | Jersey 10 | `jersey-10.woff2` | 1955 display |
-| Micro 5 | `micro-5.woff2` | 2026 display |
+| Micro 5 | `micro-5.woff2` | removed (was 2026 display) |
 
 The 5×7 bitmap font for in-world text (`src/js/render/pxfont.js`) is original to this game. Since loop 4 the same
 glyphs also ship as a webfont, **Vapors Pixel** (`vendor/fonts/vapors-pixel.woff2`, built by `tools/build-pxfont.py`

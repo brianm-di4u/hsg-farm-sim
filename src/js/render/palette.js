@@ -77,8 +77,8 @@ export const hcTheme = (ch) => ({ ...(UI_THEME[ch] || UI_THEME[3]), ...([1, 4, 6
 // Canvas sign faces per chapter (Simple mode): system font stacks only. The bundled Simple-mode serif/sans faces were
 // dropped by Owner Decision 95 (OQ-WF6-02, W3-S4-02); Pixel mode draws signs with the bitmap font instead.
 export const SIGN_FONT = { 1: 'Georgia, "Times New Roman", serif', 2: 'Georgia, "Times New Roman", serif', 3: 'Georgia, "Times New Roman", serif', 4: '"Century Gothic", "Trebuchet MS", system-ui, sans-serif', 5: '"Arial Black", "Trebuchet MS", system-ui, sans-serif', 6: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' };
-// Bundled families preloaded at start (Simple mode's own stacks are system fonts and need no load).
-export const FONT_FAMILIES = ['DotGothic16'];
+// The bundled pixel faces preloaded at start, each at the weight assets/fonts.css declares (Simple mode's own stacks are
+// system fonts and need no load).
 export const PIXEL_FONT_LOADS = [
   ['400', 'Vapors Pixel'], ['400', 'DotGothic16'],
   ['400', 'Pixelify Sans'], ['700', 'Pixelify Sans'],
