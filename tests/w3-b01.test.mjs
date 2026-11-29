@@ -198,4 +198,105 @@ export const tests = [
       t.expect(s.player.face === 'right' && ['1', '2', '3'].every((i) => s.soil[(c5.px + +i) + ',' + (c5.py + 1)] === 1), `the tiller line runs right from the tapped tile along the facing (${s.player.face}: ${tilled.join(' ')})`);
     },
   },
+  {
+    name: 'W4-S2-03 impact feel: hit-stop, integer recoil, camera kick, refusal bump and the bite splash',
+    viewports: ['desktop'],
+    async run(t) {
+      // Sample the scene's feel at pinned clock times after a use stamped at 1000 ms.
+      const sample = async (ms) => { await t.game('act', 'clock', ms); return t.page.evaluate(() => JSON.parse(JSON.stringify(window.__vovScene.R.lastFeel))); };
+      await chapter(t, 1);
+      // 1. Felling a tree: a 3-tick hit-stop from the 67 ms beat, the stump shakes by whole art px, the camera kicks 1 px.
+      const tree = await t.page.evaluate(() => {
+        const S = window.__vovApp.gm.S;
+        for (const [k, o] of Object.entries(S.objs)) {
+          if (o.t !== 'tree' || o.k === 'magnolia' || o.placed) continue;
+          const [x, y] = k.split(',').map(Number);
+          if (x > 1 && y > 2 && window.__game.act('blocked', x - 1, y) === false) { o.hp = 1; return { x, y }; }
+        }
+        return null;
+      });
+      t.expect(!!tree, 'found a tree with open ground to its west');
+      await t.game('act', 'teleport', tree.x - 1, tree.y, 'right');
+      await t.game('act', 'selectItem', 'axe');
+      await t.game('act', 'clock', 1000);
+      await t.game('act', 'use');
+      t.equal((await t.page.evaluate(([x, y]) => window.__vovApp.gm.S.objs[x + ',' + y]?.t, [tree.x, tree.y])), 'stump', 'the tree fell to a stump');
+      const k = tree.x + ',' + tree.y, fell = {};
+      for (const ms of [1033, 1075, 1092, 1109, 1126, 1142]) fell[ms] = await sample(ms);
+      t.expect(!fell[1033].stop && !fell[1033].kick[0] && !fell[1033].shake[k], 'nothing before the 67 ms impact beat');
+      t.expect(fell[1075].stop && fell[1092].stop && fell[1109].stop && !fell[1126].stop, `3-tick hit-stop from the beat (${[1075, 1092, 1109, 1126].map((m) => fell[m].stop).join(',')})`);
+      t.expect(fell[1075].kick.join() === '1,0' && fell[1126].kick.join() === '1,0' && fell[1142].kick.join() === '0,0', 'a 1 art-px camera kick toward the facing for 4 ticks');
+      const shakes = [1075, 1092, 1109, 1126].map((m) => fell[m].shake[k]);
+      t.expect(shakes.every((v) => Number.isInteger(v) && Math.abs(v) <= 2) && shakes.some((v) => Math.abs(v) === 2), `the stump shakes by whole art px up to 2 (${shakes.join(',')})`);
+
+      // 2. Routine tilling: no hit-stop and no camera kick (0 px on routine chores).
+      const [f] = await freeField(t);
+      await t.game('act', 'teleport', f.x, f.y - 1, 'down');
+      await t.game('act', 'select', 0);
+      await t.game('act', 'clock', 3000);
+      await t.game('act', 'use');
+      const till = [];
+      for (const ms of [3050, 3067, 3084]) till.push(await sample(ms));
+      t.expect(till.every((s) => !s.stop && s.kick.join() === '0,0'), 'tilling has no hit-stop and no camera kick');
+      const fxAt = await t.page.evaluate(() => window.__vovScene.R.lastFxBatch.map((e) => e.delay));
+      t.expect(fxAt.every((d) => d <= 67), `the soil puff lands on the unified beat, not 180 ms (${fxAt.join(',')} ms)`);
+
+      // 3. A refusal (hoe on the path) bumps the player +/-1 art px from 33 ms.
+      await t.game('act', 'teleport', 6, 12, 'down');
+      await t.game('act', 'clock', 5000);
+      await t.game('act', 'use');
+      const bumps = [];
+      for (const ms of [5025, 5040, 5058, 5075, 5092, 5142]) bumps.push((await sample(ms)).bump);
+      t.equal(bumps.join(','), '0,1,-1,1,-1,0', 'refusal bump: +/-1 art px, starting on the 33 ms beat');
+      await t.game('act', 'clock', null);
+
+      // 4. A bite: the bobber plunges 5 art px then rides at 2, and a water ring snaps out at the bobber.
+      await t.game('act', 'teleport', 21, 18, 'right');
+      await t.page.evaluate(() => { window.__vovApp.gm.S.fishing = { phase: 'wait', t: 0, biteAt: 2, win: 36, water: 'creek', x: 22, y: 18, empty: false }; });
+      await t.game('step', 3);
+      const bite = await t.page.evaluate(() => { const R = window.__vovScene.R; return { bob: R.lastBobber, ring: R.particles.some((p) => p.ring && p.col === '#d8f0ff' && Math.abs(p.x - 22.5) < 0.01 && Math.abs(p.y - 18.62) < 0.01) }; });
+      t.expect(bite.bob && bite.bob.phase === 'bite' && bite.bob.dip === 5, `the bobber plunges 5 art px on the bite (${JSON.stringify(bite.bob)})`);
+      t.expect(bite.ring, 'a water ring snaps out at the bobber');
+      await t.game('step', 4);
+      t.equal(await t.page.evaluate(() => window.__vovScene.R.lastBobber.dip), 2, 'then it rides 2 art px down');
+      // The strike hooks the fish: a 3-tick hit-stop and a camera kick on the catch.
+      await t.page.evaluate(() => window.__vovApp.queue.push({ k: 'use' }));
+      await t.game('step', 1);
+      t.expect((await t.state()).fishing === null, 'the fish is hooked');
+      await t.game('step', 3);
+      const hook = await t.page.evaluate(() => JSON.parse(JSON.stringify(window.__vovScene.R.lastFeel)));
+      t.expect(hook.stop && hook.kick.join() === '1,0', `the hook-set holds (hit-stop) and kicks the camera (${JSON.stringify(hook)})`);
+    },
+  },
+  {
+    name: 'W4-S2-03 reduced motion keeps a static impact pose and a one-frame #FFF8D0 bracket flash',
+    viewports: ['desktop'],
+    reducedMotion: true,
+    async run(t) {
+      await chapter(t, 1);
+      t.equal((await t.state()).reduced, true, 'reduced motion on');
+      const [f] = await freeField(t);
+      await t.game('act', 'teleport', f.x, f.y - 1, 'down');
+      await t.game('act', 'select', 0);
+      await t.game('act', 'clock', 1000);
+      await t.game('act', 'use');
+      const at = async (ms) => {
+        await t.game('act', 'clock', ms);
+        return t.page.evaluate(([x, y]) => {
+          const R = window.__vovScene.R, u = R.u, q = Math.max(1, Math.round(u / 32));
+          const sx = Math.round((x - R.cam.x) * u) + 2 * q, sy = Math.round((y - R.cam.y) * u);
+          let lit = 0;
+          for (let dy = Math.round(u * 0.35); dy < Math.round(u * 0.65); dy++) { const d = R.ctx.getImageData(sx, sy + dy, 1, 1).data; if (d[0] === 255 && d[1] === 248 && d[2] === 208) lit++; }
+          return { flash: R.lastFlash, pose: R.lastPose, feel: R.lastFeel, lit };
+        }, [f.x, f.y]);
+      };
+      const a = await at(1017), b = await at(1050), c = await at(1067), d = await at(1150), e = await at(1200);
+      t.expect(a.pose && a.pose.still && b.pose && b.pose.still && d.pose && d.pose.still, `a static impact pose holds through the action (${JSON.stringify(a.pose)})`);
+      t.equal(e.pose, null, 'the static pose ends after 180 ms');
+      t.expect(!a.flash && b.flash && b.flash.join() === `${f.x},${f.y}` && !c.flash, 'the bracket flashes for exactly one frame, on the impact beat');
+      t.expect(b.lit >= 4 && c.lit === 0, `the flash is drawn in #FFF8D0 on the tile (${b.lit} px, then ${c.lit})`);
+      t.expect([a, b, c, d].every((s) => !s.feel.stop && s.feel.kick.join() === '0,0' && !s.feel.bump && !Object.keys(s.feel.shake).length), 'no hit-stop, kick, bump or shake under reduced motion');
+      await t.game('act', 'clock', null);
+    },
+  },
 ];

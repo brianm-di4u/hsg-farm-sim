@@ -402,6 +402,7 @@ function drainEvents() {
       }
       case 'chapter': ui.applyTheme(e.ch); break;
       case 'heart': { const n = gm.S.npcs[e.npc]; if (n) scene.addHearts(n.x, n.y); break; }
+      case 'bite': { const f = gm.S.fishing; if (f) { scene.animNow(gm); scene.fishBite(f.x, f.y); } break; }
       default: break;
     }
   }
@@ -423,7 +424,7 @@ function handleResult(r, t) {
   if (r.eat) { sim.eat(gm, r.eat); return; }
   if (r.fx) {
     const kind = r.fx === 'water' ? 'water' : r.fx === 'dirt' ? 'dirt' : r.fx === 'spark' ? 'spark' : 'chip';
-    const baseDelay = scene.R.pixel ? 180 : 0;
+    const baseDelay = scene.R.pixel ? scene.IMPACT_MS[kind] : 0; // the unified impact beat (W4-S2-03, CD-WF4-02)
     if (r.tiles && r.tiles.length) {
       const step = scene.R.reduced ? 0 : 40;
       scene.R.lastFxBatch = r.tiles.map(([tx, ty], idx) => {
@@ -444,13 +445,28 @@ function openTalk(id) {
 function doUse(at) {
   const gm = app.gm;
   if (at) { const p = gm.S.player; const dx = at.x + 0.5 - p.x, dy = at.y + 0.5 - (p.y - 0.3); p.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); }
-  const t = at || sim.target(gm);
-  scene.R.useT = scene.animNow(gm);
-  handleResult(sim.use(gm, at ? { x: at.x, y: at.y } : undefined), t);
+  const t = at || sim.target(gm), S = gm.S, k = t.x + ',' + t.y;
+  const now = scene.R.useT = scene.animNow(gm), had = { obj: S.objs[k] ? S.objs[k].t : null, crop: !!S.crops[k] };
+  const r = sim.use(gm, at ? { x: at.x, y: at.y } : undefined);
+  handleResult(r, t);
+  impactFeel(r, t, had, now);
+}
+// W4-S2-03: hit-stop, recoil and the refusal bump for an action's result (scene draws them; the sim never waits).
+function impactFeel(r, t, had, now) {
+  const S = app.gm.S, kick = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[S.player.face];
+  scene.R.useBeat = scene.IMPACT_MS[r && r.fx] || scene.IMPACT_MS.reach;
+  if (!r || r.talk || r.eat) return;
+  if (r.none) return scene.impact({ at: now + scene.IMPACT_MS.reach, bump: S.player.face === 'left' ? -1 : 1 });
+  if (r.caught) { scene.R.useBeat = scene.IMPACT_MS.reel; return scene.impact({ at: now + scene.IMPACT_MS.reel, x: t.x, y: t.y, stop: 3, kick, flash: true }); }
+  if (!r.done) return;
+  const k = t.x + ',' + t.y, obj = S.objs[k] ? S.objs[k].t : null, strike = r.fx === 'chip' || r.fx === 'spark';
+  const broke = strike && had.obj && (!obj || (had.obj === 'tree' && obj === 'stump'));
+  const tiller = r.fx === 'dirt' && r.tiles && r.tiles.length > 1;
+  scene.impact({ at: now + scene.R.useBeat, x: t.x, y: t.y, stop: broke ? 3 : strike || tiller ? 2 : 0, shake: strike && !!obj, bounce: !r.fx && had.crop && !!S.crops[k], kick: broke || tiller ? kick : null, flash: true });
 }
 function doTalk() {
   const gm = app.gm;
-  if (gm.S.fishing) return handleResult(sim.reel(gm));
+  if (gm.S.fishing) { const now = scene.R.useT = scene.animNow(gm), f = gm.S.fishing, r = sim.reel(gm); handleResult(r); return impactFeel(r, { x: f.x, y: f.y }, {}, now); }
   const t = sim.target(gm);
   const npc = sim.npcAt(gm, t.x, t.y);
   if (npc) return openTalk(npc);

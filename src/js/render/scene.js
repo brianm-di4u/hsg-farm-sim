@@ -271,7 +271,35 @@ export function safeFrame() {
 export const TICK_MS = 1000 / 60;
 export function animNow(gm) { return (R.tnow = R.clockAt != null ? R.clockAt : gm && gm.anim ? gm.anim.tick * TICK_MS : R.tnow); }
 // A test-hook action on a frozen clock: its hit has landed (pending soil reveals show, no particles) and the pose is idle.
-export function settle() { R.fxQueue = []; R.useT = -1e9; }
+export function settle() { R.fxQueue = []; R.useT = -1e9; R.feel = []; }
+// ---------- impact feel (W4-S2-03) ----------
+// Contact lands on one beat after the press (CD-WF4-02): brisk verbs 33-50 ms, heavy strikes 67 ms, never 180 ms.
+export const IMPACT_MS = { water: 33, dirt: 50, chip: 67, spark: 67, reach: 33, reel: 50 };
+// Visual only (sim.tick never stops): hit-stop ticks, +/-2 art-px target shake, a 1 art-px crop bounce, a 1 art-px
+// camera kick on heavy breaks and catches, a +/-1 art-px refusal bump. Reduced motion zeroes all of them and instead
+// holds a 180 ms static impact pose and flashes the target bracket #FFF8D0 for one frame.
+const SHAKE = [2, -2, 1, -1, 1, 0], BOUNCE = [-1, -1, -1, 0, 0], BUMP = [1, -1, 1, -1, 0, 0];
+export function impact(o) { (R.feel || (R.feel = [])).push(o); }
+export function feelAt(now) {
+  const o = { stop: false, held: 0, kick: [0, 0], shake: {}, bounce: {}, bump: 0, flash: null };
+  R.feel = (R.feel || []).filter((f) => now - f.at < 500 && f.at - now < 1000);
+  for (const f of R.feel) {
+    const k = Math.floor((now - f.at) / TICK_MS), key = f.x + ',' + f.y;
+    if (k < 0) continue;
+    if (R.reduced) { if (f.flash && k === 0) o.flash = [f.x, f.y]; continue; }
+    if (f.stop) { if (k < f.stop) o.stop = true; if (f.at >= R.useT) o.held += Math.min(now - f.at, f.stop * TICK_MS); }
+    if (f.shake && k < SHAKE.length) o.shake[key] = SHAKE[k];
+    if (f.bounce && k < BOUNCE.length) o.bounce[key] = BOUNCE[k];
+    if (f.kick && k < 4) o.kick = f.kick;
+    if (f.bump && k < BUMP.length) o.bump = BUMP[k] * f.bump;
+  }
+  return o;
+}
+// A bite: the bobber plunges and a water ring snaps out around it.
+export function fishBite(x, y) { R.biteAt = R.tnow; addFx('water', x, y); }
+// Pixel pose frame for a use `since` ms ago: the wind-up runs up to the impact beat, then the impact and
+// recovery frames hold 60 ms each, so the strike pose, its FX and its hit-stop land together.
+const useFrame = (since) => { const b = R.useBeat || 60; return since < b ? Math.floor(since / b * 3) : Math.min(6, 3 + Math.floor((since - b) / 60)); };
 export function addPop(x, y, item, n) { R.pops.push({ x: x + 0.5, y: y + 0.2, item, n, t: 0 }); }
 // Tool feedback: soil puffs and clods for the hoe, a splash ring and droplets for the jug, chips for the axe,
 // sparks and grit for the pick. Reduced motion keeps a single short ring and no flying particles.
@@ -279,7 +307,7 @@ export function addPop(x, y, item, n) { R.pops.push({ x: x + 0.5, y: y + 0.2, it
 export function addFx(kind, x, y, delay = 0) {
   if (delay > 0) { (R.fxQueue || (R.fxQueue = [])).push({ kind, x, y, at: R.tnow + delay }); return; }
   const cx = x + 0.5, cy = y + 0.62, P = R.particles;
-  if (kind === 'water' || kind === 'dirt') P.push({ ring: true, x: cx, y: cy, life: 22, max: 22, col: kind === 'water' ? '#d8f0ff' : '#c8a87a' });
+  if (kind === 'water' || kind === 'dirt') P.push({ ring: true, x: cx, y: cy, vx: 0, vy: 0, life: 22, max: 22, col: kind === 'water' ? '#d8f0ff' : '#c8a87a' });
   if (R.reduced) return;
   const spec = { dirt: [['#6a4a2e', '#8a6a48', '#4a3422'], 9, 0.07, 0.065], water: [['#bfe4fa', '#8cc8ec', '#ffffff'], 10, 0.05, 0.07], chip: [['#d8b07a', '#a87a48', '#f0d8a8'], 8, 0.08, 0.07], spark: [['#ffffff', '#ffe6a0', '#c8c4ba'], 9, 0.06, 0.09] }[kind] || [['#fff'], 6, 0.06, 0.06];
   const [cols, n, s, v] = spec;
@@ -300,7 +328,8 @@ export function draw(gm, ui) {
   const S = gm.S, ctx = R.ctx, ts = R.ts, u = R.u, dpr = R.dpr;
   // Animation runs on the sim's pausable tick (W4-S2-04); captures can pin it (act('clock', ms)).
   const now = animNow(gm), wall = performance.now();
-  const dt = R.lastT == null ? 1 : Math.max(0, Math.min(3, (now - R.lastT) / 16.67)); R.lastT = now;
+  const fe = R.lastFeel = feelAt(now), q = Math.max(1, Math.round(u / 32)); // art px
+  const dt = fe.stop ? 0 : R.lastT == null ? 1 : Math.max(0, Math.min(3, (now - R.lastT) / 16.67)); R.lastT = now;
   R.frames++;
   if (PA.SIZES) PA.SIZES.u = u;
   const sea = sim.season(S);
@@ -309,7 +338,7 @@ export function draw(gm, ui) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = P.forest; ctx.fillRect(0, 0, R.canvas.width, R.canvas.height);
   const sx0 = Math.floor(cam.x), sy0 = Math.floor(cam.y), sx1 = Math.ceil(cam.x + R.cssW / ts), sy1 = Math.ceil(cam.y + R.cssH / ts);
-  const ox = -cam.x * u, oy = -cam.y * u;
+  const ox = -cam.x * u + fe.kick[0] * q, oy = -cam.y * u + fe.kick[1] * q;
   // Painted art arriving: rebake once things settle (not once per image).
   // Only textures and this chapter's buildings live in the baked chunks; other images need no rebake.
   if (ART.dirty && (ART.pending === 0 || wall - R.artFlushT > 600)) {
@@ -344,7 +373,12 @@ export function draw(gm, ui) {
   const snow = S.weather === 'snow';
   R.lastTreeArt = new Set(); // test hook: tree sprite names drawn this frame (W3-S2-05)
   R.lastTroughState = null;
-  for (const [k, o] of Object.entries(S.objs)) { const [x, y] = k.split(',').map(Number); if (inView(x, y)) list.push(objEntry(ctx, o, x, y, P, u, pl, snow, S, now)); }
+  for (const [k, o] of Object.entries(S.objs)) {
+    const [x, y] = k.split(',').map(Number); if (!inView(x, y)) continue;
+    const e = objEntry(ctx, o, x, y, P, u, pl, snow, S, now), sx = fe.shake[k];
+    if (e && sx) { const d0 = e.d; e.d = () => { ctx.translate(sx * q, 0); d0(); ctx.translate(-sx * q, 0); }; }
+    list.push(e);
+  }
   for (const f of gm.world.fixed) if (f.t !== 'yard' && inView(f.x, f.y)) list.push(objEntry(ctx, f, f.x, f.y, P, u, pl, snow, S, now));
   // W2-S4-02: First harvest open and crops in the pack: a small gold glint over the shipping bin's lid.
   R.lastBinGlint = null;
@@ -426,7 +460,9 @@ export function draw(gm, ui) {
   R.lastRipeDithered = 0;
   for (const [k, c] of Object.entries(S.crops)) {
     const [x, y] = k.split(',').map(Number); if (!inView(x, y)) continue;
+    const by = (fe.bounce[k] || 0) * q;
     list.push({ y: y + 0.9, d: () => {
+      if (by) ctx.translate(0, by);
       const st = sim.cropStage(c), sp = PA.cropSprite(c.id, st, u);
       // Exempt stage-4 ripe crops from seeThrough() dithering so harvestable produce always reads solid and crisp.
       const front = y + 0.9 > pl.y && y < pl.y + 1.2 && Math.abs(x + 0.5 - pl.x) < 0.8 && st === 3;
@@ -435,6 +471,7 @@ export function draw(gm, ui) {
       else if (sp) ctx.drawImage(sp.c, (x + 0.5) * u + sp.ox, (y + 0.86) * u + sp.oy); else ctx.drawImage(cropSprite(c.id, st, u), x * u, (y - 0.4) * u);
       ctx.globalAlpha = 1;
       if (st === 4) ripeBadge(ctx, x, y, u, now);
+      if (by) ctx.translate(0, -by);
     } });
   }
   for (const [k, id] of Object.entries(S.forage)) {
@@ -483,17 +520,25 @@ export function draw(gm, ui) {
   }
   const look = CHAPTERS[S.ch].look;
   list.push({ y: pl.y + 0.001, sh: [pl.x, pl.y, 0.3], d: () => {
-    const since = now >= R.useT ? now - R.useT : 1e9; // a use stamped on a different clock (captures pin it) counts as long ago
-    const frame = pxPeople && since < 300 ? 'use' + Math.min(4, Math.floor(since / 60)) : since < 110 ? 'use0' : since < 300 ? 'use1' : pl.moving && !R.reduced ? walkFrame(pl.walk / 7) : idleFrame(0);
+    // A use stamped on a different clock (captures pin it) counts as long ago; hit-stop holds the pose (W4-S2-03).
+    let since = now >= R.useT ? now - R.useT - fe.held : 1e9;
+    // Reduced motion: no swing, but a crisp 180 ms static impact pose confirms the action.
+    const still = R.reduced && since < 180;
+    if (still) since = (R.useBeat || 60) + 1;
+    const end = (R.useBeat || 60) + 240, uf = useFrame(since);
+    const frame = pxPeople && since < end - 120 ? 'use' + Math.min(4, uf) : since < 110 ? 'use0' : since < 300 ? 'use1' : pl.moving && !R.reduced ? walkFrame(pl.walk / 7) : idleFrame(0);
     const sp = PA.personSprite('player' + S.ch, look, pl.face, frame, u);
-    const swing = since < (PX.on ? 420 : 300) && !R.reduced && sim.selected(S); // pixel style: two settle frames after the swing
-    const behind = pl.face === 'up' || (PX.on && pl.face === 'down' && since < 120); // facing down, the wind-up is raised behind the head
+    const swing = since < (PX.on ? end : 300) && (!R.reduced || still) && sim.selected(S); // pixel style: two settle frames after the swing
+    const behind = pl.face === 'up' || (PX.on && pl.face === 'down' && uf < 2); // facing down, the wind-up is raised behind the head
+    R.lastPose = still ? { frame, still: true } : null;
+    if (fe.bump) ctx.translate(fe.bump * q, 0);
     if (swing && behind) toolSwing(ctx, S, pl, since, u);
-    if (sp && PX.on && swing && since < 300) pxCrouch(ctx, sp.c, pl.x * u + sp.ox, pl.y * u + sp.oy, SWING_BODY[Math.min(4, Math.floor(since / 60))]);
+    if (sp && PX.on && swing && !still && since < end - 120) pxCrouch(ctx, sp.c, pl.x * u + sp.ox, pl.y * u + sp.oy, SWING_BODY[Math.min(4, uf)]);
     else if (sp) ctx.drawImage(sp.c, pl.x * u + sp.ox, pl.y * u + sp.oy);
     if (sp) R.playerSprite = { c: sp.c, x: pl.x * u + sp.ox, y: pl.y * u + sp.oy };
     else ctx.drawImage(personSprite('player' + S.ch, look, pl.face, pl.moving && !R.reduced ? (Math.floor(pl.walk / 8) % 2) : 0, u), (pl.x - 0.5) * u, (pl.y - 1.5) * u);
     if (swing && !behind) toolSwing(ctx, S, pl, since, u);
+    if (fe.bump) ctx.translate(-fe.bump * q, 0);
   } });
   if (R.bench) benchActors(list, ctx, cam, u, now);
   // Shadows first (under everything in the sorted layer), then the layer.
@@ -548,6 +593,11 @@ export function draw(gm, ui) {
     }
   }
   for (const it of list) it.d();
+  R.lastFlash = null;
+  if (fe.flash) { // reduced motion: a one-frame #FFF8D0 inner bracket on the tile the action landed on
+    const [fx, fy] = R.lastFlash = fe.flash, x0 = fx * u + 2 * q, y0 = fy * u + 2 * q, w = u - 4 * q;
+    ctx.fillStyle = '#FFF8D0'; ctx.fillRect(x0, y0, w, q); ctx.fillRect(x0, y0 + w - q, w, q); ctx.fillRect(x0, y0, q, w); ctx.fillRect(x0 + w - q, y0, q, w);
+  }
   if (R.lastMisfireX) drawMisfireX(ctx, R.lastMisfireX[0], R.lastMisfireX[1], u);
   // X-ray: a player hidden behind a building shows through as a faint copy (the Stardew / SNES convention).
   if (R.playerHidden && R.playerSprite) { const p0 = R.playerSprite; seeThrough(ctx, p0.c, p0.x, p0.y); }
@@ -608,7 +658,10 @@ export function draw(gm, ui) {
   // Fishing line.
   if (S.fishing) {
     const f = S.fishing;
-    const bx = (f.x + 0.5) * u, by = (f.y + 0.5) * u + (f.phase === 'bite' ? u * 0.12 : Math.sin(now / 300) * u * 0.04);
+    // A bite plunges the bobber 5 art px, then it rides 2 art px down until the strike (W4-S2-03).
+    const sb = R.biteAt != null && now >= R.biteAt ? now - R.biteAt : 1e9, dip = f.phase === 'bite' ? (sb < 50 ? 5 : 2) * q : 0;
+    R.lastBobber = { phase: f.phase, dip: dip / q };
+    const bx = (f.x + 0.5) * u, by = (f.y + 0.5) * u + (f.phase === 'bite' ? dip : Math.sin(now / 300) * u * 0.04);
     ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(1, u * 0.025);
     ctx.beginPath(); ctx.moveTo(pl.x * u + u * 0.25, (pl.y - 1.0) * u); ctx.quadraticCurveTo((pl.x * u + bx) / 2, Math.min(by, pl.y * u) - u * 0.6, bx, by); ctx.stroke();
     ctx.fillStyle = '#e03a3a'; ctx.beginPath(); ctx.arc(bx, by, u * 0.1, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(bx - u * 0.1, by - u * 0.02, u * 0.2, u * 0.04);
@@ -622,7 +675,7 @@ export function draw(gm, ui) {
   if (R.bench && R.bench.particles) while (R.particles.length < R.bench.particles) R.particles.push({ x: cam.x + Math.random() * R.cssW / R.ts, y: cam.y + Math.random() * R.cssH / R.ts, vx: (Math.random() - 0.5) * 0.02, vy: -0.01, life: 60, max: 60, col: '#ffffff', s: 0.12, dust: true });
   drawParticles(ctx, u, dt);
   if (R.reduced) for (const k of Object.keys(gm.world.special)) { if (gm.world.special[k] === 'cold') continue; const [x, y] = k.split(',').map(Number); ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.ellipse((x + 0.5) * u, (y - 0.1) * u, u * 0.35, u * 0.25, 0, 0, 7); ctx.fill(); }
-  R.pops = R.pops.filter((p) => (p.t += dt) < 50);
+  R.pops = R.pops.filter((p) => (p.t += dt) < 50); // dt is 0 through a hit-stop
   for (const p of R.pops) {
     const a = Math.min(1, (50 - p.t) / 15);
     const k = Math.min(1, p.t / 16), hop = R.reduced ? 0.5 : (p.t < 16 ? Math.sin(k * Math.PI) * 0.7 + k * 0.45 : 0.45 + (p.t - 16) * 0.012);
@@ -755,7 +808,7 @@ function pxCrouch(ctx, c, x, y, dy) {
   ctx.drawImage(c, 0, 0, c.width, cut, x, y + dy, c.width, cut);
 }
 function pxToolSwing(ctx, it, pl, since, u, iconId = it.id) {
-  const f = Math.max(0, Math.min(6, Math.floor(since / 60))), [dx, dy, ang] = SWING[f];
+  const f = Math.max(0, useFrame(since)), [dx, dy, ang] = SWING[f];
   const side = pl.face === 'left' ? -1 : 1, s = u;
   const ic = PA.iconSprite(iconId, s) || iconCanvas(iconId, s);
   const down = pl.face === 'down', up = pl.face === 'up';
