@@ -572,16 +572,17 @@ export function draw(gm, ui) {
   } });
   // The pixel style's atlases have a 6-step walk, a 5-frame tool swing and a 2-frame idle breath.
   const pxPeople = PX.on && !!PA.pxPeople();
+  // `t` counts frames of the 4-frame stride; the 6-step pixel walk plays the same cycle.
   const walkFrame = (t) => 'walk' + (Math.floor(pxPeople ? t * 1.5 : t) % (pxPeople ? 6 : 4));
-  const idleFrame = (seed) => (pxPeople && !R.reduced && Math.floor(now / 650 + seed) % 2 ? 'idle1' : 'idle');
+  const idleFrame = (seed, breath = 650) => (pxPeople && !R.reduced && Math.floor(now / breath + seed) % 2 ? 'idle1' : 'idle');
   for (const [id, n] of Object.entries(S.npcs)) {
     if (n.hidden || !inView(Math.floor(n.x), Math.floor(n.y))) continue;
-    const p = PEOPLE[id];
+    const p = PEOPLE[id], [step, breath] = gaitOf(id), face = n.face || 'down';
     list.push({ y: n.y, sh: [n.x, n.y, 0.3], d: () => {
       const moving = n.moving && !R.reduced;
-      const sp = PA.personSprite(id, p.look, n.face || 'down', moving ? walkFrame(now / 140) : idleFrame(n.x * 0.7), u);
+      const sp = PA.personSprite(id, p.look, face, moving ? walkFrame(now / step) : idleFrame(n.x * 0.7, breath), u);
       if (sp) ctx.drawImage(sp.c, n.x * u + sp.ox, n.y * u + sp.oy);
-      else ctx.drawImage(personSprite(id, p.look, n.face || 'down', moving ? (Math.floor(now / 160) % 2) : 0, u), (n.x - 0.5) * u, (n.y - 1.5) * u);
+      else ctx.drawImage(personSprite(id, p.look, face, moving ? (Math.floor(now / step) % 2) : 0, u), (n.x - 0.5) * u, (n.y - 1.5) * u);
     } });
   }
   if (PX.on && pxPeople && S.ch > 1) for (const w of townsfolk(gm, now)) {
@@ -600,12 +601,16 @@ export function draw(gm, ui) {
     if (still) since = beat + 1;
     const acting = R.reduced ? still : since < end, uf = useFrame(since), rest = since < beat ? 0 : since < beat + 100 ? 1 : 2;
     const fishing = S.fishing || (acting && prof === 'fish');
-    let frame = pl.moving && !R.reduced ? walkFrame(pl.walk / (A.st === 'FATIGUED_WALK' ? 10 : 7)) : idleFrame(0);
+    // W4-S1-03: the chapter's steward sets the stride and the breath; a tired walk is 0.7x the cadence.
+    const G = GAIT[S.ch] || GAIT[1];
+    let frame = pl.moving && !R.reduced ? walkFrame(pl.walk * TICK_MS / G[0] / (A.st === 'FATIGUED_WALK' ? 10 / 7 : 1)) : idleFrame(0, G[1]);
     if (!pxPeople) { if (acting || fishing) frame = since < 110 && prof === 'strike' ? 'use0' : 'use1'; }
     else if (fishing) frame = A.st === 'FISH_WAIT' || (A.st === 'FISH_CAST' && rest === 2) ? 'use4' : A.st === 'FISH_BITE' ? 'use3' : ['use2', 'use3', 'use4'][A.st === 'FISH_REEL' ? [1, 0, 2][rest] : rest];
     else if (acting) frame = prof === 'strike' ? (uf < 5 ? 'use' + uf : frame)
       : prof === 'reach' ? (rest === 2 ? frame : ['use4', 'use3'][rest]) : prof === 'pour' ? ['use4', 'use3', 'use3'][rest] : ['use2', 'use3', 'use4'][rest];
     const sp = PA.personSprite('player' + S.ch, look, pl.face, frame, u);
+    // A native Wave 3 sheet (Decision 94) blits its own use frames intact: no 62% slice, no body offset (CD-WF3-01).
+    R.nat = !!sp && sp.source === 'wave3-atlas';
     const tool = acting && prof !== 'reach' && prof !== 'fish' ? A.tool : null;
     const P = POSE[prof] && POSE[prof][prof === 'tiller' ? 0 : rest];
     const pose = P && [P[0], P[1], ((pl.face === 'down' ? P[3] : pl.face === 'up' ? P[4] : null) ?? P[2]) * Math.PI / 180];
@@ -618,7 +623,7 @@ export function draw(gm, ui) {
     if (fe.bump || shud) ctx.translate(fe.bump * q + shud, 0);
     if (tool && behind) toolSwing(ctx, S, pl, since, u, tool, pose);
     if (fishing && pl.face === 'up') R.rodTipPx = drawRod(ctx, pl, rodAngle(A, since, rest, now), u);
-    if (sp && PX.on && tool && prof === 'strike' && !still && uf < 5) pxCrouch(ctx, sp.c, pl.x * u + sp.ox, pl.y * u + sp.oy, SWING_BODY[Math.min(4, uf)]);
+    if (sp && PX.on && tool && prof === 'strike' && !still && uf < 5 && !R.nat) pxCrouch(ctx, sp.c, pl.x * u + sp.ox, pl.y * u + sp.oy, SWING_BODY[Math.min(4, uf)]);
     else if (sp) ctx.drawImage(sp.c, pl.x * u + sp.ox, pl.y * u + sp.oy);
     if (sp) R.playerSprite = { c: sp.c, x: pl.x * u + sp.ox, y: pl.y * u + sp.oy };
     else ctx.drawImage(personSprite('player' + S.ch, look, pl.face, pl.moving && !R.reduced ? (Math.floor(pl.walk / 8) % 2) : 0, u), (pl.x - 0.5) * u, (pl.y - 1.5) * u);
@@ -900,6 +905,12 @@ function drawBuildingCues(ctx, b, sp, u, S, cls, open) {
 }
 // gm.anim state -> motion profile (WF-4 contract §1): overhead strike (hoe, axe, pick), horizontal sweep (scythe),
 // the Ch 5-6 tiller push, forward pour (jug), a brisk reach (plant, harvest, forage, interact) and the rod.
+// W4-S1-03 (WF-4 contract §1): each chapter's steward walks and breathes at their own pace, [ms per frame of the
+// 4-frame stride, ms per idle breath]: Ada grounded, Caleb sturdy, Nora brisk, Ray wiry, June lively, Sam relaxed.
+const GAIT = [, [145, 720], [155, 760], [135, 660], [130, 620], [125, 600], [130, 650]];
+// Named people get one of three gaits, fixed by name: steady, brisk, stately.
+const NPC_GAIT = [[140, 700], [125, 620], [160, 820]];
+export const gaitOf = (id) => NPC_GAIT[noise(id.length, id.charCodeAt(0), 31) * 3 | 0];
 const ACT_PROFILE = { ACT_STRIKE: 'strike', ACT_SWEEP: 'sweep', ACT_TILLER: 'tiller', ACT_POUR: 'pour', ACT_PLANT_HARVEST: 'reach', FISH_CAST: 'fish', FISH_REEL: 'fish' };
 // Rod angle (deg) per fishing state: a wrist-flick cast (-42 -> +32 -> +18), held at +16 with a breath sway while
 // waiting, bent to +30 on the bite, and an upward front snap (-34) on the reel. Never an overhead strike (CD-WF4-01).
@@ -936,7 +947,7 @@ function toolSwing(ctx, S, pl, since, u, id, pose) {
   if (!id || !ITEMS[id] || ITEMS[id].kind !== 'tool') return;
   const iconId = itemIconId(id, S);
   R.lastSwingIcon = iconId;
-  if (PX.on) return pxToolSwing(ctx, pl, pose || SWING[Math.max(0, useFrame(since))], u, iconId, pose ? null : SWING_BODY[Math.max(0, useFrame(since))]);
+  if (PX.on) return pxToolSwing(ctx, pl, pose || SWING[Math.max(0, useFrame(since))], u, iconId, pose ? null : R.nat ? 0 : SWING_BODY[Math.max(0, useFrame(since))]);
   const t = Math.min(1, since / 260), e = t < 0.35 ? t / 0.35 : 1, side = pl.face === 'left' ? -1 : 1;
   const a = pose ? pose[2] * side : (-2.3 + e * 2.5) * side, s = u * 0.62;
   const hx = pl.x * u + (pl.face === 'left' ? -0.28 : pl.face === 'right' ? 0.28 : 0.18) * u, hy = (pl.y - 0.72 + (pl.face === 'up' ? -0.1 : 0)) * u;
@@ -2286,7 +2297,7 @@ function townsfolk(gm, now) {
       const woman = h(1) < 0.45, dress = woman && S.ch < 5;
       const hat = woman && S.ch <= 3 ? ['bonnet', 'none', 'scarf'][wn++ % 3] : F.hats[Math.floor(h(8) * F.hats.length)];
       const hatColor = hat !== 'none' && HAT_COL[hat] ? muteColor(HAT_COL[hat], 0.14, 0.42) : undefined;
-      list.push({ id: `folk${S.ch}-${i}`, x: 0, y: 0, y0: r[0] + 0.55 + h(3) * 0.3, x0: r[1] + 0.5, x1: r[2] + 0.5, off: h(2) * 2, speed: 1.3 + h(5) * 0.7, step: 0,
+      list.push({ id: `folk${S.ch}-${i}`, x: 0, y: 0, y0: r[0] + 0.55 + h(3) * 0.3, x0: r[1] + 0.5, x1: r[2] + 0.5, off: h(2) * 2, speed: 1.3 + h(5) * 0.7, step: 0, gait: [4.5, 5.2, 3.9][i % 3],
         look: { shirt: shirts[Math.floor(h(6) * shirts.length)], pants: pants[Math.floor(h(7) * pants.length)], hat, hatColor, hair: muteColor(HAIR[Math.floor(h(9) * HAIR.length)], 0.12, 0.35, 0.20, 0.75), skin: Math.floor(h(10) * 5), dress, ponytail: woman && S.ch >= 5, apron: dress && h(11) < 0.4 ? muteColor('#e8e0cc', 0.14, 0.42) : undefined, muted: true } });
     }
     R.folk = { key, list };
@@ -2303,7 +2314,7 @@ function townsfolk(gm, now) {
   const placed = [];
   for (const w of R.folk.list) {
     const len = w.x1 - w.x0, t = R.reduced ? w.off * len : (now / 1000) * w.speed + w.off * len, ph = ((t % (2 * len)) + 2 * len) % (2 * len);
-    w.x = w.x0 + (ph < len ? ph : 2 * len - ph); w.face = ph < len ? 'right' : 'left'; w.step = t * 4.5;
+    w.x = w.x0 + (ph < len ? ph : 2 * len - ph); w.face = ph < len ? 'right' : 'left'; w.step = t * w.gait;
     // Passers-by give way: within 1.8 tiles of the player or a neighbour they drift up to 1.4 tiles to the far side,
     // step cleanly around lamp posts, STREET_PROPS, TOWN_DECO, and fixed fund/sign props, and hide if still overlapping.
     w.y = w.y0; w.hide = false;
