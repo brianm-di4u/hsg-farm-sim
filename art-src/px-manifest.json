@@ -10,6 +10,11 @@
     "chars-ch6": {"origin": "wave3-atlas", "packer": "pack-chars-px.py", "prompts": "art-src/px-prompts/batch-12.md", "shipped_w": 1638, "shipped_h": 252, "cell": [42, 63], "per_dir": 13, "outline": "none", "key_holes": true, "actors": [{"id": "player6", "walk": "player6-walk.png", "tool": "player6-tool.png"}, {"id": "priya", "walk": "priya-walk.png"}, {"id": "marcus", "walk": "marcus-walk.png"}, {"id": "jo", "walk": "jo-walk.png"}]},
     "portraits": {"origin": "wave3-atlas", "packer": "pack-chars-px.py", "prompts": "art-src/px-prompts/batch-12.md", "shipped_w": 288, "shipped_h": 256, "cell": [48, 64], "grid": [6, 4], "outline": "none", "key_holes": true, "sources": ["portraits-ch1.png", "portraits-ch2.png", "portraits-ch3.png", "portraits-ch4.png", "portraits-ch5.png", "portraits-ch6.png"]}
   },
+  "strip_parents_notes": "Pack-time parents of the derived variant strips (W3-S5-04-R2, Owner Decision 153): packed like any px-gen sprite but written to art-src/px-parents/ (committed, never shipped); tools/pack-px.py STRIPS reads them there.",
+  "strip_parents": {
+    "deco-bush": {"file": "art-src/px-parents/deco-bush.png", "origin": "px-gen", "packer": "pack-px.py", "width_tiles": 0.9, "target_w": 29, "packed_w": 31, "packed_h": 26, "outline": "selout", "key_holes": true, "feeds": ["bush-v", "bush-v-snow"]},
+    "deco-rocks": {"file": "art-src/px-parents/deco-rocks.png", "origin": "px-gen", "packer": "pack-px.py", "width_tiles": 0.9, "target_w": 29, "packed_w": 31, "packed_h": 18, "outline": "selout", "key_holes": true, "feeds": ["rock-v"]}
+  },
   "assets": {
     "animal-cow": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1.55, "target_w": 50, "shipped_w": 52, "shipped_h": 33, "outline": "selout", "key_holes": false},
     "animal-goat": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1.05, "target_w": 34, "shipped_w": 36, "shipped_h": 32, "outline": "selout", "key_holes": false},
@@ -102,7 +107,6 @@
     "crystal": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 0.78, "target_w": 25, "shipped_w": 27, "shipped_h": 32, "outline": "selout", "key_holes": true},
     "deco-barrels": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1.1, "target_w": 35, "shipped_w": 37, "shipped_h": 24, "outline": "selout", "key_holes": true},
     "deco-beehives": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1.2, "target_w": 38, "shipped_w": 40, "shipped_h": 27, "outline": "selout", "key_holes": true},
-    "deco-bush": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 0.9, "target_w": 29, "shipped_w": 31, "shipped_h": 26, "outline": "selout", "key_holes": true, "extra": true},
     "deco-greenhouse": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 2.6, "target_w": 83, "shipped_w": 85, "shipped_h": 52, "outline": "selout", "key_holes": true},
     "deco-haybale": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1.2, "target_w": 38, "shipped_w": 40, "shipped_h": 29, "outline": "selout", "key_holes": true},
     "deco-haystack": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1.3, "target_w": 42, "shipped_w": 44, "shipped_h": 44, "outline": "selout", "key_holes": true},
@@ -111,7 +115,6 @@
     "deco-pump": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 0.9, "target_w": 29, "shipped_w": 31, "shipped_h": 40, "outline": "selout", "key_holes": true},
     "deco-raisedbeds": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1.9, "target_w": 61, "shipped_w": 63, "shipped_h": 26, "outline": "selout", "key_holes": true},
     "deco-reeds": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 0.75, "target_w": 24, "shipped_w": 26, "shipped_h": 30, "outline": "selout", "key_holes": true, "extra": true},
-    "deco-rocks": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 0.9, "target_w": 29, "shipped_w": 31, "shipped_h": 18, "outline": "selout", "key_holes": true, "extra": true},
     "deco-scarecrow": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1.1, "target_w": 35, "shipped_w": 37, "shipped_h": 51, "outline": "selout", "key_holes": true},
     "deco-stump": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 0.8, "target_w": 26, "shipped_w": 28, "shipped_h": 22, "outline": "selout", "key_holes": true, "extra": true},
     "deco-tractor": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 2.4, "target_w": 77, "shipped_w": 79, "shipped_h": 49, "outline": "selout", "key_holes": true},

@@ -11,7 +11,8 @@ of the same source; an "overlay" record composites a second packed source on top
 
 Derived sprites (W3-S4-04): STRIPS (rock-v, tuft-v, tuft-v-snow, bush-v) and BLD_REMAPS (bld-house6/house2/
 ranchhouse -b and -c, with -snow) are made from the packed T=32 parents, so they need no raw sources. They are rebuilt
-after any pack that touches a parent, or alone with --derived.
+after any pack that touches a parent, or alone with --derived. The two parents nothing draws at runtime (deco-rocks,
+deco-bush) are kept packed in art-src/px-parents/, not in assets/px/32/ (W3-S5-04-R2, Owner Decision 153).
 
 Single tier (CD-WF3-04, W3-S4-02): T=32 is the only shipped tier. The 16/ and 24/ diagnostic tiers are retired, so
 --tile accepts only 32, and the runtime manifest and inline.json keep only the "32" key.
@@ -65,7 +66,7 @@ SKIP = ('chars-',)
 # archived painted set or art.json.
 RETIRED = {'icon-seedsack', 'prop-bench', 'prop-pump', 'street-car26b',
            # W2-B19-hotfix: farm dressing W2-P-N02 stopped scattering, and two icons no item uses. deco-rocks and
-           # deco-bush stay: STRIPS builds rock-v / bush-v from their packed PNGs (the only copies at T=32).
+           # deco-bush stay as STRIP_PARENTS (below): STRIPS builds rock-v / bush-v from their packed PNGs.
            'deco-barrow', 'deco-flowers', 'deco-milkcans', 'deco-plow', 'deco-rowboat', 'icon-basket', 'icon-key'}
 TIERS = (32,)  # the only shipped pixel tier (CD-WF3-04)
 # Inventory icons (W3-P-N02, CD-WF3-05): packed for the UI, never at world-drop or overlay widths from
@@ -424,8 +425,19 @@ def strip(cells):
     return out, cw, chh
 
 
+# Strip parents (W3-S5-04-R2, Owner Decision 153): packed like any px-gen sprite, but nothing draws them at runtime,
+# so their packed PNGs live in art-src/px-parents/ (committed, never shipped; px-manifest "strip_parents") and the
+# STRIPS cells read them there. They never enter assets/px/32/ or the runtime manifest.
+PARENTS_DIR = os.path.join(GAME, 'art-src', 'px-parents')
+STRIP_PARENTS = {'deco-rocks', 'deco-bush'}
+
+
+def packed_path(out_dir, name):
+    return os.path.join(PARENTS_DIR if name in STRIP_PARENTS else out_dir, name + '.png')
+
+
 def load_packed(out_dir, name):
-    return np.asarray(Image.open(os.path.join(out_dir, name + '.png')).convert('RGBA')).copy()
+    return np.asarray(Image.open(packed_path(out_dir, name)).convert('RGBA')).copy()
 
 
 def make_derived(T, out_dir, mt):
@@ -479,7 +491,7 @@ def load_px_manifest():
         return None
     with open(path, encoding='utf-8') as f:
         data = json.load(f)
-    return data.get('assets', {})
+    return {**data.get('assets', {}), **data.get('strip_parents', {})}
 
 
 def default_key_holes(name, rec):
@@ -677,6 +689,12 @@ def main():
                 out = cap_saturation(out, SAT_CAPS[name])
             if rec and rec.get('overlay'):
                 out = overlay_on(out, rec['overlay'], man, o)
+        if name in STRIP_PARENTS:  # pack-time only: art-src/px-parents/, never shipped or listed in the runtime manifest
+            os.makedirs(PARENTS_DIR, exist_ok=True)
+            PZ.save_png(out, packed_path(out_dir, name))
+            mt.pop(name, None)
+            done += 1
+            continue
         PZ.save_png(out, os.path.join(out_dir, name + '.png'))
         mt[name] = {'file': f'px/{T}/{name}.png', 'w': int(out.shape[1]), 'h': int(out.shape[0])}
         done += 1

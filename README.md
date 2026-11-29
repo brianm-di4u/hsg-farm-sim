@@ -46,6 +46,10 @@ python -I tools/pack-px.py --tile 32 --only vista-1   # safely repacks one paint
   sources in `art-src/px-gen/chars/` (git-ignored; prompts in `art-src/px-prompts/batch-12.md`), per their
   `wave3-atlas` records in `art-src/px-manifest.json`. It refuses, writing nothing, when a recorded source is missing.
   Records under `pending` are sheets whose sources are not all made yet; they ship once packed and moved into `assets`.
+- **Strip parents (Owner Decision 153):** `deco-rocks` and `deco-bush` are packed but never drawn at runtime; they are
+  only cells of the derived `rock-v`, `bush-v` and `bush-v-snow` strips. Their packed PNGs live in `art-src/px-parents/`
+  (committed, not shipped; records under `strip_parents` in `art-src/px-manifest.json`), and `pack-px.py` reads them
+  there when it rebuilds the strips (`--derived`).
 
 Design docs: `PRD.md`, `MECHANICS.md`, `DEV-PLAN.md`, `REPORT.md`, `VISUAL-PLAN-PX.md` and `VISUAL-REPORT.md`
 (the pixel-art campaign, its scores and the judge's backlog), and `reviews/` (the review-loop protocol, rubric

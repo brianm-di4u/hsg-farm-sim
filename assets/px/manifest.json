@@ -768,11 +768,6 @@
    "h": 27,
    "w": 40
   },
-  "deco-bush": {
-   "file": "px/32/deco-bush.png",
-   "h": 26,
-   "w": 31
-  },
   "deco-greenhouse": {
    "file": "px/32/deco-greenhouse.png",
    "h": 52,
@@ -812,11 +807,6 @@
    "file": "px/32/deco-reeds.png",
    "h": 30,
    "w": 26
-  },
-  "deco-rocks": {
-   "file": "px/32/deco-rocks.png",
-   "h": 18,
-   "w": 31
   },
   "deco-scarecrow": {
    "file": "px/32/deco-scarecrow.png",
