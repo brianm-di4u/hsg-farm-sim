@@ -330,9 +330,13 @@ const SOUNDS = {
   nope: (g, t) => tone(g, 160, 0.15, 'square', 0.08, -40, 0, t),
   talk: (g, t) => tone(g, 500 + g.rng() * 120, 0.06, 'triangle', 0.08, 0, 0, t),
   gift: (g, t) => { tone(g, 660, 0.1, 'sine', 0.15, 0, 0, t); tone(g, 880, 0.16, 'sine', 0.15, 0, 0.1, t); },
-  quest: (g, t) => { [523, 659, 784, 1047].forEach((f, i) => tone(g, f, 0.16, 'triangle', 0.16, 0, i * 0.09, t)); },
-  sleep: (g, t) => { [392, 330, 262].forEach((f, i) => tone(g, f, 0.3, 'sine', 0.12, 0, i * 0.2, t)); },
-  era: (g, t) => { [262, 330, 392, 523, 659].forEach((f, i) => tone(g, f, 0.5, 'sine', 0.12, 0, i * 0.18, t)); },
+  // W4-S5-03: milestone stingers voiced in the chapter's palette (`ch` overrides it: the era turn speaks the new era).
+  quest: (g, t, ch) => stinger(g, t, 'quest', ch),
+  sleep: (g, t, ch) => stinger(g, t, 'sleep', ch),
+  era: (g, t, ch) => stinger(g, t, 'era', ch),
+  goals: (g, t, ch) => stinger(g, t, 'goals', ch),
+  heart: (g, t, ch) => stinger(g, t, 'heart', ch),
+  finale: (g, t) => stinger(g, t, 'finale', 6),
   // W4-S5-02: the UI speaks in the chapter's frame material (ui.js MATERIAL), one voice per verb. 'click' is ui_tap.
   click: (g, t) => uiVoice(g, t, 'tap'),
   ui_tap: (g, t) => uiVoice(g, t, 'tap'),
@@ -379,6 +383,39 @@ function uiVoice(g, t, verb, slot = 0) {
   else if (verb === 'refuse') hit(0.89, 0.07, v * 0.8);
 }
 export function setEra(ch) { A.era = ch; }
+// Stinger palettes per era: [root Hz, chord (semitones), wave, low-pass Hz (0 = none), overtone ratio, overtone gain, tremolo Hz].
+const ERA_ST = [0,
+  [146.8, [0, 7, 12, 19, 24], 'triangle', 0, 2, 0.3, 0], // 1807 open-fifth folk pluck (D)
+  [196, [0, 4, 7, 12, 16], 'triangle', 0, 3, 0.12, 0], // 1871 Americana triad (G)
+  [174.6, [0, 4, 7, 12, 16], 'sawtooth', 1200, 2.76, 0.22, 0], // 1886 parlor brass under a bell partial (F)
+  [155.6, [0, 4, 9, 11, 16], 'triangle', 2400, 2, 0.15, 0], // 1931 warm maj6/7 Deco chord (Eb)
+  [261.6, [0, 4, 7, 11, 14], 'sine', 0, 4, 0.2, 5.5], // 1955 vibraphone shimmer (C maj9, 5.5 Hz tremolo)
+  [220, [0, 4, 7, 12, 16, 19], 'triangle', 0, 2, 0.35, 0], // 2026 bright open major (A)
+];
+export const ERA_STING_S = 1.8; // the era stinger and the era wipe (main.js startWipe) share this length
+// One stinger note in an era voice: attack `at`, exponential release to t + d.
+function sting(g, t, f, d, v, E, at = 0.006) {
+  const c = g.ctx, o = c.createOscillator(), gn = c.createGain();
+  let dst = g.sfxBus;
+  if (E[3]) { const lp = c.createBiquadFilter(); lp.frequency.value = E[3]; lp.connect(dst); dst = lp; }
+  if (E[6]) { const tg = c.createGain(), l = c.createOscillator(), lg = c.createGain(); tg.gain.value = 0.75; l.frequency.value = E[6]; lg.gain.value = 0.25; l.connect(lg); lg.connect(tg.gain); tg.connect(dst); dst = tg; l.start(t); l.stop(t + d + 0.02); }
+  o.type = E[2]; o.frequency.value = f;
+  gn.gain.setValueAtTime(0.0001, t); gn.gain.linearRampToValueAtTime(v, t + at); gn.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(gn); gn.connect(dst); o.start(t); o.stop(t + d + 0.02);
+  if (E[4]) tone(g, f * E[4], d * 0.45, 'sine', v * E[5], 0, 0, t);
+}
+// quest 0.87 s rising; sleep 1.0 s falling; heart 0.93 s two-note lift; goals waits out the quest arpeggio (0.45 s), then
+// runs up into a held chord (ends 1.71 s); era swells every chord tone to the wipe's midpoint (0.9 s) and is gone by
+// 1.76 s; finale is a IV-V-I cadence in the 2026 voice, the I held to 1.76 s (CD-WF4-06: stingers stay <= 1.8 s).
+function stinger(g, t, verb, ch) {
+  const E = ERA_ST[ch] || ERA_ST[A.era] || ERA_ST[1], C = E[1], L = C.length, n = (i) => E[0] * 2 ** (C[i % L] / 12 + Math.floor(i / L));
+  if (verb === 'quest') for (let i = 0; i < 4; i++) sting(g, t + i * 0.09, n(i + 1), 0.6, 0.13, E);
+  else if (verb === 'sleep') [3, 2, 0].forEach((k, i) => sting(g, t + i * 0.2, n(k), 0.6, 0.1, E, 0.03));
+  else if (verb === 'heart') { sting(g, t, n(L + 1), 0.8, 0.09, E); sting(g, t + 0.13, n(L + 2), 0.8, 0.09, E); }
+  else if (verb === 'goals') { for (let i = 0; i < 3; i++) sting(g, t + 0.45 + i * 0.07, n(i + 2), 0.3, 0.1, E); for (let i = 0; i < 4; i++) sting(g, t + 0.66, n(i), 1.05, 0.07, E, 0.02); }
+  else if (verb === 'era') C.forEach((_, i) => sting(g, t + i * 0.12, n(i), 1.76 - i * 0.12, 0.075, E, Math.max(0.006, 0.9 - i * 0.12)));
+  else [[5, 9, 12], [7, 11, 14], [0, 4, 7, 12]].forEach((tri, k) => tri.forEach((s) => sting(g, t + k * 0.4, E[0] * 2 ** (s / 12), k < 2 ? 0.5 : 0.96, 0.075, E, 0.015)));
+}
 // One footfall: a band of noise (pink for soft ground) plus an optional hollow thump, each jittered +/-10%.
 function step(g, t, f, q, dur, vol, thump, pink) {
   const j = () => 0.9 + g.rng() * 0.2;
@@ -710,7 +747,7 @@ export async function audioRender(name, seconds, wantWav = false, opts) {
     cues = [{ id, at: 0.02 }];
   }
 
-  const defaultSecs = kind === 'ambience' ? 30 : kind === 'mix' ? 4 : (cues[0]?.id === 'era' ? 1.8 : cues[0]?.id === 'sleep' ? 1.2 : 1.0);
+  const defaultSecs = kind === 'ambience' ? 30 : kind === 'mix' ? 4 : ({ era: ERA_STING_S, finale: ERA_STING_S, goals: ERA_STING_S, sleep: 1.2 }[cues[0]?.id] || 1.0);
   const dur = Math.max(0.25, Number(seconds) > 0 ? Number(seconds) : defaultSecs);
   const frames = Math.ceil(rate * dur);
   const oc = new OC(2, frames, rate);

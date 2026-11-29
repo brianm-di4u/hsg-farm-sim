@@ -5,7 +5,7 @@ import { hash } from './sim/rng.js';
 import * as save from './sim/save.js';
 import * as scene from './render/scene.js';
 import * as ui from './ui.js';
-import { play, setEra, unlock, setVolume, setAmbience, setAmbVol, setModalDuck, ambienceState, suspend as suspendAudio, resume as resumeAudio, contextState as audioContextState, audioState, audioList, audioRender } from './audio.js';
+import { play, ERA_STING_S, setEra, unlock, setVolume, setAmbience, setAmbVol, setModalDuck, ambienceState, suspend as suspendAudio, resume as resumeAudio, contextState as audioContextState, audioState, audioList, audioRender } from './audio.js';
 import { artCacheSize, clearArt } from './render/art.js';
 import { FONT_FAMILIES, PIXEL_FONT_LOADS, UI_THEME } from './render/palette.js';
 import { ART, want, allNames } from './render/assets.js';
@@ -280,7 +280,7 @@ function doTurn() {
   const from = gm.S.ch;
   const r = sim.turnEra(gm);
   if (!r) return;
-  play('era');
+  play(r.to == null ? 'finale' : 'era', r.to); // W4-S5-03: the turn speaks in the new era's voice; the last one plays the chronicle cadence
   if (r.to == null) {
     const S = gm.S;
     const st = S.stats || { shipped: 0, earned: 0, caught: 0, harvested: 0 };
@@ -315,7 +315,7 @@ function startWipe(from, to, done) {
   c.width = Math.round(c.clientWidth * scene.R.dpr) || window.innerWidth; c.height = Math.round(c.clientHeight * scene.R.dpr) || window.innerHeight;
   const a = document.createElement('canvas'); a.width = c.width; a.height = c.height; scene.vista(a.getContext('2d'), a.width, a.height, from);
   const b = document.createElement('canvas'); b.width = c.width; b.height = c.height; scene.vista(b.getContext('2d'), b.width, b.height, to);
-  app.fx.wipe = { t0: performance.now(), dur: 1800, a, b, c, done, from, to };
+  app.fx.wipe = { t0: performance.now(), dur: ERA_STING_S * 1000, a, b, c, done, from, to }; // the era stinger swells to the sweep's midpoint
 }
 function drawWipe(now) {
   const w = app.fx.wipe;
@@ -396,7 +396,7 @@ function drainEvents() {
       case 'sound': play(e.id === 'nope' && app.ui.modal ? 'ui_refuse' : e.id); break;
       case 'pop': scene.addPop(e.x, e.y, e.item, e.n, e.to); break;
       case 'card': queueModal(() => openModal('card', { kicker: 'History', title: e.title, facts: e.facts })); break;
-      case 'goals': ui.toast(e.ch === 6 ? 'Every goal is done! Sleep to finish the story.' : 'All five goals done! Go to bed to turn the era.', 'quest'); break;
+      case 'goals': play('goals'); ui.toast(e.ch === 6 ? 'Every goal is done! Sleep to finish the story.' : 'All five goals done! Go to bed to turn the era.', 'quest'); break;
       case 'slept': {
         play('sleep');
         const sum = e.summary;
@@ -407,7 +407,7 @@ function drainEvents() {
         break;
       }
       case 'chapter': theme(e.ch); break;
-      case 'heart': { const n = gm.S.npcs[e.npc]; if (n) scene.addHearts(n.x, n.y); break; }
+      case 'heart': { play('heart'); const n = gm.S.npcs[e.npc]; if (n) scene.addHearts(n.x, n.y); break; }
       case 'bite': { const f = gm.S.fishing; if (f) { scene.animNow(gm); scene.fishBite(f.x, f.y); } break; }
       default: break;
     }
