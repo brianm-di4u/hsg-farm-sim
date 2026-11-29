@@ -50,6 +50,11 @@ python -I tools/pack-px.py --tile 32 --only vista-1   # safely repacks one paint
   only cells of the derived `rock-v`, `bush-v` and `bush-v-snow` strips. Their packed PNGs live in `art-src/px-parents/`
   (committed, not shipped; records under `strip_parents` in `art-src/px-manifest.json`), and `pack-px.py` reads them
   there when it rebuilds the strips (`--derived`).
+- **Snow-day buildings (Owner Decision 150):** every `bld-*` sprite has a roof outline under `roof_outlines` in
+  `art-src/px-manifest.json` ("in" polygons minus "out" polygons for chimneys, gable faces, dormer fronts, towers and
+  signs; the `-b`/`-c` remaps use their parent's). `python -I tools/pack-px.py --snow [--only <names>]` rewrites the
+  `bld-*-snow` variants from the packed summer sprites with snow inside that outline only; the summer sprites are not
+  touched. Every pack that writes a snow variant uses the same outline and refuses a building without one.
 
 Design docs: `PRD.md`, `MECHANICS.md`, `DEV-PLAN.md`, `REPORT.md`, `VISUAL-PLAN-PX.md` and `VISUAL-REPORT.md`
 (the pixel-art campaign, its scores and the judge's backlog), and `reviews/` (the review-loop protocol, rubric

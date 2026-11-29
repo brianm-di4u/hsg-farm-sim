@@ -4,6 +4,8 @@
     python -I tools/pack-px.py [--tile 32] [--only name1,name2] [--group bld-] [--allow-painted-fallback]
     python -I tools/pack-px.py --derived      # only rebuild the derived variant strips and building remaps
     python -I tools/pack-px.py --patch-packed # seal HOLE_FILLS building holes and apply SAT_CAPS to the packed sprites
+    python -I tools/pack-px.py --snow [--only bld-barn,...]  # only rewrite the bld-*-snow variants from the packed
+                                              # summer sprites and their roof outlines (px-manifest "roof_outlines")
 
 World placeables (W3-S3-12, CD-WF3-05): prop-* entries in art-src/px-manifest.json with a "source" are packed from
 that painted source at their own world size (width_tiles / target_w), never shared with the bld-* or icon-* sprite
@@ -111,22 +113,74 @@ class A:  # the option bag pixelize.run() expects
 SNOW = np.array([[244, 247, 251], [216, 226, 238], [170, 186, 206]], np.uint8)
 
 
-def snow_variant(rgba, zone_frac=0.46):
-    """A building with snow on its roof: in the roof zone (the top 46% of the sprite, where the three-quarter view puts
-    the roof; a px-manifest 'snow_zone' overrides it for a sprite whose roof is shallower, W3-S3-01) every pixel that isn't outline-dark or a lit window takes one of three snow shades by its lightness,
-    and the first opaque pixel of each column (the ridge or eave line) is the brightest."""
+def point_in_poly(px, py, poly):
+    """Even-odd crossing test of the point (px, py) against a polygon [[x, y], ...]. tests/w3-b19.test.mjs runs the same
+    arithmetic in the same order, so both sides agree on every pixel."""
+    inside = False
+    j = len(poly) - 1
+    for i in range(len(poly)):
+        xi, yi = poly[i]
+        xj, yj = poly[j]
+        if (yi > py) != (yj > py) and px < (xj - xi) * (py - yi) / (yj - yi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def roof_mask(shape, outline):
+    """The declared roof outline (art-src/px-manifest.json "roof_outlines", W3-S2-05-R2) as a boolean mask: a pixel is
+    roof when its centre lies in any "in" polygon and in no "out" polygon (chimneys, gable faces, dormer fronts, towers,
+    signs). Vertices are in sprite pixels; the outline may run outside the silhouette, since only opaque pixels are
+    snowed."""
+    h, w = shape[:2]
+    m = np.zeros((h, w), bool)
+    for key, val in (('in', True), ('out', False)):  # every "out" is applied after every "in", so an out always wins
+        for poly in outline.get(key, []):
+            xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+            for y in range(max(0, int(min(ys))), min(h, int(np.ceil(max(ys))) + 1)):
+                for x in range(max(0, int(min(xs))), min(w, int(np.ceil(max(xs))) + 1)):
+                    if point_in_poly(x + 0.5, y + 0.5, poly):
+                        m[y, x] = val
+    return m
+
+
+def snow_variant(rgba, outline):
+    """A building with snow lying on its roof only (W3-S2-05-R2, Owner Decision 150): inside the sprite's declared roof
+    outline (roof_mask) every opaque pixel that isn't outline-dark takes one of three snow shades by its lightness. Walls, windows, chimneys, gable faces and signs outside the outline keep their summer pixels exactly, so
+    roofs and walls of the same material no longer frost together (the old top-46% band did, W2-B17)."""
     out = rgba.copy()
     h = rgba.shape[0]
     a = rgba[..., 3] > 0
-    lab = PZ.rgb_to_oklab(rgba[..., :3].reshape(-1, 3).astype(np.float64)).reshape(h, -1, 3)
-    L, chroma = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
-    warm = (lab[..., 1] > 0.02) & (lab[..., 2] > 0.06) & (chroma > 0.09) & (L > 0.55)  # lit windows stay
-    zone = np.zeros_like(a)
-    zone[: int(h * zone_frac)] = True
-    m = a & zone & (L > 0.22) & ~warm
+    L = PZ.rgb_to_oklab(rgba[..., :3].reshape(-1, 3).astype(np.float64)).reshape(h, -1, 3)[..., 0]
+    # No colour test for lit windows: terracotta and warm shingles matched it and stayed as red speckles in the snow.
+    # Dormer windows are kept by "out" polygons instead (tests/w3-b19.test.mjs checks every BUILDING_META window).
+    m = a & roof_mask(rgba.shape, outline) & (L > 0.22)
     shade = np.where(L > 0.62, 0, np.where(L > 0.42, 1, 2))
     out[m, :3] = SNOW[shade[m]]
     return out
+
+
+def load_roof_outlines():
+    with open(os.path.join(GAME, 'art-src', 'px-manifest.json'), encoding='utf-8') as f:
+        return json.load(f).get('roof_outlines', {})
+
+
+def roof_outline(name, outlines=None):
+    """The roof outline of a building sprite: its own, or its remap parent's (bld-house6-b -> bld-house6). None when
+    the sprite has none, which every snow writer treats as an error (no silent fallback to a band)."""
+    outlines = load_roof_outlines() if outlines is None else outlines
+    if name in outlines:
+        return outlines[name]
+    parent = BLD_REMAPS.get(name, (None,))[0]
+    return outlines.get(parent) if parent else None
+
+
+def snow_for(name, rgba, outlines=None):
+    o = roof_outline(name, outlines)
+    if o is None:
+        raise SystemExit(f'ERROR: {name} has no roof outline in art-src/px-manifest.json "roof_outlines" (W3-S2-05-R2); '
+                         'declare one before packing its snow variant.')
+    return snow_variant(rgba, o)
 
 
 # Sealed building holes (W3-S3-09, CD-WF3-06): the blanket key_holes=True pack punched see-through holes into solid
@@ -464,7 +518,7 @@ def make_derived(T, out_dir, mt):
         im = remap(load_packed(out_dir, parent), REMAPS[rule])
         PZ.save_png(im, os.path.join(out_dir, name + '.png'))
         mt[name] = {'file': f'px/{T}/{name}.png', 'w': int(im.shape[1]), 'h': int(im.shape[0])}
-        sv = snow_variant(im)
+        sv = snow_for(name, im)
         PZ.save_png(sv, os.path.join(out_dir, name + '-snow.png'))
         mt[name + '-snow'] = {'file': f'px/{T}/{name}-snow.png', 'w': int(sv.shape[1]), 'h': int(sv.shape[0])}
         n += 2
@@ -512,6 +566,8 @@ def main():
     ap.add_argument('--allow-painted-fallback', action='store_true',
                     help='Explicitly allow repacking a px-gen asset from retired art-src/painted/*.webp (requires --only)')
     ap.add_argument('--derived', action='store_true', help='Only rebuild the derived variant strips and building remaps')
+    ap.add_argument('--snow', action='store_true',
+                    help='Snow-only mode: rewrite every bld-*-snow (or --only names) from its packed summer sprite and its roof outline')
     ap.add_argument('--patch-packed', action='store_true',
                     help='Apply HOLE_FILLS and SAT_CAPS to the packed sprites in place (no raw sources), then rebuild snow variants and derived sprites')
     a = ap.parse_args()
@@ -540,11 +596,28 @@ def main():
         for name, mode in HOLE_FILLS.items():
             im = fill_holes(load_packed(out_dir, name), mode)
             PZ.save_png(im, os.path.join(out_dir, name + '.png'))
-            sv = snow_variant(im, (px_man.get(name) or {}).get('snow_zone', 0.46))
+            sv = snow_for(name, im)
             PZ.save_png(sv, os.path.join(out_dir, name + '-snow.png'))
         n = make_derived(T, out_dir, mt)
         json.dump(pm, open(pm_path, 'w', encoding='utf-8'), indent=1, sort_keys=True)
         print(json.dumps({'tile': T, 'sealed': len(HOLE_FILLS), 'capped': len(SAT_CAPS), 'derived': n}))
+        return 0
+    if a.snow:  # W3-S2-05-R2 (Owner Decision 150): no raw sources needed, the summer sprites are never touched
+        mt = pm.setdefault(str(T), {})
+        outlines = load_roof_outlines()
+        names = sorted(f[:-4] for f in os.listdir(out_dir) if f.startswith('bld-') and f.endswith('.png') and not f.endswith('-snow.png'))
+        if only:
+            names = [n for n in names if n in only]
+        missing = [n for n in names if roof_outline(n, outlines) is None]
+        if missing:
+            print(f'ERROR: no roof outline for {", ".join(missing)} (no files were modified).', file=sys.stderr)
+            return 1
+        for name in names:
+            sv = snow_for(name, load_packed(out_dir, name), outlines)
+            PZ.save_png(sv, os.path.join(out_dir, name + '-snow.png'))
+            mt[name + '-snow'] = {'file': f'px/{T}/{name}-snow.png', 'w': int(sv.shape[1]), 'h': int(sv.shape[0])}
+        json.dump(pm, open(pm_path, 'w', encoding='utf-8', newline='\n'), indent=1, sort_keys=True)
+        print(json.dumps({'tile': T, 'snow': len(names)}))
         return 0
     if a.derived:
         n = make_derived(T, out_dir, pm.setdefault(str(T), {}))
@@ -699,7 +772,7 @@ def main():
         mt[name] = {'file': f'px/{T}/{name}.png', 'w': int(out.shape[1]), 'h': int(out.shape[0])}
         done += 1
         if name.startswith('bld-'):  # the snow-day variant: snow lying on the roof (no pixel readback at runtime)
-            sv = snow_variant(out, (rec or {}).get('snow_zone', 0.46))
+            sv = snow_for(name, out)
             PZ.save_png(sv, os.path.join(out_dir, name + '-snow.png'))
             mt[name + '-snow'] = {'file': f'px/{T}/{name}-snow.png', 'w': int(sv.shape[1]), 'h': int(sv.shape[0])}
     if any(name in DERIVED_PARENTS for name, _ in selected):
