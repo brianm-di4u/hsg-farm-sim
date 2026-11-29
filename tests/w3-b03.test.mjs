@@ -1,6 +1,10 @@
 // W3-B03 (wave 3, WF-4 sonic world).
 // W4-S5-04: stride-synced surface footsteps and diegetic world-contact cues (mill, soak, pet, feed, a silent empty pen).
-import { chapter } from './helpers.mjs';
+// W4-S5-05: the live ambience bed, its modal duck, the 1.0 s weather/time crossfade and the 3-step Ambience setting.
+import { chapter, click } from './helpers.mjs';
+
+// The most a modal may take the bed down: the -7.5 dB duck plus the 900 Hz low-pass on each scene's spectrum.
+const DUCK_MAX = { 'ch1-farm-day': 16, 'ch4-town-night': 16, 'ch5-farm-rain': 24 };
 
 // Walk with a held direction for n ticks, inside the page (no animation frame can tick the paused game in between);
 // returns each footstep cue with the anim tick it fired on.
@@ -125,6 +129,71 @@ export const tests = [
         const r = await t.game('audioRender', id, 1.2, false, { volume: 1, seed: 9 });
         t.expect(r.peak > 0.005 && r.peak < 0.95 && r.clipped === 0, `${id} renders cleanly at Loud (peak ${r.peak})`);
       }
+    },
+  },
+  {
+    name: 'W4-S5-05 modal duck, weather crossfade and the 3-step Ambience setting',
+    viewports: ['desktop'],
+    async run(t) {
+      // Offline: a modal takes the bed down by the -7.5 dB duck gain plus whatever the 900 Hz low-pass removes.
+      for (const sc of ['ch1-farm-day', 'ch4-town-night', 'ch5-farm-rain']) {
+        const a = await t.game('audioRender', sc, 4, false, { volume: 1, seed: 3 });
+        const b = await t.game('audioRender', sc, 4, false, { volume: 1, seed: 3, duck: true });
+        const drop = a.rmsDb - b.rmsDb;
+        t.log(`${sc}: ${a.rmsDb} dB -> ${b.rmsDb} dB under a modal (${drop.toFixed(1)} dB)`);
+        t.expect(b.built.duck && drop >= 7 && drop <= DUCK_MAX[sc], `${sc} ducks ${drop.toFixed(1)} dB under a modal`);
+      }
+
+      // Live: a real click unlocks audio and the Ch 1 game runs a 2-source bed on the clear-day layer.
+      await chapter(t, 1, { time: 600 });
+      await t.page.mouse.click(5, 300);
+      await t.page.waitForFunction(() => { const s = window.__game.getState(); return s.audioContextState === 'running' && s.amb.bed === 'ch1-farm-day' && s.amb.layer === 'day' && s.amb.sources === 2; }, null, { timeout: 5000 });
+      // A modal ducks smoothly (never a step) and lets go when it closes.
+      const first = await t.page.evaluate(() => { window.__game.scene('inventory'); return new Promise((r) => requestAnimationFrame(() => r(window.__game.getState().amb))); });
+      t.expect(first.duck && first.duckGain > 0.6, `the duck ramps rather than steps (first frame ${first.duckGain})`);
+      await t.page.waitForFunction(() => { const a = window.__game.getState().amb; return a.duckGain < 0.43 && a.duckHz <= 950; }, null, { timeout: 3000 });
+      let a = (await t.state()).amb;
+      t.expect(a.duckGain >= 0.39 && a.duckGain < 0.43 && a.duckHz <= 950, `modal: ambience at ${a.duckGain} (-7.5 dB) under a ${a.duckHz} Hz low-pass`);
+      await t.page.keyboard.press('Escape');
+      await t.page.waitForFunction(() => { const a = window.__game.getState().amb; return !a.duck && a.duckGain > 0.97 && a.duckHz > 15000; }, null, { timeout: 3000 });
+      // 'closing the modal restores the bed'
+
+      // Morning rain: channel B morphs over 1.0 s, from the clear-day layer, without a jump.
+      const r0 = await t.page.evaluate(() => { window.__vovApp.gm.S.weather = 'rain'; return new Promise((r) => requestAnimationFrame(() => r(window.__game.getState().amb))); });
+      t.equal(r0.layer, 'rain', 'the bed follows the weather');
+      t.expect(r0.bFreq < 600 && r0.xf >= 0.8 && r0.xf <= 1.2, `channel B starts from the day layer (${r0.bFreq} Hz) and crossfades over ${r0.xf} s`);
+      await t.page.waitForFunction(() => window.__game.getState().amb.bFreq > 1105, null, { timeout: 4000 });
+      a = (await t.state()).amb;
+      t.expect(a.now - a.xfAt >= 0.9, `the rain layer took ${(a.now - a.xfAt).toFixed(2)} s of audio time to arrive`);
+      t.equal(a.sources, 2, 'still 2 continuous sources');
+      // Night swaps the layer too.
+      await t.page.evaluate(() => { const S = window.__vovApp.gm.S; S.weather = 'clear'; S.time = 1260; });
+      await t.page.waitForFunction(() => window.__game.getState().amb.layer === 'night', null, { timeout: 3000 });
+
+      // A new chapter swaps the place bed, fading the old pair out before the new one starts.
+      await t.game('act', 'completeGoals');
+      await t.game('act', 'turnEra');
+      await t.game('act', 'endWipe');
+      await t.game('act', 'closeAll');
+      await t.page.waitForFunction(() => { const a = window.__game.getState().amb; return a.bed === 'ch2-mill-day' && a.sources === 2; }, null, { timeout: 4000 });
+      // 'Ch 2 runs the mill bed'
+
+      // Settings -> Ambience: Off / Soft / Full below the untouched Sound row; Soft by default; persisted.
+      await t.game('scene', 'settings');
+      let s = await t.state();
+      t.equal(s.settings.ambVol, 0.5, 'Ambience defaults to Soft');
+      t.expect(await t.page.$('[data-act="mute"][data-arg="on"]') && await t.page.$('[data-act="vol"][data-arg="1"]'), 'Sound mute and volume buttons unchanged');
+      t.equal(await t.page.$$eval('[data-act="amb"]', (b) => b.map((x) => x.textContent + ':' + x.getAttribute('aria-pressed')).join(',')), 'Off:false,Soft:true,Full:false', 'three Ambience steps, Soft pressed');
+      await click(t, 'amb', '0');
+      await t.game('act', 'closeAll');
+      await t.page.waitForFunction(() => window.__game.getState().amb.sources === 0, null, { timeout: 3000 });
+      t.equal((await t.state()).settings.ambVol, 0, 'Off stops the bed (0 sources)');
+      await t.reload();
+      t.equal((await t.state()).settings.ambVol, 0, 'Ambience setting survives a reload');
+      await t.game('scene', 'settings');
+      await click(t, 'amb', '1');
+      t.equal((await t.state()).settings.ambVol, 1, 'Full');
+      await click(t, 'amb', '0.5');
     },
   },
 ];

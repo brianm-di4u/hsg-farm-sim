@@ -4,6 +4,9 @@ const MASTER_SCALE = 0.72;
 const AMB_BUS_GAIN = 0.42;
 const RESUME_FRESH_MS = 150;
 const NOISE_SECS = 2;
+// W4-S5-05: a modal ducks the ambience bus -7.5 dB under a 900 Hz low-pass (tau 70 ms: 95% there in 210 ms); weather and
+// time crossfade the bed over XF seconds.
+const DUCK_GAIN = 0.42, DUCK_HZ = 900, DUCK_TAU = 0.07, XF = 1.0;
 
 let live = null;
 let pendingCue = null;
@@ -20,6 +23,9 @@ const A = {
   noiseBufferAllocs: 0,
   log: [],
   seq: 0,
+  ambVol: 0.5,
+  duck: false,
+  amb: { a: null, b: 'day' },
 };
 export const audioState = A;
 
@@ -106,22 +112,27 @@ function createGraph(ctx, opts = {}) {
 
   const ambBus = ctx.createGain();
   ambBus.gain.value = AMB_BUS_GAIN * ambVol;
-  let ambTail = ambBus;
-  if (typeof ctx.createBiquadFilter === 'function') {
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 55;
-    hp.Q.value = 0.7;
-    const notch = ctx.createBiquadFilter();
-    notch.type = 'peaking';
-    notch.frequency.value = 2200;
-    notch.Q.value = 1.2;
-    notch.gain.value = -3;
-    ambBus.connect(hp);
-    hp.connect(notch);
-    ambTail = notch;
-  }
-  ambTail.connect(master);
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 55;
+  hp.Q.value = 0.7;
+  const notch = ctx.createBiquadFilter();
+  notch.type = 'peaking';
+  notch.frequency.value = 2200;
+  notch.Q.value = 1.2;
+  notch.gain.value = -3;
+  // The modal duck: a low-pass (no resonance) and a gain at the end of the ambience bus.
+  const duckLp = ctx.createBiquadFilter();
+  duckLp.type = 'lowpass';
+  duckLp.Q.value = 0;
+  duckLp.frequency.value = opts.duck ? DUCK_HZ : 20000;
+  const duck = ctx.createGain();
+  duck.gain.value = opts.duck ? DUCK_GAIN : 1;
+  ambBus.connect(hp);
+  hp.connect(notch);
+  notch.connect(duckLp);
+  duckLp.connect(duck);
+  duck.connect(master);
 
   let tail = master;
   let limiter = null;
@@ -153,6 +164,8 @@ function createGraph(ctx, opts = {}) {
     master,
     sfxBus,
     ambBus,
+    duck,
+    duckLp,
     limiter,
     softClip,
     whiteNoise: white,
@@ -167,7 +180,8 @@ function ensure() {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return false;
     const ctx = new C();
-    live = createGraph(ctx, { volume: A.volume, mute: A.mute, ambVol: 1, seed: 0x564F5631 });
+    live = createGraph(ctx, { volume: A.volume, mute: A.mute, ambVol: A.ambVol, duck: A.duck, seed: 0x564F5631 });
+    applyBed();
     A.hasLimiter = !!live.limiter;
     A.hasSoftClip = !!live.softClip;
     A.noiseBufferCount = 2;
@@ -459,40 +473,56 @@ function scheduleSpot(g, kind, t, gain, pan) {
   }
 }
 
+// One continuous bed channel: a looping shared noise buffer through a filter, fading in from t over `fade` seconds.
+function bedVoice(g, ch, t, fade) {
+  const src = g.ctx.createBufferSource();
+  src.buffer = ch.pink ? g.pinkNoise : g.whiteNoise;
+  src.loop = true;
+  const flt = g.ctx.createBiquadFilter();
+  flt.type = ch.type || 'lowpass';
+  flt.frequency.value = ch.freq;
+  flt.Q.value = ch.q ?? 0.7;
+  const gn = g.ctx.createGain();
+  gn.gain.setValueAtTime(0.0001, t);
+  gn.gain.linearRampToValueAtTime(ch.gain, t + fade);
+  let lfo = null;
+  if (ch.lfo) {
+    lfo = g.ctx.createOscillator();
+    const lg = g.ctx.createGain();
+    lfo.frequency.value = ch.lfo.rate;
+    lg.gain.value = ch.gain * ch.lfo.depth * 0.45;
+    lfo.connect(lg);
+    lg.connect(gn.gain);
+    lfo.start(t);
+  }
+  src.connect(flt);
+  flt.connect(gn);
+  gn.connect(panDest(g, ch.pan || 0, g.ambBus));
+  src.start(t, g.rng() * (NOISE_SECS - 0.1));
+  return { src, flt, gn, lfo };
+}
+function fadeStop(v, t, d) {
+  ramp(v.gn.gain, 0.0001, t, d);
+  v.src.stop(t + d);
+  if (v.lfo) v.lfo.stop(t + d);
+}
+function ramp(p, v, t, d = XF) {
+  p.cancelScheduledValues(t);
+  p.setValueAtTime(p.value, t);
+  p.linearRampToValueAtTime(v, t + d);
+}
+
 function scheduleAmbience(g, sceneName, seconds) {
   const def = AMBIENCE_SCENES[sceneName];
   if (!def) return null;
   let continuousNoiseNodes = 0;
   for (const ch of [def.chA, def.chB]) {
     if (!ch) continue;
-    const src = g.ctx.createBufferSource();
-    src.buffer = ch.pink ? g.pinkNoise : g.whiteNoise;
-    src.loop = true;
-    const flt = g.ctx.createBiquadFilter();
-    flt.type = ch.type || 'lowpass';
-    flt.frequency.value = ch.freq;
-    flt.Q.value = ch.q ?? 0.7;
-    const gn = g.ctx.createGain();
-    const fadeOutAt = Math.max(0.04, seconds - 0.03);
-    gn.gain.setValueAtTime(0.0001, 0);
-    gn.gain.linearRampToValueAtTime(ch.gain, 0.025);
-    gn.gain.setValueAtTime(ch.gain, fadeOutAt);
-    gn.gain.linearRampToValueAtTime(0.0001, seconds);
-    if (ch.lfo) {
-      const lfo = g.ctx.createOscillator();
-      const lg = g.ctx.createGain();
-      lfo.frequency.value = ch.lfo.rate;
-      lg.gain.value = ch.gain * ch.lfo.depth * 0.45;
-      lfo.connect(lg);
-      lg.connect(gn.gain);
-      lfo.start(0);
-      lfo.stop(seconds + 0.02);
-    }
-    src.connect(flt);
-    flt.connect(gn);
-    gn.connect(panDest(g, ch.pan || 0, g.ambBus));
-    src.start(0, g.rng() * (NOISE_SECS - 0.1));
-    src.stop(seconds + 0.02);
+    const v = bedVoice(g, ch, 0, 0.025);
+    v.gn.gain.setValueAtTime(ch.gain, Math.max(0.04, seconds - 0.03));
+    v.gn.gain.linearRampToValueAtTime(0.0001, seconds);
+    v.src.stop(seconds + 0.02);
+    if (v.lfo) v.lfo.stop(seconds + 0.02);
     continuousNoiseNodes++;
   }
   let spotCount = 0;
@@ -507,6 +537,59 @@ function scheduleAmbience(g, sceneName, seconds) {
     }
   }
   return { continuousNoiseNodes, spotCount };
+}
+
+// ---------- the live ambience bed (W4-S5-05) ----------
+// Channel A is the chapter's place bed (Ch 5 borrows the Ch 1 farm bed: its preview scene is a rain day); channel B the
+// weather/time layer. Each channel is one looping noise source (CD-WF4-07). Weather and time morph channel B's filter
+// and level over XF (1.0 s); a chapter change fades the old pair out (0.45 s) before the new pair fades in (0.55 s), so
+// no more than 2 sources ever run. The director (W4-S5-01) adds place tracking and the spot scheduler on top.
+const BED_A = [0, 'ch1-farm-day', 'ch2-mill-day', 'ch3-row-day', 'ch4-town-night', 'ch1-farm-day', 'ch6-lake-day'];
+const LAYER_B = {
+  day: { freq: 320, q: 0.35, gain: 0.22 },
+  night: { freq: 240, q: 0.4, gain: 0.26 },
+  rain: { freq: 1150, q: 0.65, gain: 0.36 },
+  snow: { freq: 330, q: 0.4, gain: 0.15 },
+  fog: { freq: 520, q: 0.45, gain: 0.2 },
+};
+let bed = null;
+function applyBed() {
+  if (!live) return;
+  const g = live, t = g.ctx.currentTime, a = A.ambVol > 0 ? BED_A[A.amb.a] || null : null, L = LAYER_B[A.amb.b] || LAYER_B.day;
+  if (bed && bed.a === a) {
+    if (bed.b !== A.amb.b) { bed.b = A.amb.b; bed.xfAt = t; ramp(bed.vb.flt.frequency, L.freq, t); ramp(bed.vb.flt.Q, L.q, t); ramp(bed.vb.gn.gain, L.gain, t); }
+    return;
+  }
+  let t1 = t;
+  if (bed) { fadeStop(bed.va, t, XF * 0.45); fadeStop(bed.vb, t, XF * 0.45); t1 += XF * 0.45; }
+  bed = null;
+  if (!a) return;
+  const def = AMBIENCE_SCENES[a];
+  bed = { a, b: A.amb.b, xfAt: t1, va: bedVoice(g, def.chA, t1, XF * 0.55), vb: bedVoice(g, { pink: true, type: 'bandpass', pan: def.chB.pan, ...L }, t1, XF * 0.55) };
+}
+// The chapter (0 = none: title) and the weather/time layer ('day', 'night', 'rain', 'snow', 'fog').
+export function setAmbience(ch, layer) {
+  if (A.amb.a === ch && A.amb.b === layer) return;
+  A.amb = { a: ch, b: layer };
+  applyBed();
+}
+export function setAmbVol(v) {
+  if (A.ambVol === v) return;
+  A.ambVol = v;
+  if (live) live.ambBus.gain.setTargetAtTime(AMB_BUS_GAIN * v, live.ctx.currentTime, 0.05);
+  applyBed();
+}
+export function setModalDuck(on) {
+  on = !!on;
+  if (A.duck === on) return;
+  A.duck = on;
+  if (!live) return;
+  const t = live.ctx.currentTime;
+  live.duck.gain.setTargetAtTime(on ? DUCK_GAIN : 1, t, DUCK_TAU);
+  live.duckLp.frequency.setTargetAtTime(on ? DUCK_HZ : 20000, t, DUCK_TAU);
+}
+export function ambienceState() {
+  return { bed: bed ? bed.a : null, layer: bed ? bed.b : null, sources: bed ? 2 : 0, xf: XF, xfAt: bed ? bed.xfAt : null, now: live ? live.ctx.currentTime : null, bFreq: bed ? +bed.vb.flt.frequency.value.toFixed(1) : null, duck: A.duck, duckGain: live ? +live.duck.gain.value.toFixed(3) : null, duckHz: live ? Math.round(live.duckLp.frequency.value) : null, vol: A.ambVol };
 }
 
 // ---------- probe hooks: audioList() & 4-arg audioRender(name, seconds, wantWav, opts) ----------
@@ -595,7 +678,7 @@ export async function audioRender(name, seconds, wantWav = false, opts) {
   const dur = Math.max(0.25, Number(seconds) > 0 ? Number(seconds) : defaultSecs);
   const frames = Math.ceil(rate * dur);
   const oc = new OC(2, frames, rate);
-  const g = createGraph(oc, { volume, mute: false, ambVol, seed });
+  const g = createGraph(oc, { volume, mute: false, ambVol, seed, duck: !!O.duck });
 
   let ambInfo = null;
   if (ambName) ambInfo = scheduleAmbience(g, ambName, dur);
@@ -647,6 +730,7 @@ export async function audioRender(name, seconds, wantWav = false, opts) {
       volume,
       ambVol,
       seed,
+      duck: !!O.duck,
       limiter: !!g.limiter,
       softClip: !!g.softClip,
       continuousNoiseNodes: ambInfo ? ambInfo.continuousNoiseNodes : 0,

@@ -5,7 +5,7 @@ import { hash } from './sim/rng.js';
 import * as save from './sim/save.js';
 import * as scene from './render/scene.js';
 import * as ui from './ui.js';
-import { play, unlock, setVolume, suspend as suspendAudio, resume as resumeAudio, contextState as audioContextState, audioState, audioList, audioRender } from './audio.js';
+import { play, unlock, setVolume, setAmbience, setAmbVol, setModalDuck, ambienceState, suspend as suspendAudio, resume as resumeAudio, contextState as audioContextState, audioState, audioList, audioRender } from './audio.js';
 import { artCacheSize, clearArt } from './render/art.js';
 import { FONT_FAMILIES, PIXEL_FONT_LOADS, UI_THEME } from './render/palette.js';
 import { ART, want, allNames } from './render/assets.js';
@@ -56,7 +56,7 @@ function loadSettings() {
   if (Array.isArray(keys.inv) && keys.inv.length === 2 && keys.inv[0] === 'KeyI' && keys.inv[1] === 'Tab') {
     keys.inv = ['KeyI', 'KeyB'];
   }
-  return { text: s.text || 1, motion: s.motion || 'auto', touch: s.touch || 'auto', mute: !!s.mute, volume: s.volume ?? 0.5, assist: !!s.assist, contrast: !!s.contrast, gfx: s.gfx === 'simple' ? 'simple' : 'pixel', keys }; // 'painted' (retired) reads as pixel
+  return { text: s.text || 1, motion: s.motion || 'auto', touch: s.touch || 'auto', mute: !!s.mute, volume: s.volume ?? 0.5, ambVol: [0, 0.5, 1].includes(s.ambVol) ? s.ambVol : 0.5, assist: !!s.assist, contrast: !!s.contrast, gfx: s.gfx === 'simple' ? 'simple' : 'pixel', keys }; // 'painted' (retired) reads as pixel
 }
 function saveSettings() { store(save.SETTINGS_KEY, JSON.stringify(app.settings)); }
 function saveGame() {
@@ -108,6 +108,7 @@ function applySettings() {
   document.body.classList.toggle('hc', !!s.contrast);
   scene.R.reduced = reducedMotion();
   setVolume(s.volume, s.mute);
+  setAmbVol(s.ambVol);
   if (app.gm) app.gm.S.assist = s.assist;
   layoutVisibility();
 }
@@ -765,6 +766,7 @@ function onClick(e) {
     case 'motion': app.settings.motion = arg; saveSettings(); applySettings(); refreshModal(); break;
     case 'touch': app.settings.touch = arg; saveSettings(); applySettings(); refreshModal(); break;
     case 'mute': app.settings.mute = arg === 'on'; saveSettings(); applySettings(); refreshModal(); break;
+    case 'amb': app.settings.ambVol = +arg; saveSettings(); applySettings(); refreshModal(); break;
     case 'vol': app.settings.volume = +arg; app.settings.mute = false; saveSettings(); applySettings(); play('coin'); refreshModal(); break;
     case 'assist': app.settings.assist = arg === 'on'; saveSettings(); applySettings(); refreshModal(); break;
     case 'contrast': app.settings.contrast = arg === 'on'; saveSettings(); applySettings(); refreshModal(); break;
@@ -805,8 +807,15 @@ function frame(now) {
   app.frameMs = app.frameMs == null ? ms : app.frameMs * 0.95 + ms * 0.05;
   app.frameMax = Math.max(app.frameMax || 0, ms);
 }
+// W4-S5-05: the ambience bed follows the chapter, the weather and the night, and ducks under any modal or the era wipe.
+function syncAmbience() {
+  const S = app.ui.scene === 'game' && app.gm && app.gm.S;
+  setModalDuck(!!app.ui.modal || !!app.fx.wipe);
+  setAmbience(S ? S.ch : 0, !S || S.weather === 'clear' ? (S && (S.time >= 1200 || S.time < 330) ? 'night' : 'day') : S.weather);
+}
 function frameBody(now) {
   if (app.hidden || document.hidden) { lastT = 0; acc = 0; return; }
+  syncAmbience();
   const dt = Math.min(0.25, lastT ? (now - lastT) / 1000 : 0); lastT = now;
   if (app.fx.wipe) { drawWipe(now); return; }
   if (app.ui.scene === 'title') { if (!app.lastRenderTitle || app.titleArt !== ART.loaded) renderTitle(); return; }
@@ -844,7 +853,7 @@ function renderTitle() {
 // ---------- test hooks ----------
 function compact() {
   const gm = app.gm;
-  const base = { scene: app.ui.scene, modal: app.ui.modal, paused: app.paused, hidden: app.hidden, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveMode: app.saveMode, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, audioSuspended: audioState.suspended, audioContextState: audioContextState(), audioLimiter: audioState.hasLimiter, audioSoftClip: audioState.hasSoftClip, audioNoiseBuffers: audioState.noiseBufferCount, audioNoiseAllocs: audioState.noiseBufferAllocs, audioLog: audioState.log.slice(), audioSeq: audioState.seq, artCache: artCacheSize() };
+  const base = { scene: app.ui.scene, modal: app.ui.modal, paused: app.paused, hidden: app.hidden, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveMode: app.saveMode, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, audioSuspended: audioState.suspended, audioContextState: audioContextState(), audioLimiter: audioState.hasLimiter, audioSoftClip: audioState.hasSoftClip, audioNoiseBuffers: audioState.noiseBufferCount, audioNoiseAllocs: audioState.noiseBufferAllocs, audioLog: audioState.log.slice(), amb: ambienceState(), audioSeq: audioState.seq, artCache: artCacheSize() };
   if (!gm) return base;
   const S = gm.S;
   const t = sim.target(gm);
