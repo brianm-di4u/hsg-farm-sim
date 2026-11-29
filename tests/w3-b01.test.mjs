@@ -5,6 +5,8 @@ import { chapter, freeField } from './helpers.mjs';
 const standAbove = (t, x, y) => t.game('act', 'teleport', x, y - 1, 'down');
 // Queue a tool use the way a key press does and play one tick (synchronous: no frame can run in between).
 const useTick = (t) => t.page.evaluate(() => { window.__vovApp.queue.push({ k: 'use' }); window.__game.step(1); });
+// Step a paused game until pred(state) holds (pred runs here, so it may close over test values).
+const stepTill = async (t, pred, max = 160) => { let s = await t.state(); for (let i = 0; i < max && !pred(s); i += 2) s = await t.game('step', 2); return s; };
 const fx = (t) => t.page.evaluate(() => ({ queue: (window.__vovScene.R.fxQueue || []).map((q) => ({ ...q })), useT: window.__vovScene.R.useT, anim: window.__vovApp.gm.anim.tick }));
 
 export const tests = [
@@ -107,12 +109,16 @@ export const tests = [
       // Every input during the wipe is ignored: keys, canvas taps, the wheel and the touch buttons.
       const during = await t.page.evaluate(() => {
         const app = window.__vovApp, S = app.gm.S, sel0 = S.sel, e0 = S.energy, inv0 = JSON.stringify(S.inv);
-        for (const code of ['KeyI', 'KeyL', 'Escape', 'KeyF', 'Digit3', 'KeyR', 'KeyQ', 'Space', 'KeyE', 'ArrowLeft']) window.dispatchEvent(new KeyboardEvent('keydown', { code, cancelable: true }));
+        const opened = [];
+        for (const code of ['KeyI', 'KeyL', 'Escape', 'KeyF', 'Digit3', 'KeyR', 'KeyQ', 'Space', 'KeyE', 'ArrowLeft']) {
+          window.dispatchEvent(new KeyboardEvent('keydown', { code, cancelable: true }));
+          if (app.ui.modal) { opened.push(code + ':' + app.ui.modal); app.ui.modal = null; }
+        }
         const view = document.getElementById('view'), r = view.getBoundingClientRect();
         view.dispatchEvent(new PointerEvent('pointerdown', { clientX: r.left + r.width * 0.7, clientY: r.top + r.height * 0.4, bubbles: true }));
         view.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
         for (const id of ['btn-a', 'btn-b']) document.getElementById(id).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
-        return { modal: app.ui.modal, queue: app.queue.length, held: app.held.size, autoPath: !!S.autoPath, sel: S.sel === sel0, energy: S.energy === e0, inv: JSON.stringify(S.inv) === inv0 };
+        return { modal: opened.join(' ') || app.ui.modal, queue: app.queue.length, held: app.held.size, autoPath: !!S.autoPath, sel: S.sel === sel0, energy: S.energy === e0, inv: JSON.stringify(S.inv) === inv0 };
       });
       t.equal(during.modal, null, 'no modal opens behind the wipe');
       t.equal(during.queue + during.held, 0, 'no action or movement is queued during the wipe');
@@ -164,7 +170,7 @@ export const tests = [
       tap = await tapTile(diag.x, diag.y);
       t.equal(tap.queue.length, 0, 'a diagonal tap does not swing at once');
       t.expect(tap.autoPath && tap.autoPath.length === 1, `a diagonal tap walks one step beside the tile (${JSON.stringify(tap.autoPath)})`);
-      s = await t.stepUntil((st) => st.soil[diag.x + ',' + diag.y] === 1, { max: 120, chunk: 2, label: 'diagonal tile tilled' });
+      s = await stepTill(t, (st) => st.soil[diag.x + ',' + diag.y] === 1);
       t.equal(s.soil[diag.x + ',' + diag.y], 1, 'the diagonal tile was tilled after the walk');
       t.equal(s.target.x + ',' + s.target.y, `${diag.x},${diag.y}`, 'the player faces the tile it tilled (cardinal)');
       t.equal(Math.abs(s.player.tx - diag.x) + Math.abs(s.player.ty - diag.y), 1, 'the player stands 4-way beside it');
@@ -187,7 +193,7 @@ export const tests = [
       t.expect(!!c5, 'found open Ch 5 field rows');
       await t.game('act', 'teleport', c5.px, c5.py, 'down');
       await tapTile(c5.px + 1, c5.py + 1);
-      s = await t.stepUntil((st) => st.soil[(c5.px + 1) + ',' + (c5.py + 1)] === 1, { max: 120, chunk: 2, label: 'Ch 5 tiller line' });
+      s = await stepTill(t, (st) => st.soil[(c5.px + 1) + ',' + (c5.py + 1)] === 1);
       const tilled = Object.keys(s.soil).filter((k) => { const [x, y] = k.split(',').map(Number); return y === c5.py + 1 && x >= c5.px + 1; }).sort();
       t.expect(s.player.face === 'right' && ['1', '2', '3'].every((i) => s.soil[(c5.px + +i) + ',' + (c5.py + 1)] === 1), `the tiller line runs right from the tapped tile along the facing (${s.player.face}: ${tilled.join(' ')})`);
     },
