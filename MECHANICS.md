@@ -170,7 +170,7 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
 
 ## 9. Quests and era progression
 
-- **Quest types:** deliver (items to an NPC), ship (n items of a kind), build (place a crafted object),
+- **Quest types:** deliver (items to an NPC), ship (n items of a kind, shipped from the bin or sold at a shop), build (place a crafted object),
   earn (chapter cash total), befriend (hearts with an NPC), visit (stand at a place / read a sign), catch
   (fish species). Visit quests are checked once a game minute. Talking to a quest-giver shows their own
   line first and the open request after it; delivery is automatic when the items are in the pack.
@@ -182,7 +182,8 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   crops and seeds (old crops cleared, unsold crops kept in the inventory, obsolete seeds refunded, from the pack and the chest alike); the
   shop; tools (era upgrade); farmhouse style (cabin → plank house → brick farmhouse → bungalow → ranch
   house → restored farmhouse); livestock type (old animals retire to a neighbor with a 75% estate
-  settlement payout narrated at the turn); the lake level (Chapter 4+); era-keyed procedural WebAudio
+  settlement payout narrated at the turn; the closing card's note names the next steward, says the fields lie
+  fallow and lists what stays); the lake level (Chapter 4+); era-keyed procedural WebAudio
   ambient mood and transition chime (no music tracks per `CD-WF6-02`). Money carries over at 100% (it's
   the family farm), as do the Almanac, commemorative `S.chronicle` chapter ledger (zero passive stat-buff
   stacking per `CD-WF1-03`), collection log, whetstone and placed farm objects (huts and stands retire, placed or stored in the pack or chest).

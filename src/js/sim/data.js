@@ -702,7 +702,7 @@ export const PEOPLE = {
 export const QUESTS = [
   // Chapter 1
   { id: 'c1-plant', ch: 1, goal: true, title: 'Break ground', desc: 'Till the creek bottom and plant 9 seeds.', type: 'plant', n: 9, reward: { money: 30 } },
-  { id: 'c1-ship', ch: 1, goal: true, title: 'First harvest', desc: 'Ship 50 crops from the bin by the cabin.', type: 'ship', kind: 'crop', n: 50, reward: { money: 50 } },
+  { id: 'c1-ship', ch: 1, goal: true, title: 'First harvest', desc: 'Ship or sell 50 crops.', type: 'ship', kind: 'crop', n: 50, reward: { money: 50 } },
   { id: 'c1-whet', ch: 1, goal: true, title: 'Razor stone', desc: 'Mine novaculite on the north ridge and craft a whetstone (2 novaculite + 1 stone).', type: 'craft', item: 'whetstone', n: 1, reward: { money: 20 }, facts: ['f-razor-stone', 'f-whetstone-1818'] },
   { id: 'c1-hut', ch: 1, goal: true, giver: 'ezra', title: 'A hut for the ailing', desc: 'Craft a rental hut (50 wood + 20 stone) and place it on your land. Ezra will rent it.', type: 'place', item: 'hut', n: 1, reward: { money: 40, pts: 15 }, facts: ['f-percival'] },
   { id: 'c1-trade', ch: 1, goal: true, giver: 'margaux', title: 'The trader\'s order', desc: 'Bring Margaux 10 corn, 4 squash and 5 fish of any kind.', type: 'deliver', items: { corn: 10, squash: 4, 'kind:fish': 5 }, reward: { money: 120, pts: 15 } },

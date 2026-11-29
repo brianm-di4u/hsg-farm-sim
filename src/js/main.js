@@ -296,11 +296,14 @@ function closingCard(from) {
   const C = D.CHAPTERS[from];
   const animals = app.gm?.S?.animals || [];
   let note = null;
-  if (from < 6 && animals.length) {
+  if (from < 6) {
+    // W1-S1-17: the generational handoff, so the cleared fields and the retired livestock of the next chapter are expected.
+    const N = D.CHAPTERS[from + 1];
+    note = `In ${N.year} the farm passes to ${N.who}. The fields lie fallow in the years between, so the new steward breaks fresh ground. Placed fences, chests and sprinklers stay; huts and stands retire.`;
     const entry = D.SHOPS[from]?.stock.find(([id]) => id === 'animal');
-    const payout = entry ? Math.round(animals.length * entry[1] * 0.75) : 0;
+    const payout = entry && animals.length ? Math.round(animals.length * entry[1] * 0.75) : 0;
     const aName = D.ANIMALS[D.CHAPTERS[from].animal]?.name.toLowerCase() || 'animal';
-    if (payout > 0) note = `Retiring livestock (${animals.length} ${aName}${animals.length > 1 ? 's' : ''}) will pass to a neighbor for $${payout.toLocaleString('en-US')} (75% estate settlement) as the era turns.`;
+    if (payout > 0) note += ` Retiring livestock (${animals.length} ${aName}${animals.length > 1 ? 's' : ''}) will pass to a neighbor for $${payout.toLocaleString('en-US')} (75% estate settlement) as the era turns.`;
   }
   openModal('card', { kicker: `Chapter ${from} closes`, title: `${C.title}: what came next`, paras: [from === 6 ? 'The springs still steam, and the valley keeps changing.' : `The years pass. Here is what history records about the time after ${C.year}.`], facts: C.closing, note, button: from === 6 ? 'Continue' : 'Turn the era', after: 'turn' });
 }

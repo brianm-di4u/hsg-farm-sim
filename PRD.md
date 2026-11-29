@@ -72,7 +72,7 @@ Fact ids refer to `data/facts.json` (audited bank). Characters are fictional; al
   acorns. **Fish (creek):** bream, channel catfish, gar.
 - **Cast:** Josiah Crane (trapper who rents out a cabin), Margaux Delacroix (river trader; runs the
   shop), Ezra Pell (health seeker).
-- **Goals:** Break ground (plant 9); First harvest (ship 50 crops); Razor stone (craft a whetstone);
+- **Goals:** Break ground (plant 9); First harvest (ship or sell 50 crops); Razor stone (craft a whetstone);
   A hut for the ailing (build a rental hut from 50 wood + 20 stone; Ezra rents it); The trader's order
   (10 corn + 4 squash + 5 fish).
 - **Optional:** Read the springs (1804 card), The old quarry (heritage sign), Friend of the creek.
