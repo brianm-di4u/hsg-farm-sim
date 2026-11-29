@@ -63,20 +63,29 @@ export const tests = [
       await hide(t, true);
       await t.page.waitForFunction(() => window.__game.getState().audioContextState === 'suspended', null, { timeout: 4000 });
       // The tab comes back and the first click lands in the same task, before ctx.resume() has resolved.
-      const at = await t.page.evaluate(() => {
+      const at = await t.page.evaluate(async () => {
         const g = window.__game, p0 = g.getState().audioPlayed;
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
         document.dispatchEvent(new Event('visibilitychange'));
+        const t0 = performance.now();
         document.querySelector('#h-quest').click();
         const s = g.getState();
-        return { p0, p1: s.audioPlayed, state: s.audioContextState, last: s.audioLog[s.audioLog.length - 1] };
+        const out = { p0, p1: s.audioPlayed, state: s.audioContextState, last: s.audioLog[s.audioLog.length - 1] };
+        // How long resume took: poll the state every 1 ms (up to 4 s).
+        out.ms = await new Promise((r) => { const f = () => (g.getState().audioContextState === 'running' || performance.now() - t0 > 4000 ? r(performance.now() - t0) : setTimeout(f, 1)); f(); });
+        await new Promise((r) => setTimeout(r, 300));
+        out.p2 = g.getState().audioPlayed;
+        return out;
       });
       t.equal(at.state, 'suspended', 'the context is still resuming when the click lands');
       t.equal(at.p1, at.p0, 'nothing could play yet');
       t.equal(at.last, 'ui_open', 'the click asked for its open voice');
-      await t.page.waitForFunction((p0) => window.__game.getState().audioPlayed > p0, at.p0, { timeout: 4000 });
-      await t.waitFrames(10);
-      t.equal((await t.state()).audioPlayed, at.p0 + 1, 'the held cue played once resume landed, and only once');
+      t.log(`resume took ${at.ms.toFixed(1)} ms; played ${at.p2 - at.p0}`);
+      t.expect(at.ms < 4000, 'the context resumed');
+      // Fresh (resume within 150 ms): the held cue plays once. Stale: it is dropped, never played late. Never twice.
+      if (at.ms <= 130) t.equal(at.p2, at.p0 + 1, `resumed in ${at.ms.toFixed(0)} ms: the held cue played once`);
+      else if (at.ms >= 170) t.equal(at.p2, at.p0, `resumed after ${at.ms.toFixed(0)} ms: the stale cue was dropped`);
+      else t.expect(at.p2 - at.p0 <= 1, 'at most once');
       await t.game('act', 'closeAll');
     },
   },
@@ -108,7 +117,7 @@ export const tests = [
       await chapter(t, 1, { time: 600, weather: 'clear' });
       const [f] = await freeField(t, 3, 16, 1);
       const face = async (x, y, setup, obj) => {
-        await t.game('teleport', x, y - 1, 'down');
+        await t.game('act', 'teleport', x, y - 1, 'down');
         await t.page.evaluate(([setup, k, o]) => { const S = window.__vovApp.gm.S; Object.assign(S, setup); if (o) S.objs[k] = o; else delete S.objs[k]; }, [setup, `${x},${y}`, obj || null]);
       };
       const use = (n = 12) => cuesAfter(t, async () => { await t.game('act', 'use'); await t.game('step', n); });
@@ -122,7 +131,7 @@ export const tests = [
       c = await use();
       t.equal(c.join(), 'nope', 'an empty hand on plain grass says nope');
       // Refilling the jug at the creek glugs up; it no longer shares the splash.
-      await t.game('teleport', 21, 18, 'right');
+      await t.game('act', 'teleport', 21, 18, 'right');
       await t.game('setState', { inv: [{ id: 'jug', n: 1 }], sel: 0, jug: 0 });
       c = await use();
       t.expect(c.includes('jug_fill') && !c.includes('splash'), `the creek refill glugs (${c})`);
@@ -146,7 +155,7 @@ export const tests = [
       c = await use();
       t.expect(!c.includes('low_energy'), `already low: no repeat (${c})`);
       // Fishing: reeling in too early, and a spot where nothing bites.
-      await t.game('teleport', 21, 18, 'right');
+      await t.game('act', 'teleport', 21, 18, 'right');
       await t.game('setState', { inv: [{ id: 'rod', n: 1 }], sel: 0, energy: 100 });
       c = await cuesAfter(t, async () => { await t.game('act', 'cast'); await t.game('step', 12); await t.game('act', 'interact'); await t.game('step', 12); });
       t.expect(c.includes('cast') && c.includes('fish_early'), `too early (${c})`);
@@ -204,7 +213,12 @@ export const tests = [
       const bright = (r) => { const x = pcm(r); let e0 = 0, e1 = 0; for (let i = 1; i < x.length; i++) { e0 += x[i] * x[i]; e1 += (x[i] - x[i - 1]) ** 2; } return e1 / e0; };
       t.log(`creek near ${near.rmsDb} dB, bright ${bright(near).toFixed(4)}, stereo ${near.stereo}; far ${far.rmsDb} dB, bright ${bright(far).toFixed(4)}, stereo ${far.stereo}`);
       t.expect(far.rmsDb < near.rmsDb - 1 && bright(far) < bright(near) && far.built.continuousNoiseNodes === 2, 'the far creek is quieter and darker on the same 2 sources');
-      t.expect(Math.abs(far.stereo - near.stereo) > 0.01, `the far creek is panned (${near.stereo} -> ${far.stereo})`);
+      // The place path pans toward its landmark: left of the player gives more left-channel energy than right of it.
+      const lr = (r) => { const b = Buffer.from(r.wav, 'base64'); let l = 0, rr = 0; for (let i = 44; i + 3 < b.length; i += 4) { l += (b.readInt16LE(i) / 32768) ** 2; rr += (b.readInt16LE(i + 2) / 32768) ** 2; } return (l - rr) / (l + rr); };
+      const west = await t.game('audioRender', 'ch1-farm-day', 4, true, { volume: 1, seed: 3, place: 'creek', near: [1, 6500, -0.35] });
+      const east = await t.game('audioRender', 'ch1-farm-day', 4, true, { volume: 1, seed: 3, place: 'creek', near: [1, 6500, 0.35] });
+      t.log(`L-R balance: creek to the west ${lr(west).toFixed(3)}, to the east ${lr(east).toFixed(3)}`);
+      t.expect(lr(west) > lr(east) + 0.05, `the creek pans toward its side (${lr(west).toFixed(3)} vs ${lr(east).toFixed(3)})`);
 
       // Live: the director tracks the nearest landmark by distance.
       await chapter(t, 1, { time: 600, day: 1, weather: 'clear' });
