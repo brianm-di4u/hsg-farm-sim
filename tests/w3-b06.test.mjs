@@ -26,7 +26,8 @@ export const tests = [
       t.equal(s.bin.find((b) => b.id === 'radish')?.n, 1, 'and it is in the bin');
       await click(t, 'unship', 0);
       t.equal((await t.state()).inv.find((i) => i.id === 'radish')?.n, 4, 'Take back returns it');
-      await click(t, 'keepquest');
+      // Owner Decision 155: Keep delivery-quest items is on by default.
+      t.equal(await t.page.getAttribute('[data-act="keepquest"]', 'aria-pressed'), 'true', 'Keep starts on');
       await click(t, 'shipall');
       s = await t.state();
       t.expect(!s.inv.some((i) => i.id === 'radish'), 'with Keep on, the ship-goal radishes still ship');
@@ -34,7 +35,6 @@ export const tests = [
       t.equal(s.inv.find((i) => i.id === 'squash')?.n, 1, 'the squash the order needs stays');
       await t.shot('w3b06-bin');
       await t.checkLayout();
-      await click(t, 'keepquest'); // leave the toggle as other tests expect it
       await t.game('act', 'closeAll');
     },
   },

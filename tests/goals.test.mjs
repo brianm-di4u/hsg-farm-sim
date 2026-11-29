@@ -477,14 +477,13 @@ export const tests = [
       const binHtml = await t.page.innerHTML('#screen');
       t.expect(/Corn ×12\s*<span class="tag">Quest<\/span>/.test(binHtml), 'bin tags delivery-quest Corn with Quest badge');
       t.expect(!/Washita radish ×4\s*<span class="tag">Quest<\/span>/.test(binHtml), 'bin does not tag non-delivery Radish as Quest');
-      await click(t, 'keepquest');
-      t.equal(await t.page.getAttribute('[data-act="keepquest"]', 'aria-pressed'), 'true', 'Keep delivery-quest items toggle turns on');
+      // Owner Decision 155 (STANDARDS ruling 7): the toggle starts on, so nothing is clicked.
+      t.equal(await t.page.getAttribute('[data-act="keepquest"]', 'aria-pressed'), 'true', 'Keep delivery-quest items toggle is on by default');
       await click(t, 'shipall');
       s = await t.state();
       t.expect(!s.inv.some((i) => i.id === 'radish'), 'non-quest radishes ship when Keep toggle is on');
       t.equal(s.inv.find((i) => i.id === 'corn')?.n, 10, 'exact 10 corn needed for c1-trade stay in pack');
       t.equal(s.bin.find((b) => b.id === 'corn')?.n, 2, 'only the 2 surplus corn ship');
-      await click(t, 'keepquest'); // reset toggle
       await t.game('act', 'closeAll');
     },
   },

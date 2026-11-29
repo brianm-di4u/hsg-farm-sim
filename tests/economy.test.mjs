@@ -12,6 +12,9 @@ export const tests = [
       t.equal(s.modal, 'bin', 'bin panel opens');
       await t.shot('05b-bin');
       await t.checkLayout();
+      // Owner Decision 155: Keep delivery-quest items starts on; this test ships the quest corn too, so it turns Keep off.
+      await click(t, 'keepquest');
+      t.equal(await t.page.getAttribute('[data-act="keepquest"]', 'aria-pressed'), 'false', 'Keep delivery-quest items switched off');
       await click(t, 'shipall');
       s = await t.state();
       t.equal(s.bin.length, 2, 'two stacks in the bin');

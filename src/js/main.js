@@ -17,7 +17,7 @@ const DEFAULT_KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], lef
 const app = {
   gm: null, settings: null, storageOK: true, saveMode: 'story', saveReadOnly: false, saveReadOnlyReason: null, newerSaveVersion: null, lastWrittenSave: null,
   paused: false, hidden: false, seed: null, toastLog: [], held: new Set(), queue: [], modalQueue: [], sfx: [], hold: null,
-  ui: { scene: 'title', modal: null, data: null, invTab: 'items', invPick: null, shopTab: 'buy', jTab: 'goals', keepQuest: false, move1: false, chestPick: null, rebinding: null, parentModal: null },
+  ui: { scene: 'title', modal: null, data: null, invTab: 'items', invPick: null, shopTab: 'buy', jTab: 'goals', keepQuest: true, move1: false, chestPick: null, rebinding: null, parentModal: null },
   fx: { wipe: null, animAt: null }, pad: { x: 0, y: 0 }, loadMs: 0, lastRenderTitle: false, dirty: true,
 };
 window.__vovApp = app;
