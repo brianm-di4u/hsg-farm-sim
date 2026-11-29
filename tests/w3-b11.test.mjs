@@ -23,9 +23,18 @@ const dirty = async (t) => {
   const s = await fx(t);
   t.expect(s.parts > 0 && s.pops > 0, `the scene has particles and a pop to clear (${JSON.stringify(s)})`);
 };
-const clean = async (t, what) => {
-  const s = await fx(t);
-  t.expect(s.parts === 0 && s.pops === 0 && s.queue === 0 && s.feel === 0, `${what}: no particles, pops, queued impacts or feel timers carry over (${JSON.stringify(s)})`);
+// The renders so far, read just before a reset.
+const mark = (t) => t.page.evaluate(() => window.__vovScene.R.frames);
+// Tier-1 ambient steam and chimney smoke spawn on an unseeded Math.random() every render, so the first render after a
+// reset may already hold a fresh wisp (wave-3 verifiers: ~2% of Ch 2 new games). So the check counts every particle
+// outside Tier 1 (only actions make those), and lets a Tier-1 particle through only if it was born after the reset:
+// its age (max - life) fits in the renders since `f0` (a render ages a particle by dt <= 3).
+const clean = async (t, what, f0) => {
+  const s = await t.page.evaluate((f0) => {
+    const R = window.__vovScene.R, renders = R.frames - f0, amb = R.particles.filter((p) => p.tier === 1);
+    return { queue: (R.fxQueue || []).length, parts: R.particles.length - amb.length, ambient: amb.length, oldAmbient: amb.filter((p) => p.max - p.life > 3 * renders).length, renders, pops: R.pops.length, feel: (R.feel || []).length };
+  }, f0);
+  t.expect(s.parts === 0 && s.oldAmbient === 0 && s.pops === 0 && s.queue === 0 && s.feel === 0, `${what}: no particles, pops, queued impacts or feel timers carry over (${JSON.stringify(s)})`);
 };
 
 export const tests = [
@@ -52,30 +61,35 @@ export const tests = [
       t.expect(s.queue === 0 && s.parts > 0, `the puff lands once play resumes (${JSON.stringify(s)})`);
 
       await dirty(t);
+      let f0 = await mark(t);
       await t.game('act', 'sleep');
-      await clean(t, 'a night\'s sleep');
+      await clean(t, 'a night\'s sleep', f0);
       await t.game('act', 'closeAll');
 
       await dirty(t);
       await t.game('act', 'save');
+      f0 = await mark(t);
       await t.game('act', 'reloadSave');
-      await clean(t, 'loading a save');
+      await clean(t, 'loading a save', f0);
       s = await fx(t);
       t.expect(s.useT < -1e8, 'the pose starts idle');
 
       await dirty(t);
+      f0 = await mark(t);
       await t.game('scene', 'title');
-      await clean(t, 'the title screen');
+      await clean(t, 'the title screen', f0);
 
       await chapter(t, 1);
       await dirty(t);
+      f0 = await mark(t);
       await chapter(t, 2);
-      await clean(t, 'a new game');
+      await clean(t, 'a new game', f0);
 
       await dirty(t);
       await t.game('act', 'completeGoals');
+      f0 = await mark(t);
       await t.game('act', 'turnEra');
-      await clean(t, 'an era turn');
+      await clean(t, 'an era turn', f0);
       await t.game('act', 'endWipe');
     },
   },
