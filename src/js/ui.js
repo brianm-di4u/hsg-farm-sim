@@ -434,14 +434,16 @@ export function shopScreen(gm, tab = 'buy') {
       const crop = cropId ? D.CROPS[cropId] : null;
       const wiltWarn = !!(cropId && sim.willWilt(S, cropId));
       const one = e.id === 'animal' || e.id === 'brickhouse' || e.id === 'brassjug';
-      return `<li class="li">${ic}<div class="grow"><b>${esc(name)}</b>${crop ? `<div class="small muted">${crop.days} days · ${crop.seasons.map((s) => D.SEASON_NAME[s]).join('/')}${crop.regrow ? ` · regrows every ${crop.regrow}` : ''} · sells ${money(D.sellPrice(cropId, S.ch))}</div>${wiltWarn ? `<div class="small"><span class="tag">Wilt risk</span> Won't ripen before ${esc(D.SEASON_NAME[sim.nextSeason(S)])} (${sim.daysLeftInSeason(S)}d left)</div>` : ''}` : e.id === 'animal' ? `<div class="small muted">${S.animals.length}/${D.PEN_MAX} in the pen</div>` : e.id === 'brassjug' ? '<div class="small muted">Waters up to 2 tiles ahead for 2 energy (permanent)</div>' : ''}</div>
+      const have = one ? '' : `You have ${sim.count(S, e.id)}`;
+      return `<li class="li">${ic}<div class="grow"><b>${esc(name)}</b>${crop ? `<div class="small muted">${crop.days} days · ${crop.seasons.map((s) => D.SEASON_NAME[s]).join('/')}${crop.regrow ? ` · regrows every ${crop.regrow}` : ''} · sells ${money(D.sellPrice(cropId, S.ch))} · ${have}</div>${wiltWarn ? `<div class="small"><span class="tag">Wilt risk</span> Won't ripen before ${esc(D.SEASON_NAME[sim.nextSeason(S)])} (${sim.daysLeftInSeason(S)}d left)</div>` : ''}` : e.id === 'animal' ? `<div class="small muted">${S.animals.length}/${D.PEN_MAX} in the pen</div>` : e.id === 'brassjug' ? '<div class="small muted">Waters up to 2 tiles ahead for 2 energy (permanent)</div>' : have && `<div class="small muted">${have}</div>`}</div>
         <span class="price">${money(e.price)}</span><button class="btn sm" data-act="buy" data-arg="${e.id}|1" ${S.money >= e.price ? '' : 'disabled'}>Buy</button>${one ? '' : `<button class="btn sm" data-act="buy" data-arg="${e.id}|5" ${S.money >= e.price * 5 ? '' : 'disabled'}>×5</button>`}</li>`;
     }).join('')}</ul>`;
   } else {
     const items = S.inv.filter((it) => it && D.ITEMS[it.id].kind !== 'tool' && D.sellPrice(it.id, S.ch));
-    const seen = new Set();
-    body = `<ul class="list">${items.filter((it) => !seen.has(it.id) && seen.add(it.id)).map((it) => `<li class="li">${icon(it.id)}<div class="grow">${esc(D.itemName(it.id))} ×${sim.count(S, it.id)}</div><span class="price">${money(D.sellPrice(it.id, S.ch))}</span>
-      <button class="btn sm" data-act="sell" data-arg="${it.id}|1">Sell 1</button><button class="btn sm" data-act="sell" data-arg="${it.id}|99">All</button></li>`).join('') || '<li class="muted">Nothing to sell.</li>'}</ul>`;
+    const seen = new Set(), L = gm.lastSale;
+    // W5-S1-04: one Undo for the last sale; a sale that completed a quest stays sold.
+    const undo = L && L.day === S.day ? `<div class="row spread"><span class="small muted">Sold ${L.k} ${esc(D.itemName(L.id))} for ${money(L.amt)}${L.locked ? ' · it completed a quest, so it stays sold' : ''}</span>${sbtn('undosale', '', 'Undo last sale', !sim.canUndoSale(gm))}</div>` : '';
+    body = `${undo}<ul class="list">${items.filter((it) => !seen.has(it.id) && seen.add(it.id)).map((it) => li(it.id, `${esc(D.itemName(it.id))} ×${sim.count(S, it.id)}`, money(D.sellPrice(it.id, S.ch)), sbtn('sell', it.id + '|1', 'Sell 1') + sbtn('sell', it.id + '|99', 'All'))).join('') || '<li class="muted">Nothing to sell.</li>'}</ul>`;
   }
   const extra = `${disc ? '<span class="tag">−10% friend favor</span>' : ''}<span class="muted">${money(S.money)}</span>`;
   show(`<div class="panel">${head(D.SHOPS[S.ch].name, extra)}${tabs}${body}<p class="small muted">Prices are game prices, not historical ones.</p></div>`);

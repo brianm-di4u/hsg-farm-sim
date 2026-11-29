@@ -998,6 +998,7 @@ export function shopList(S) {
 }
 export function buy(gm, id, n = 1) {
   const S = gm.S;
+  gm.lastSale = null; // W5-S1-04: a purchase ends the undo window
   const e = shopList(S).find((x) => x.id === id);
   if (!e) return false;
   const cost = e.price * n;
@@ -1036,10 +1037,27 @@ export function sell(gm, id, n = 1) {
   if (!k || !p) return false;
   removeItem(S, id, k);
   credit(gm, p * k); sound(gm, 'coin');
+  tally(S, id, k);
+  const q0 = doneQuests(S);
+  checkQuests(gm);
+  // W5-S1-04: remember the sale for one Undo, unless it completed a quest (no sell-undo-sell quest loop).
+  gm.lastSale = { id, k, amt: p * k, day: S.day, locked: doneQuests(S) > q0 };
+  return true;
+}
+const doneQuests = (S) => Object.values(S.quests).filter((q) => q.done).length;
+function tally(S, id, k) {
   S.cstats.shipped[id] = (S.cstats.shipped[id] || 0) + k;
   const kind = D.ITEMS[id].kind; S.cstats.shippedKind[kind] = (S.cstats.shippedKind[kind] || 0) + k;
   S.stats.shipped = (S.stats.shipped || 0) + k;
-  checkQuests(gm);
+}
+// Atomic rollback of the last shop sale: money, chapter and lifetime earnings, shipped counts, and the goods.
+export const canUndoSale = (gm) => { const L = gm.lastSale, S = gm.S; return !!(L && !L.locked && L.day === S.day && S.money >= L.amt && canFit(S, [[L.id, L.k]])); };
+export function undoSale(gm) {
+  const S = gm.S, L = gm.lastSale;
+  if (!canUndoSale(gm)) return false;
+  credit(gm, -L.amt); tally(S, L.id, -L.k);
+  addItem(S, L.id, L.k);
+  gm.lastSale = null; sound(gm, 'drop');
   return true;
 }
 function credit(gm, amt) { const S = gm.S; S.money += amt; S.chapterEarned += amt; S.stats.earned += amt; }

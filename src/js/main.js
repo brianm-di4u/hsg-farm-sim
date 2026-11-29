@@ -205,6 +205,7 @@ function toTitle() {
 // ---------- modals ----------
 function openModal(name, data) {
   const gm = app.gm;
+  if (name !== app.ui.modal) { app.ui.chestPick = null; if (gm) gm.lastSale = null; } // a sale stays undoable only while its shop is open
   app.ui.modal = name; app.ui.data = data ?? null;
   app.held.clear(); app.pad.x = app.pad.y = 0; app.hold = null; flushSfx();
   layoutVisibility();
@@ -763,6 +764,7 @@ function onClick(e) {
     case 'buy': { const [id, n] = arg.split('|'); sim.buy(gm, id, +n); drainEvents(); refreshModal(); break; }
     case 'sell': { const [id, n] = arg.split('|'); sim.sell(gm, id, +n); drainEvents(); refreshModal(); break; }
     case 'ship': case 'ship1': sim.toBin(gm, +arg, act === 'ship1' ? 1 : undefined); drainEvents(); refreshModal(); break;
+    case 'undosale': sim.undoSale(gm); refreshModal(); break;
     case 'unship': sim.fromBin(gm, +arg); refreshModal(); break;
     case 'keepquest': app.ui.keepQuest = !app.ui.keepQuest; refreshModal(); break;
     case 'standadd': sim.toStand(gm, +arg); drainEvents(); refreshModal(); break;
