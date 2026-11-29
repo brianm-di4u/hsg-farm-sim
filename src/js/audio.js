@@ -415,8 +415,8 @@ function stinger(g, t, verb, ch) {
   else if (verb === 'sleep') [3, 2, 0].forEach((k, i) => sting(g, t + i * 0.2, n(k), 0.6, 0.1, E, 0.03));
   else if (verb === 'heart') { sting(g, t, n(L + 1), 0.8, 0.09, E); sting(g, t + 0.13, n(L + 2), 0.8, 0.09, E); }
   else if (verb === 'goals') { for (let i = 0; i < 3; i++) sting(g, t + 0.45 + i * 0.07, n(i + 2), 0.3, 0.1, E); for (let i = 0; i < 4; i++) sting(g, t + 0.66, n(i), 1.05, 0.07, E, 0.02); }
-  else if (verb === 'era') C.forEach((_, i) => sting(g, t + i * 0.12, n(i), 1.76 - i * 0.12, 0.075, E, Math.max(0.006, 0.9 - i * 0.12)));
-  else [[5, 9, 12], [7, 11, 14], [0, 4, 7, 12]].forEach((tri, k) => tri.forEach((s) => sting(g, t + k * 0.4, E[0] * 2 ** (s / 12), k < 2 ? 0.5 : 0.96, 0.075, E, 0.015)));
+  else if (verb === 'era') C.forEach((_, i) => sting(g, t + i * 0.12, n(i), 1.76 - i * 0.12, 0.05, E, Math.max(0.006, 0.9 - i * 0.12)));
+  else [[5, 9, 12], [7, 11, 14], [0, 4, 7, 12]].forEach((tri, k) => tri.forEach((s) => sting(g, t + k * 0.4, E[0] * 2 ** (s / 12), k < 2 ? 0.5 : 0.96, 0.045, E, 0.015)));
 }
 // One footfall: a band of noise (pink for soft ground) plus an optional hollow thump, each jittered +/-10%.
 function step(g, t, f, q, dur, vol, thump, pink) {
