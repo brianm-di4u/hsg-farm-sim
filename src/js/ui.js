@@ -28,6 +28,8 @@ export function applyTheme(ch = themeCh) {
   const r = document.documentElement.style;
   r.setProperty('--ui-bg', t.bg); r.setProperty('--ui-fg', t.fg); r.setProperty('--ui-accent', t.accent);
   r.setProperty('--ui-accent-fg', t.accentFg); r.setProperty('--ui-muted', t.muted); r.setProperty('--ui-border', t.border); r.setProperty('--ui-font', t.font); r.setProperty('--ui-display', t.display || t.font); r.setProperty('--ui-display-weight', String(t.displayWeight || 700));
+  // W5-S4-01: each era's UI moves at its own pace (main.css motion tokens)
+  r.setProperty('--dur-mult', (MATERIAL[ch] || MATERIAL[3])[2]);
   if (PX.on) { r.setProperty('--px-frame', `url("${pxFrame(t, ch)}")`); r.setProperty('--px-well', `url("${pxWell(t)}")`); }
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', t.bg);
@@ -36,7 +38,7 @@ export function applyTheme(ch = themeCh) {
 // notched corners, a dark outline, a two-unit border in the era's colour with a light top-left and a dark
 // bottom-right bevel, and one material detail per era: hide stitching (1807), plank grain (1871), a brass bead
 // (1886), a gilt double line (1931), a chrome highlight (1955), an LED inner line (2026).
-const MATERIAL = { 1: ['#7a5232', 'stitch'], 2: ['#8a6440', 'grain'], 3: ['#b8873a', 'bead'], 4: ['#d4af37', 'double'], 5: ['#9fb8bf', 'chrome'], 6: ['#4c8fa8', 'led'] };
+const MATERIAL = { 1: ['#7a5232', 'stitch', 1.15], 2: ['#8a6440', 'grain', 1.1], 3: ['#b8873a', 'bead', 1], 4: ['#d4af37', 'double', 0.9], 5: ['#9fb8bf', 'chrome', 0.85], 6: ['#4c8fa8', 'led', 0.85] };
 const svgURL = (body, n) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${n}" height="${n}" shape-rendering="crispEdges">${body}</svg>`);
 const rect = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
 function pxFrame(t, ch) {
@@ -244,6 +246,8 @@ export function describeTarget(gm) {
 }
 
 // ---------- toasts and the #sr live region ----------
+// W5-S4-01: restart a one-shot CSS beat (a refuse nudge, the A button's repeat ring, a toast bump)
+export function pulse(el, c) { if (el) { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); } }
 export function say(text) { const sr = qs('#sr'); sr.textContent = ''; sr.textContent = text; }
 export function toast(text, kind = 'info') {
   const box = qs('#toasts');

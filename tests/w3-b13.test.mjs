@@ -73,4 +73,92 @@ export const tests = [
       await t.game('act', 'closeAll');
     },
   },
+  {
+    name: 'W5-S4-01 motion tokens, per-era --dur-mult, 2 px press with an inverted bevel, hover and the refuse nudge',
+    async run(t) {
+      await chapter(t, 1);
+      const tok = await t.page.evaluate(() => { const cs = getComputedStyle(document.documentElement); return ['--px-step', '--dur-press', '--dur-hover', '--dur-snap', '--dur-panel', '--dur-toast', '--dur-refuse', '--dur-gauge', '--ease-out-crisp', '--dur-mult'].map((k) => cs.getPropertyValue(k).trim()).join(' | '); });
+      t.equal(tok, '2px | 40ms | 60ms | 90ms | 130ms | 160ms | 140ms | 220ms | cubic-bezier(.2, .85, .3, 1) | 1.15', 'the token block, Ch 1 at 1.15x');
+      const mult = {};
+      for (const ch of [2, 3, 4, 5, 6]) { await chapter(t, ch); mult[ch] = await t.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--dur-mult').trim()); }
+      t.equal(Object.values(mult).join(','), '1.1,1,0.9,0.85,0.85', 'Ch 2-6 pace 1.1 -> 0.85');
+      await chapter(t, 1);
+      // A mouse press on a Settings tab drops it 2 px at once and inverts its bevel; letting go springs it back.
+      await t.game('scene', 'settings');
+      await t.page.waitForTimeout(200);
+      const sel = '#screen [data-act="motion"][data-arg="reduced"]';
+      const look = () => css(t, sel, ['translate', 'boxShadow', 'filter']);
+      const b = await t.page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+      await t.page.mouse.move(b[0], b[1]);
+      await t.page.waitForTimeout(120);
+      const hover = await look();
+      const canHover = await t.page.evaluate(() => matchMedia('(hover: hover)').matches);
+      if (canHover) t.equal(hover.filter, 'brightness(1.08)', 'a desktop hover brightens the control');
+      await t.page.mouse.down();
+      const down = await look();
+      t.equal(down.translate, '0px 2px', 'pressed: down 2 px with no tween');
+      t.expect(down.boxShadow !== hover.boxShadow && /inset/.test(down.boxShadow), `pressed: the bevel inverts (${hover.boxShadow} -> ${down.boxShadow})`);
+      await t.page.mouse.move(2, 2);
+      await t.page.mouse.up();
+      await t.page.waitForTimeout(150);
+      t.expect(['none', '0px', '0px 0px'].includes((await look()).translate), 'released: back to rest');
+      await t.game('act', 'closeAll');
+      // A refusal inside a screen (ui_refuse) nudges the focused control 2 px each way on whole pixels.
+      const FILL = ['radish', 'beans', 'squash', 'wheat', 'potato', 'cabbage', 'tomato', 'strawberry', 'sweetpotato', 'pepper', 'peanut', 'collards', 'sweetcorn', 'okra', 'watermelon', 'heirloom', 'hops', 'blueberry'];
+      await t.game('setState', { money: 500, inv: [{ id: 'hoe' }, { id: 'jug' }, { id: 'axe' }, { id: 'pick' }, { id: 'scythe' }, { id: 'rod' }, ...FILL.map((id) => ({ id, n: 1 }))] });
+      await t.game('scene', 'shop');
+      const list = await t.game('act', 'shopList');
+      const ids = (list.buy || list).map((x) => x.id || x[0]).filter((id) => id && !FILL.includes(id) && id !== 'animal');
+      const q = (await t.state()).audioSeq;
+      const ok = await t.game('act', 'buy', ids[0], 1);
+      const s = await t.state();
+      const log = s.audioLog.slice(s.audioLog.length - (s.audioSeq - q));
+      t.expect(!ok && log.includes('ui_refuse'), `buying into a full pack is refused with ui_refuse (${ids[0]}: ${log.join(',')})`);
+      const nudged = await t.page.evaluate(() => { const e = document.querySelector('#screen .shake-refuse'); return e ? { name: getComputedStyle(e).animationName, tag: e.tagName } : null; });
+      t.expect(nudged && nudged.name === 'refuse', `the control that asked carries .shake-refuse (${JSON.stringify(nudged)})`);
+      const frames = await t.page.evaluate(() => { const r = [...document.styleSheets].flatMap((x) => [...x.cssRules]).find((x) => x.name === 'refuse'); return r ? [...r.cssRules].map((k) => k.style.translate).join(' / ') : ''; });
+      t.equal(frames, 'calc(-1 * var(--px-step)) 0 / var(--px-step) 0', 'the nudge keyframes are whole --px-step offsets');
+      await t.game('act', 'closeAll');
+    },
+  },
+  {
+    name: 'W5-S4-01 touch A and B: .pressed while held, and one A ring per hold-to-repeat use',
+    viewports: ['mobile'],
+    async run(t) {
+      await chapter(t, 1, { setup: { inv: [{ id: 'hoe' }, { id: 'jug' }, { id: 'axe' }] } });
+      const tree = await t.page.evaluate(() => {
+        const S = window.__vovApp.gm.S;
+        for (const [k, o] of Object.entries(S.objs)) {
+          if (o.t !== 'tree' || o.k === 'magnolia' || o.placed) continue;
+          const [x, y] = k.split(',').map(Number);
+          if (x > 1 && y > 2 && window.__game.act('blocked', x - 1, y) === false) { o.hp = 9; return { x, y }; }
+        }
+        return null;
+      });
+      await t.game('act', 'teleport', tree.x - 1, tree.y, 'right');
+      await t.game('act', 'selectItem', 'axe');
+      await t.game('step', 20);
+      const r = await t.page.evaluate(() => {
+        const a = document.getElementById('btn-a'), b = document.getElementById('btn-b'), cl = a.classList, add = cl.add.bind(cl);
+        let reps = 0;
+        cl.add = (...c) => { if (c.includes('rep')) reps++; return add(...c); };
+        a.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, bubbles: true, cancelable: true }));
+        const held = a.classList.contains('pressed'), tr = getComputedStyle(a).translate;
+        for (let i = 0; i < 40; i++) window.__game.step(1);
+        const ring = getComputedStyle(a).animationName;
+        a.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, bubbles: true }));
+        for (let i = 0; i < 20; i++) window.__game.step(1);
+        delete cl.add;
+        b.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 8, bubbles: true, cancelable: true }));
+        const bHeld = b.classList.contains('pressed');
+        b.dispatchEvent(new PointerEvent('pointerup', { pointerId: 8, bubbles: true }));
+        return { held, tr, reps, ring, after: a.classList.contains('pressed'), bHeld, bAfter: b.classList.contains('pressed') };
+      });
+      t.expect(r.held && r.tr === '0px 2px' && !r.after, `A holds .pressed (2 px) while down and drops it on release (${JSON.stringify(r)})`);
+      t.equal(r.reps, 2, 'two repeat uses in a 40-tick hold, one ring each (the first press is the press itself)');
+      t.equal(r.ring, 'rep', 'the ring is the rep beat');
+      t.expect(r.bHeld && !r.bAfter, 'B holds .pressed while down');
+      await t.game('act', 'closeAll');
+    },
+  },
 ];

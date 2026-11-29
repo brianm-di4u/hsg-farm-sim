@@ -429,6 +429,8 @@ function drawWipe(now) {
 }
 
 // ---------- events from the sim ----------
+// W5-S4-01: a refusal inside a screen nudges the control that asked (its re-rendered copy), or the panel
+const nudge = () => queueMicrotask(() => { const s = document.getElementById('screen'), a = document.activeElement; ui.pulse(s.contains(a) && a !== s ? a : s.firstElementChild, 'shake-refuse'); });
 function drainEvents() {
   const gm = app.gm;
   if (!gm || !gm.events.length) return;
@@ -436,7 +438,7 @@ function drainEvents() {
   for (const e of evs) {
     switch (e.type) {
       case 'toast': ui.toast(e.text, e.kind); break;
-      case 'sound': cue(e.id === 'nope' && app.ui.modal ? 'ui_refuse' : e.id, e.arg); break;
+      case 'sound': if (e.id === 'nope' && app.ui.modal) { cue('ui_refuse', e.arg); nudge(); } else cue(e.id, e.arg); break;
       case 'pop': scene.addPop(e.x, e.y, e.item, e.n, e.to); scene.addFx(e.to ? 'catch' : 'leaf', e.x, e.y); break;
       case 'card': queueModal(() => openModal('card', { kicker: 'History', title: e.title, facts: e.facts })); break;
       case 'goals': cue('goals'); ui.toast(e.ch === 6 ? 'Every goal is done! Sleep to finish the story.' : 'All five goals done! Go to bed to turn the era.', 'quest'); break;
@@ -597,7 +599,7 @@ function tickOnce() {
   const pl = gm.S.player;
   if (pl.moving && /WALK$/.test(A.st) && pl.walk % (A.st === 'FATIGUED_WALK' ? 20 : 14) === 0) play(sim.stepSurface(gm));
   const h = app.hold;
-  if (h && h.every && !app.queue.length && !gm.S.fishing && A.tick - A.t0 >= h.every) app.queue.push({ k: 'use', hold: true });
+  if (h && h.every && !app.queue.length && !gm.S.fishing && A.tick - A.t0 >= h.every) { app.queue.push({ k: 'use', hold: true }); if (h.code === 'btn-a') ui.pulse(document.getElementById('btn-a'), 'rep'); }
   // A tap's action fires on arrival; moving by hand (or a walk that ends early) cancels it.
   if (app.autoAct && (mx || my || !gm.S.autoPath)) { const a = app.autoAct; app.autoAct = null; if (walking && !gm.S.autoPath && !mx && !my && (!a.npc || sim.npcAt(gm, a.x, a.y) === a.npc)) app.queue.push({ k: 'use', at: { x: a.x, y: a.y } }); }
   drainEvents();
@@ -771,16 +773,19 @@ function setupTouch() {
   pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
   const end = (e) => { if (e.pointerId !== id) return; id = null; app.pad.x = app.pad.y = 0; app.pad.fineAt = null; knob.style.transform = ''; };
   pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
-  const btnA = document.getElementById('btn-a'), releaseA = () => { if (app.hold && app.hold.code === 'btn-a') app.hold = null; };
+  // W5-S4-01: .pressed holds the 2 px press while a finger is down (the pointerdown default is prevented)
+  const btnA = document.getElementById('btn-a'), btnB = document.getElementById('btn-b'), releaseA = () => { btnA.classList.remove('pressed'); if (app.hold && app.hold.code === 'btn-a') app.hold = null; };
   btnA.addEventListener('pointerdown', (e) => {
     e.preventDefault(); unlock();
     if (app.ui.modal || app.fx.wipe) return;
+    btnA.classList.add('pressed');
     try { btnA.setPointerCapture(e.pointerId); } catch { /* */ }
     // held A repeats (W4-S2-02)
     app.queue.push({ k: 'use', hold: true }); app.hold = { code: 'btn-a', every: 0 };
   });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btnA.addEventListener(ev, releaseA);
-  document.getElementById('btn-b').addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); if (!app.ui.modal && !app.fx.wipe) app.queue.push({ k: 'talk' }); });
+  btnB.addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); btnB.classList.add('pressed'); if (!app.ui.modal && !app.fx.wipe) app.queue.push({ k: 'talk' }); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) btnB.addEventListener(ev, () => btnB.classList.remove('pressed'));
 }
 
 // ---------- clicks on UI ----------
