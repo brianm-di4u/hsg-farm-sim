@@ -249,15 +249,17 @@ export function describeTarget(gm) {
 // W5-S4-01: restart a one-shot CSS beat (a refuse nudge, the A button's repeat ring, a toast bump)
 export function pulse(el, c) { if (el) { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); } }
 export function say(text) { const sr = qs('#sr'); sr.textContent = ''; sr.textContent = text; }
+const rmOn = () => document.documentElement.classList.contains('rm');
+// W5-S4-05: a toast drops in (main.css), bumps 2 px on each repeat and fades out over 120 ms; at once under reduced motion.
+const drop = (el) => { if (rmOn()) return el.remove(); delete el.dataset.text; el.classList.add('out'); setTimeout(() => el.remove(), 140); };
 export function toast(text, kind = 'info') {
   const box = qs('#toasts');
   // The same message again just bumps a counter on the toast already showing.
-  const same = [...box.children].find((c) => c.dataset.text === text);
-  if (same) { same.dataset.n = (+same.dataset.n || 1) + 1; same.textContent = text + '  ×' + same.dataset.n; clearTimeout(same._t); same._t = setTimeout(() => same.remove(), 2800); }
-  const el = same || document.createElement('div');
-  if (!same) { el.className = 'toast ' + kind; el.textContent = text; el.dataset.text = text; box.appendChild(el); }
+  let el = [...box.children].find((c) => c.dataset.text === text);
+  if (el) { el.dataset.n = (+el.dataset.n || 1) + 1; el.textContent = text + '  ×' + el.dataset.n; clearTimeout(el._t); pulse(el, 'bump'); }
+  else { el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = text; el.dataset.text = text; box.appendChild(el); }
   while (box.children.length > 3) box.firstChild.remove();
-  if (!same) el._t = setTimeout(() => el.remove(), kind === 'quest' ? 4200 : 2800);
+  el._t = setTimeout(() => drop(el), el.dataset.n || kind !== 'quest' ? 2800 : 4200);
   say(text);
   app.toastLog.push(text); if (app.toastLog.length > 30) app.toastLog.shift();
 }

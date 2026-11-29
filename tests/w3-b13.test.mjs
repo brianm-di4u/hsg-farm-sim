@@ -161,4 +161,48 @@ export const tests = [
       await t.game('act', 'closeAll');
     },
   },
+  {
+    name: 'W5-S4-05 toasts drop in, bump on a repeat xN and fade out in the one top lane',
+    async run(t) {
+      await chapter(t, 3);
+      const watch = () => t.page.evaluate(() => {
+        window.__tlog = [];
+        new MutationObserver((ms) => { for (const m of ms) if (m.type === 'attributes' && m.target.classList.contains('out')) window.__tlog.push('out:' + m.target.dataset.n); else for (const n of m.removedNodes) if (n.nodeType === 1 && /^Motion check/.test(n.textContent)) window.__tlog.push('gone'); })
+          .observe(document.getElementById('toasts'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+      });
+      const toastNow = () => t.page.evaluate(() => { const e = [...document.querySelectorAll('#toasts .toast')].pop(); return e && { text: e.textContent, anim: getComputedStyle(e).animationName, cls: e.className, z: getComputedStyle(e.parentElement).zIndex }; });
+      await watch();
+      await t.game('act', 'toast', 'Motion check', 'good');
+      let e = await toastNow();
+      t.expect(e.anim === 't-in' && e.z === '25', `a new toast drops in (${JSON.stringify(e)})`);
+      const kf = await t.page.evaluate(() => Object.fromEntries([...document.styleSheets].flatMap((x) => [...x.cssRules]).filter((r) => /^t-(in|bump|out)$/.test(r.name)).map((r) => [r.name, [...r.cssRules].map((k) => k.cssText).join(' ')])));
+      t.expect(/translate: 0(px)? calc\(-2 \* var\(--px-step\)\)/.test(kf['t-in']) && /translate: 0(px)? calc\(-1 \* var\(--px-step\)\)/.test(kf['t-bump']) && /opacity: 0/.test(kf['t-out']), `whole-px drop, 2 px bump and a fade (${JSON.stringify(kf)})`);
+      const dur = await t.page.evaluate(() => { const a = document.querySelector('#toasts .toast').getAnimations()[0]; return a && Math.round(a.effect.getComputedTiming().duration); });
+      t.equal(dur, 160, 'Ch 3 drops in over 160 ms');
+      await t.game('act', 'toast', 'Motion check', 'good');
+      e = await toastNow();
+      t.expect(/×2$/.test(e.text) && /\bbump\b/.test(e.cls) && e.anim === 't-bump', `a repeat bumps the same toast (${JSON.stringify(e)})`);
+      t.equal(await t.page.$$eval('#toasts .toast', (x) => x.filter((n) => /^Motion check/.test(n.textContent)).length), 1, 'still one toast');
+      await t.page.waitForFunction(() => window.__tlog.includes('gone'), null, { timeout: 8000 });
+      const log = await t.page.evaluate(() => window.__tlog);
+      t.expect(log.indexOf('out:2') >= 0 && log.indexOf('out:2') < log.indexOf('gone'), `it fades (.out) before it goes (${log.join(',')})`);
+      // A message that repeats while the last copy fades starts a fresh toast.
+      await t.game('act', 'toast', 'Second', 'warn');
+      await t.page.waitForFunction(() => [...document.querySelectorAll('#toasts .toast.out')].some((n) => /^Second/.test(n.textContent)), null, { timeout: 8000 });
+      await t.game('act', 'toast', 'Second', 'warn');
+      t.equal(await t.page.$$eval('#toasts .toast:not(.out)', (x) => x.map((n) => n.textContent).filter((v) => /^Second/.test(v)).join('|')), 'Second', 'the fading copy is not bumped');
+    },
+  },
+  {
+    name: 'W5-S4-05 reduced motion: toasts appear and go at once',
+    reducedMotion: true,
+    async run(t) {
+      await chapter(t, 1);
+      await t.page.evaluate(() => { window.__outs = 0; new MutationObserver((ms) => { for (const m of ms) if (m.target.classList && m.target.classList.contains('out')) window.__outs++; }).observe(document.getElementById('toasts'), { subtree: true, attributes: true, attributeFilter: ['class'] }); });
+      await t.game('act', 'toast', 'Still toast');
+      t.equal(await t.page.$eval('#toasts .toast', (e) => getComputedStyle(e).animationName), 'none', 'no drop-in');
+      await t.page.waitForFunction(() => !document.querySelector('#toasts .toast'), null, { timeout: 8000 });
+      t.equal(await t.page.evaluate(() => window.__outs), 0, 'removed without a fade');
+    },
+  },
 ];
