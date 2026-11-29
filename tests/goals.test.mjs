@@ -88,7 +88,7 @@ export const tests = [
     name: 'chapter 6: tub, fund and friends',
     viewports: ['desktop'],
     async run(t) {
-      await chapter(t, 6, { time: 700, money: 3000 });
+      await chapter(t, 6, { time: 700, money: 23000 });
       await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'wood', n: 30 }, { id: 'hardware', n: 4 }] });
       await t.game('act', 'craft', 'tub');
       await t.game('step', 500);
@@ -104,10 +104,12 @@ export const tests = [
       await t.game('act', 'interact');
       t.equal((await t.state()).modal, 'fund', 'fund box opens');
       await t.shot('67-fund');
+      // W3-B16: the fund goal is $22,000 (was $2,000), given as 4 x $5,000 + 2 x $1,000.
+      for (let i = 0; i < 4; i++) await click(t, 'donate', '5000');
       for (let i = 0; i < 2; i++) await click(t, 'donate', '1000');
       s = await t.state();
       t.expect(goal(s, 'c6-fund').done, 'Restoration fund done');
-      t.equal(s.money, 1000 + 400, 'paid $2,000 and got the tub reward');
+      t.equal(s.money, 1000 + 400, 'paid $22,000 and got the tub reward');
       await t.game('act', 'closeAll');
       await t.game('setState', { npcs: { priya: { pts: 60 }, marcus: { pts: 60 } } });
       s = await t.state();
@@ -150,7 +152,7 @@ export const tests = [
     name: 'chapter pacing: midpoint dialogue, homestretch pin, multi-item HUD, fund reactions, clickable #h-quest, and door beacon',
     async run(t) {
       // 1. Multi-item delivery per-item counts in questProgress() and #h-quest HUD (Ch 6 Thermal Brew).
-      await chapter(t, 6, { at: 'fund', time: 700, money: 3000 });
+      await chapter(t, 6, { at: 'fund', time: 700, money: 25000 });
       await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'hops', n: 4 }, { id: 'wheat', n: 6 }] });
       let s = await t.state();
       const brew = goal(s, 'c6-brew');
@@ -185,44 +187,48 @@ export const tests = [
       await t.checkLayout();
       await t.game('act', 'closeAll');
 
-      // 3. Ch 6 Restoration Fund progress reactions ($500 / $1,000 / $2,000) in modal, toasts, and neighbor dialogue.
+      // 3. Ch 6 Restoration Fund progress reactions ($5,000 / $11,000 / $22,000; W3-B16, were $500 / $1,000 / $2,000)
+      // in modal, toasts, and neighbor dialogue.
       await t.game('act', 'goto', 'fund', 'up');
       await t.game('act', 'interact');
       t.equal((await t.state()).modal, 'fund', 'fund modal opens');
-      await click(t, 'donate', '500');
+      await click(t, 'donate', '5000');
       s = await t.state();
-      t.equal(s.fundStage, 500, 'fund stage reaches $500');
-      t.expect(s.toasts.some((x) => /Restoration fund \$500/i.test(x)), '$500 fund reaction toast fires');
-      t.expect(/Latest update \(\$500\)/.test(await t.page.textContent('#screen')), 'fund modal shows $500 reaction');
+      t.equal(s.fundStage, 5000, 'fund stage reaches $5,000');
+      t.expect(s.toasts.some((x) => /Restoration fund \$5,000/i.test(x)), '$5,000 fund reaction toast fires');
+      t.expect(/Latest update \(\$5,000\)/.test(await t.page.textContent('#screen')), 'fund modal shows $5,000 reaction');
       await t.game('act', 'closeAll');
       const r500 = await t.game('act', 'talk', 'priya');
-      t.equal(r500.fundStage, 500, 'Priya reacts to $500 fund milestone');
-      t.expect(/\$500/.test(r500.lines[0]), `Priya $500 line shown (${r500.lines[0]})`);
+      t.equal(r500.fundStage, 5000, 'Priya reacts to $5,000 fund milestone');
+      t.expect(/\$5,000/.test(r500.lines[0]), `Priya $5,000 line shown (${r500.lines[0]})`);
       await t.game('act', 'closeAll');
 
       await t.game('act', 'goto', 'fund', 'up');
       await t.game('act', 'interact');
-      await click(t, 'donate', '500');
-      s = await t.state();
-      t.equal(s.fundStage, 1000, 'fund stage reaches $1,000');
-      t.expect(s.toasts.some((x) => /Restoration fund \$1,000/i.test(x)), '$1,000 fund reaction toast fires');
-      await t.game('act', 'closeAll');
-      const r1000 = await t.game('act', 'talk', 'priya');
-      t.equal(r1000.fundStage, 1000, 'Priya reacts to $1,000 fund milestone');
-      await t.game('act', 'closeAll');
-
-      await t.game('act', 'goto', 'fund', 'up');
-      await t.game('act', 'interact');
+      await click(t, 'donate', '5000');
       await click(t, 'donate', '1000');
       s = await t.state();
-      t.equal(s.fundStage, 2000, 'fund stage reaches $2,000');
-      t.expect(goal(s, 'c6-fund').done, 'Restoration fund goal completes at $2,000');
-      t.expect(s.toasts.some((x) => /Restoration fund \$2,000/i.test(x)), '$2,000 fund reaction toast fires');
+      t.equal(s.fundStage, 11000, 'fund stage reaches $11,000');
+      t.expect(s.toasts.some((x) => /Restoration fund \$11,000/i.test(x)), '$11,000 fund reaction toast fires');
+      await t.game('act', 'closeAll');
+      const r1000 = await t.game('act', 'talk', 'priya');
+      t.equal(r1000.fundStage, 11000, 'Priya reacts to $11,000 fund milestone');
+      await t.game('act', 'closeAll');
+
+      await t.game('act', 'goto', 'fund', 'up');
+      await t.game('act', 'interact');
+      await click(t, 'donate', '5000');
+      await click(t, 'donate', '5000');
+      await click(t, 'donate', '1000');
+      s = await t.state();
+      t.equal(s.fundStage, 22000, 'fund stage reaches $22,000');
+      t.expect(goal(s, 'c6-fund').done, 'Restoration fund goal completes at $22,000');
+      t.expect(s.toasts.some((x) => /Restoration fund \$22,000/i.test(x)), '$22,000 fund reaction toast fires');
       await t.shot('67b-fund-milestones');
       await t.checkLayout();
       await t.game('act', 'closeAll');
       const r2000 = await t.game('act', 'talk', 'marcus');
-      t.equal(r2000.fundStage, 2000, 'Marcus reacts to $2,000 fund milestone');
+      t.equal(r2000.fundStage, 22000, 'Marcus reacts to $22,000 fund milestone');
       await t.game('act', 'closeAll');
 
       // 4. 3/5-goal midpoint milestone unlocks reactive neighbor dialogue across all 3 chapter NPCs.

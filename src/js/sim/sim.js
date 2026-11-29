@@ -1346,7 +1346,7 @@ export function talk(gm, id) {
       toast(gm, `${p.name.split(' ')[0]}'s 3-heart favor unlocked: ${p.favor.label}.`, 'good');
     }
   }
-  // Reactive Chapter 6 Restoration Fund progress reactions ($500 / $1,000 / $2,000).
+  // Reactive Chapter 6 Restoration Fund progress reactions ($5,000 / $11,000 / $22,000).
   if (S.ch === 6) {
     const fm = fundMilestone(S.cstats?.donated || 0);
     const react = fm && D.FUND_REACTIONS[id] && D.FUND_REACTIONS[id][fm.at];

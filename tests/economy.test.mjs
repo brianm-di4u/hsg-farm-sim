@@ -298,11 +298,12 @@ export const tests = [
 
       // 2. Overnight earnings complete c2-earn immediately on wake-up.
       await chapter(t, 2, { money: 200 });
-      await t.game('setState', { chapterEarned: 2950, inv: [{ id: 'hoe' }, { id: 'wheat', n: 3 }] });
+      // W3-B16: the goal is $4,000 (was $3,000), so the setup starts $50 short of it (was 2950).
+      await t.game('setState', { chapterEarned: 3950, inv: [{ id: 'hoe' }, { id: 'wheat', n: 3 }] });
       await t.game('act', 'ship', 'wheat', 3);
       await t.game('act', 'sleepSkip');
       s = await t.state();
-      t.expect(s.quests.find((q) => q.id === 'c2-earn').done, 'c2-earn completes overnight after shipping crosses $3,000');
+      t.expect(s.quests.find((q) => q.id === 'c2-earn').done, 'c2-earn completes overnight after shipping crosses $4,000');
 
       // 3. Quest friendship reward (+15 pts) routes through addPts(): triggers heart-up toast and completes c3-trust.
       await chapter(t, 3, { at: 'bathhouse', time: 600 });
