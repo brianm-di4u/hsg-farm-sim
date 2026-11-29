@@ -762,7 +762,7 @@ function onClick(e) {
     case 'shoptab': app.ui.shopTab = arg; refreshModal(); break;
     case 'buy': { const [id, n] = arg.split('|'); sim.buy(gm, id, +n); drainEvents(); refreshModal(); break; }
     case 'sell': { const [id, n] = arg.split('|'); sim.sell(gm, id, +n); drainEvents(); refreshModal(); break; }
-    case 'ship': sim.toBin(gm, +arg); drainEvents(); refreshModal(); break;
+    case 'ship': case 'ship1': sim.toBin(gm, +arg, act === 'ship1' ? 1 : undefined); drainEvents(); refreshModal(); break;
     case 'unship': sim.fromBin(gm, +arg); refreshModal(); break;
     case 'keepquest': app.ui.keepQuest = !app.ui.keepQuest; refreshModal(); break;
     case 'standadd': sim.toStand(gm, +arg); drainEvents(); refreshModal(); break;
