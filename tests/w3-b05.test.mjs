@@ -11,6 +11,8 @@ const backdropPoint = (t) => t.page.evaluate(() => {
   return p.left - s.left > 12 ? { x: s.left + 6, y: (p.top + p.bottom) / 2 } : { x: (p.left + p.right) / 2, y: p.bottom + 6 < s.bottom ? p.bottom + 6 : s.top + 4 };
 });
 const modal = async (t) => (await t.state()).modal;
+// Click a control inside the open screen (the HUD has its own Journal buttons under the scrim).
+const sclick = async (t, act, arg) => { await t.page.click(`#screen [data-act="${act}"][data-arg="${arg}"]`); await t.page.waitForTimeout(30); };
 
 export const tests = [
   {
@@ -19,12 +21,12 @@ export const tests = [
       await chapter(t, 1);
       for (const sub of ['settings', 'help', 'journal']) {
         await t.game('scene', 'pause');
-        await click(t, 'open', sub);
+        await sclick(t, 'open', sub);
         let s = await t.state();
         t.expect(s.modal === sub && s.parentModal === 'pause', `${sub} opens from Pause with a return link`);
         await click(t, 'close');
         t.equal(await modal(t), 'pause', `Close on ${sub} returns to Pause`);
-        await click(t, 'open', sub);
+        await sclick(t, 'open', sub);
         await t.page.keyboard.press('Escape');
         t.equal(await modal(t), 'pause', `Esc on ${sub} returns to Pause`);
         await t.page.keyboard.press('Escape');
@@ -33,10 +35,10 @@ export const tests = [
       }
       // The Journal key closes the Journal back to Pause too; closeAll clears the link.
       await t.game('scene', 'pause');
-      await click(t, 'open', 'journal');
+      await sclick(t, 'open', 'journal');
       await t.page.keyboard.press('KeyL');
       t.equal(await modal(t), 'pause', 'L on a Journal opened from Pause returns to Pause');
-      await click(t, 'open', 'settings');
+      await sclick(t, 'open', 'settings');
       await t.game('act', 'closeAll');
       let s = await t.state();
       t.expect(s.modal === null && s.parentModal === null, 'closeAll clears the return link');
@@ -51,7 +53,7 @@ export const tests = [
       await t.page.mouse.click(pt.x, pt.y);
       t.equal(await modal(t), null, 'a backdrop click closes the Pack');
       await t.game('scene', 'pause');
-      await click(t, 'open', 'settings');
+      await sclick(t, 'open', 'settings');
       pt = await backdropPoint(t);
       await t.page.mouse.click(pt.x, pt.y);
       t.equal(await modal(t), 'pause', 'a backdrop click on Settings from Pause returns to Pause');
