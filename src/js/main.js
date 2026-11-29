@@ -13,7 +13,7 @@ import * as PA from './render/painted.js';
 import { terrainReady } from './render/terrain.js';
 
 const T0 = performance.now();
-const DEFAULT_KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], use: ['Space', 'KeyJ'], talk: ['KeyE', 'KeyK'], eat: ['KeyF'], prev: ['KeyQ'], next: ['KeyR'], inv: ['KeyI', 'KeyB'], journal: ['KeyL'], pause: ['Escape'] };
+const DEFAULT_KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], use: ['Space', 'KeyJ'], talk: ['KeyE', 'KeyK'], eat: ['KeyF'], prev: ['KeyQ'], next: ['KeyR'], inv: ['KeyI', 'KeyB'], journal: ['KeyL'], pause: ['Escape'], mute: ['KeyM'] };
 const app = {
   gm: null, settings: null, storageOK: true, saveMode: 'story', saveReadOnly: false, saveReadOnlyReason: null, newerSaveVersion: null, lastWrittenSave: null,
   paused: false, hidden: false, seed: null, toastLog: [], held: new Set(), queue: [], modalQueue: [], sfx: [], hold: null,
@@ -107,6 +107,7 @@ function applySettings() {
   scene.updateUiFont(s.text);
   document.body.classList.toggle('hc', !!s.contrast);
   scene.R.reduced = reducedMotion();
+  document.body.classList.toggle('rm', scene.R.reduced);
   setVolume(s.volume, s.mute);
   setAmbVol(s.ambVol);
   if (app.gm) app.gm.S.assist = s.assist;
@@ -125,6 +126,12 @@ function layoutVisibility() {
 function theme(ch) { ui.applyTheme(ch); setEra(ch); }
 // W4-S5-02: one hotbar selection path for digits, Q/R, the wheel and hotbar clicks; the voice climbs with the slot.
 function selectSlot(i) { app.gm.S.sel = i; play('ui_hotbar', i); }
+// W5-S1-03: one-tap mute (M, or Menu > Mute sound); Settings keeps its own Sound on / Muted / volume controls.
+function toggleMute() {
+  app.settings.mute = !app.settings.mute; saveSettings(); applySettings();
+  if (app.ui.modal === 'pause' || app.ui.modal === 'settings') refreshModal();
+  ui.toast(app.settings.mute ? 'Sound muted' : 'Sound on');
+}
 
 // ---------- game lifecycle ----------
 function startGame(gm, intro) {
@@ -567,6 +574,7 @@ function onKeyDown(e) {
     return;
   }
   const act = keyAction(e.code);
+  if (act === 'mute') { e.preventDefault(); if (!e.repeat) toggleMute(); return; }
   if (app.ui.modal) {
     if (e.code === 'Tab') {
       const sc = document.getElementById('screen');
@@ -582,6 +590,8 @@ function onKeyDown(e) {
       }
       return;
     }
+    // A held key's auto-repeat never presses the button a newly opened screen focuses (a held Space at the bin).
+    if (e.repeat) { e.preventDefault(); return; }
     if (e.code === 'Escape' || (act === 'pause' && e.code !== 'Space')) {
       e.preventDefault();
       if (app.ui.modal === 'title') return;
@@ -733,6 +743,7 @@ function onClick(e) {
     case 'confirmnew': newGame({}); break;
     case 'chapter': newGame({ era: +arg, replay: true }); break;
     case 'title': toTitle(); break;
+    case 'mutetoggle': toggleMute(); break;
     case 'save': {
       const saved = saveGame();
       ui.toast(saved ? (app.saveMode === 'replay' ? 'Replay saved.' : 'Game saved.') : (saveBlockedNotice() || 'Saving is unavailable here.'), saved ? 'good' : 'warn');

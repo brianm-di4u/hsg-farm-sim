@@ -60,7 +60,14 @@ const setText = (id, v) => { if (last[id] !== v) { last[id] = v; const el = docu
 const WX = { clear: '☀ Clear', rain: '🌧 Rain', snow: '❄ Snow', fog: '🌫 Fog' };
 export function hud(gm) {
   const S = gm.S;
-  setText('h-date', sim.dateLabel(S));
+  // W5-S1-03: the HUD date counts the season's days (Day X/7) and flags its last day; sim.dateLabel() stays as is.
+  const dos = sim.dayOfSeason(S), dps = D.DAYS_PER_SEASON, lastDay = dos === dps, dk = `${S.day}|${S.ch}`;
+  if (last.date !== dk) {
+    last.date = dk;
+    const el = qs('#h-date'), sn = D.SEASON_NAME[sim.season(S)];
+    el.innerHTML = `${sn} ${dos}/${dps}, ${sim.year(S)}${lastDay ? ' <span class="d-last">· Last day</span>' : ''}`;
+    el.title = lastDay ? `Last day of ${sn}: out-of-season crops wilt tonight` : `Day ${dos} of ${dps} in ${sn}`;
+  }
   setText('h-time', sim.clock(S));
   setText('h-wx', WX[S.weather]);
   setText('h-money', money(S.money));
@@ -111,11 +118,15 @@ export function hotbar(gm) {
   last.hot = sig;
   const cap = D.JUG_CAP[D.CHAPTERS[S.ch].tier] || 20;
   // W2-S1-12: a compact nameplate above the hotbar names the selected item (the slot's aria-label already says it).
-  const selIt = S.inv[S.sel];
-  const plate = selIt && S.sel < sim.HOTBAR ? `<span id="hot-name" class="hot-name" aria-hidden="true">${esc(D.itemName(selIt.id, S))}</span>` : '';
-  qs('#hotbar').innerHTML = plate + S.inv.slice(0, sim.HOTBAR).map((it, i) => `<button class="slot${i === S.sel ? ' sel' : ''}" data-act="hot" data-arg="${i}" aria-label="Slot ${i + 1}: ${it ? esc(D.itemName(it.id, S)) + (it.n > 1 ? ' ×' + it.n : '') : 'empty'}${i === S.sel ? ' (selected)' : ''}">
+  // W5-S1-03: it fades once read and comes back only when the selection changes (slot rebuilds leave it alone).
+  const selIt = S.inv[S.sel], name = selIt && S.sel < sim.HOTBAR ? D.itemName(selIt.id, S) : '', hb = qs('#hotbar');
+  let pl = qs('#hot-name');
+  if (pl && pl.dataset.k !== S.sel + name) { pl.remove(); pl = null; }
+  hb.querySelectorAll('.slot').forEach((b) => b.remove());
+  if (name && !pl) hb.insertAdjacentHTML('afterbegin', `<span id="hot-name" class="hot-name" data-k="${S.sel}${esc(name)}" aria-hidden="true">${esc(name)}</span>`);
+  hb.insertAdjacentHTML('beforeend', S.inv.slice(0, sim.HOTBAR).map((it, i) => `<button class="slot${i === S.sel ? ' sel' : ''}" data-act="hot" data-arg="${i}" aria-label="Slot ${i + 1}: ${it ? esc(D.itemName(it.id, S)) + (it.n > 1 ? ' ×' + it.n : '') : 'empty'}${i === S.sel ? ' (selected)' : ''}">
       ${num(i + 1, 'k')}${it ? `${icon(D.itemIconId(it.id, S))}${it.n > 1 ? `${num(it.n, 'n')}` : ''}` : ''}
-      ${it && it.id === 'jug' ? `<span class="jug"><i style="width:${Math.round(S.jug / cap * 100)}%"></i></span>` : ''}</button>`).join('');
+      ${it && it.id === 'jug' ? `<span class="jug"><i style="width:${Math.round(S.jug / cap * 100)}%"></i></span>` : ''}</button>`).join(''));
 }
 export function resetHud() { for (const k of Object.keys(last)) delete last[k]; }
 
@@ -222,7 +233,9 @@ export function show(html, cls = '') {
   s.className = 'screen ' + cls;
   s.innerHTML = html;
   s.hidden = false;
-  const f = s.querySelector('[data-focus]') || s.querySelector('button.primary') || s.querySelector('button');
+  // W5-S1-03: focus the screen's primary content control (its [data-focus], active tab, primary or first live button);
+  // Close comes first only on read-only screens (CD-WF5-07).
+  const f = s.querySelector('[data-focus]') || s.querySelector('.tab.on') || s.querySelector('button.primary:not([disabled])') || s.querySelector('button:not([disabled]):not([data-act="close"])') || s.querySelector('button');
   if (f) f.focus({ preventScroll: true });
 }
 export function hide() { const s = qs('#screen'); s.hidden = true; s.innerHTML = ''; s.className = 'screen'; }
@@ -281,6 +294,7 @@ export function helpScreen() {
       <tr><td>Hotbar</td><td><span class="kbd">1</span>–<span class="kbd">8</span>, ${kb('prev')} ${kb('next')}, mouse wheel, tap a slot</td></tr>
       <tr><td>Eat selected</td><td>${kb('eat')}</td></tr>
       <tr><td>Pack · Journal · Menu</td><td>${kb('inv')} · ${kb('journal')} · ${kb('pause')}</td></tr>
+      <tr><td>Mute sound</td><td>${kb('mute')} · Menu → Mute sound</td></tr>
     </table>
     <h3>How to farm</h3>
     <p>Hoe the soil in your field, plant seeds that grow in the current season, and water them with the jug every day (rain does it for you). Ripe crops wear a ring badge. Put what you want to sell in the shipping bin by your house: it is paid overnight. Sleep to end the day; staying up past 2:00 costs money.</p>
@@ -303,6 +317,7 @@ export function aboutScreen() {
 }
 
 export function pauseScreen(canSave, saveNotice = '', isReplay = false) {
+  const mk = (app.settings.keys.mute || [])[0];
   show(`<div class="panel" style="max-width:24rem">${head('Paused')}
     <div style="display:grid;gap:8px">
       <button class="btn primary" data-act="close" data-focus>Resume</button>
@@ -310,6 +325,7 @@ export function pauseScreen(canSave, saveNotice = '', isReplay = false) {
       <button class="btn" data-act="open" data-arg="journal">Journal</button>
       <button class="btn" data-act="open" data-arg="settings">Settings</button>
       <button class="btn" data-act="open" data-arg="help">Help</button>
+      <button class="btn" data-act="mutetoggle">${app.settings.mute ? 'Unmute sound' : 'Mute sound'}${mk ? ` <span class="kbd">${esc(keyName(mk))}</span>` : ''}</button>
       <button class="btn" data-act="title">${canSave ? (isReplay ? 'Save replay & return to title' : 'Save and quit to title') : 'Quit to title'}</button>
     </div>${!canSave ? `<p class="small muted">${esc(saveNotice || 'Saving is unavailable in this browser (storage blocked). Progress lasts until you close the page.')}</p>` : isReplay ? '<p class="small muted">Chapter replay: your story save stays untouched.</p>' : ''}</div>`);
 }
@@ -353,7 +369,7 @@ export function binScreen(gm, keepQuest = false) {
   const total = S.bin.reduce((a, e) => a + D.sellPrice(e.id, S.ch) * e.n, 0);
   show(`<div class="panel">${head('Shipping bin')}
     <p class="small muted">Items in the bin are sold overnight. Click an item to ship the whole stack; click a shipped item to take it back.</p>
-    <div class="row spread"><h3>Your pack</h3><div class="row"><button class="tab ${keepQuest ? 'on' : ''}" data-act="keepquest" aria-pressed="${keepQuest ? 'true' : 'false'}">${keepQuest ? '✓ ' : ''}Keep delivery-quest items</button><button class="btn sm" data-act="shipall">Ship produce</button></div></div>
+    <div class="row spread"><h3>Your pack</h3><div class="row"><button class="tab ${keepQuest ? 'on' : ''}" data-act="keepquest" aria-pressed="${keepQuest ? 'true' : 'false'}">${keepQuest ? '✓ ' : ''}Keep delivery-quest items</button><button class="btn sm" data-act="shipall" data-focus>Ship produce</button></div></div>
     <ul class="list">${sellable.map(({ it, i }) => {
       const qTag = sim.isDeliveryQuestItem(S, it.id) ? ' <span class="tag">Quest</span>' : '';
       return `<li class="li">${icon(it.id)}<div class="grow">${esc(D.itemName(it.id))} ×${it.n}${qTag}</div><span class="price">${money(D.sellPrice(it.id, S.ch))} each</span><button class="btn sm" data-act="ship" data-arg="${i}">Ship</button></li>`;
@@ -671,7 +687,7 @@ export function factHtml(id) {
 }
 
 // ---------- settings ----------
-export const ACTIONS = { up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', use: 'Use tool / item', talk: 'Talk / interact', eat: 'Eat selected', prev: 'Previous hotbar slot', next: 'Next hotbar slot', inv: 'Pack', journal: 'Journal', pause: 'Menu / close' };
+export const ACTIONS = { up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', use: 'Use tool / item', talk: 'Talk / interact', eat: 'Eat selected', prev: 'Previous hotbar slot', next: 'Next hotbar slot', inv: 'Pack', journal: 'Journal', pause: 'Menu / close', mute: 'Mute / unmute sound' };
 export function keyName(code) { return code.replace(/^Key/, '').replace(/^Digit/, '').replace('Arrow', '').replace('Space', 'Space').replace('Escape', 'Esc'); }
 export function settingsScreen(waiting) {
   const s = app.settings;
