@@ -276,7 +276,7 @@
     "street-carriage": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 2, "target_w": 64, "shipped_w": 66, "shipped_h": 33, "outline": "selout", "key_holes": true},
     "street-coupe31": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 2.5, "target_w": 80, "shipped_w": 82, "shipped_h": 45, "outline": "selout", "key_holes": true},
     "street-hitch": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1.2, "target_w": 38, "shipped_w": 40, "shipped_h": 25, "outline": "selout", "key_holes": true},
-    "street-hydrant": {"origin": "painted", "packer": "pack-px.py", "width_tiles": 0.45, "target_w": 14, "shipped_w": 16, "shipped_h": 22, "outline": "selout", "key_holes": true},
+    "street-hydrant": {"origin": "px-gen", "packer": "pack-px.py", "prompts": "art-src/px-prompts/batch-13.md", "width_tiles": 0.45, "target_w": 14, "pad_to": [16, 22], "shipped_w": 16, "shipped_h": 22, "outline": "selout", "key_holes": true},
     "street-planter": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1, "target_w": 32, "shipped_w": 34, "shipped_h": 34, "outline": "selout", "key_holes": true},
     "street-sedan31": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 2.5, "target_w": 80, "shipped_w": 82, "shipped_h": 46, "outline": "selout", "key_holes": true},
     "street-umbrella": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1.3, "target_w": 42, "shipped_w": 44, "shipped_h": 46, "outline": "selout", "key_holes": true},

@@ -762,6 +762,11 @@ def main():
                 out = cap_saturation(out, SAT_CAPS[name])
             if rec and rec.get('overlay'):
                 out = overlay_on(out, rec['overlay'], man, o)
+            if rec and rec.get('pad_to'):  # a calibrated footprint (W3-P-HYD-01: the 16x22 hydrant, palette.js
+                pw, ph = rec['pad_to']    # calibratedProps): transparent rows on top, columns on both sides, as pack_icon
+                h, w = out.shape[:2]
+                if w <= pw and h <= ph:
+                    out = np.pad(out, ((ph - h, 0), ((pw - w) // 2, pw - w - (pw - w) // 2), (0, 0)))
         if name in STRIP_PARENTS:  # pack-time only: art-src/px-parents/, never shipped or listed in the runtime manifest
             os.makedirs(PARENTS_DIR, exist_ok=True)
             PZ.save_png(out, packed_path(out_dir, name))
