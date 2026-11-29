@@ -64,14 +64,18 @@ export function hud(gm) {
   const dos = sim.dayOfSeason(S), dps = D.DAYS_PER_SEASON, lastDay = dos === dps, dk = `${S.day}|${S.ch}`;
   if (last.date !== dk) {
     last.date = dk;
-    const el = qs('#h-date'), sn = D.SEASON_NAME[sim.season(S)];
-    el.innerHTML = `${sn} ${dos}/${dps}, ${sim.year(S)}${lastDay ? ' <span class="d-last">· Last day</span>' : ''}`;
-    el.title = lastDay ? `Last day of ${sn}: out-of-season crops wilt tonight` : `Day ${dos} of ${dps} in ${sn}`;
+    const el = qs('#h-date'), sn = D.SEASON_NAME[sim.season(S)], yr = sim.year(S);
+    // W5-S3-02: the year and the last-day words are spans, so the compact phone row can move or shorten them.
+    el.innerHTML = `${sn} ${dos}/${dps}<span class="d-yr">, ${yr}</span>${lastDay ? ' <span class="d-last">· Last day</span>' : ''}`;
+    el.classList.toggle('last', lastDay);
+    el.title = lastDay ? `Last day of ${sn}, ${yr}: out-of-season crops wilt tonight` : `Day ${dos} of ${dps} in ${sn}, ${yr}`;
+    setText('h-yr', yr);
   }
   setText('h-time', sim.clock(S));
-  setText('h-wx', WX[S.weather]);
+  const wx = WX[S.weather], en = `${Math.round(S.energy)}/${S.maxEnergy}`, sp = (v, i, c) => `${v.slice(0, i)}<span class="${c}">${v.slice(i)}</span>`;
+  if (last.wx !== wx) { last.wx = wx; qs('#h-wx').innerHTML = sp(wx, wx.indexOf(' '), 'wx-w'); }
   setText('h-money', money(S.money));
-  setText('h-energy', `${Math.round(S.energy)}/${S.maxEnergy}`);
+  if (last.en !== en) { last.en = en; qs('#h-energy').innerHTML = sp(en, en.indexOf('/'), 'e-max'); }
   const pct = Math.round(S.energy / S.maxEnergy * 100);
   if (last.ebar !== pct) { last.ebar = pct; qs('#h-ebar').style.width = pct + '%'; qs('.h-energy').classList.toggle('low', S.energy <= 15); }
   // Goal tracker: the chapter's goals with progress (clickable to open Journal Goals).
@@ -109,7 +113,19 @@ export function hud(gm) {
       hq.innerHTML = `<b><span class="q-long">Chapter ${S.ch} goals · </span>${done}/${goals.length}${done >= 3 ? ' · Midpoint' : ''}</b>` + open.slice(0, 3).map((q) => `<span class="q">◇ ${esc(q.title)} <span class="muted">${esc(sim.progressText(gm, q))}</span></span>`).join('');
     }
   }
+  // W5-S3-02/W5-S3-03: re-check the HUD's fit and height only when its text, the viewport or the text size changes.
+  const fk = [last.date, last.wx, last['h-money'], last.en, last.quest, innerWidth, innerHeight, document.documentElement.dataset.textScale, app && app.fontsReady].join('|');
+  if (last.fit !== fk) { last.fit = fk; fitHud(); }
   hotbar(gm);
+}
+// The phone HUD is a 2-row grid; if its first row cannot fit (a long date or a big purse on a narrow phone) it
+// stacks into two aligned rows instead of overflowing. --hud-h docks the toast lane just under the HUD.
+export function fitHud() {
+  const h = qs('#hud');
+  if (h.hidden) { last.fit = null; return; }
+  h.classList.remove('stack');
+  if (h.scrollWidth > h.clientWidth + 1) h.classList.add('stack');
+  document.documentElement.style.setProperty('--hud-h', Math.round(h.getBoundingClientRect().bottom) + 'px');
 }
 export function hotbar(gm) {
   const S = gm.S;

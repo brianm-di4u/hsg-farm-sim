@@ -468,5 +468,30 @@ body.rm .hot-name { animation: none; }
   .prompt { bottom: calc(var(--hot-top) + 4px + var(--hn-h) + 6px + var(--safe-b)); }
 }
 
+/* W5-S3-02: portrait phones lay the HUD out as a grid, never a content-driven staircase. The safe default (under
+   360 px, 125%/150% text, or when ui.fitHud() finds the first row too wide) is two aligned rows of date/clock, then
+   cash/energy beside the buttons, then the goals. From 360 px at 100% text, the compact form is two rows: date/clock,
+   cash/energy and the three 44 px buttons, then the full-width goals button. The compact row hides the year (shown
+   after the clock from 390 px), the weather word and the energy maximum visually; all stay in the text and labels. */
+.h-yr { display: none; }
+@media (max-width: 699px) and (min-height: 501px) {
+  #hud, .px #hud { display: grid; grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: "d d" "s b" "q q"; gap: 4px; align-items: stretch; }
+  .hud-r, .px .hud-r { display: contents; }
+  .hud-l { grid-area: d; } .h-stats { grid-area: s; min-width: 0; } .h-btns { grid-area: b; align-self: center; } #hud .h-quest { grid-area: q; }
+  .h-date, .h-row { white-space: normal; }
+  .h-energy .bar, .px .h-energy .bar { min-width: 16px; width: auto; }
+}
+@media (min-width: 360px) and (max-width: 699px) and (min-height: 501px) {
+  :root[data-text-scale="1"] #hud:not(.stack) { grid-template-columns: max-content 1fr max-content; grid-template-areas: "d s b" "q q q"; }
+  :root[data-text-scale="1"] #hud:not(.stack) .h-stats { min-width: auto; } /* so a wide purse overflows the row (and fitHud stacks it) instead of hiding under the buttons */
+  :root[data-text-scale="1"] #hud:not(.stack) :is(.d-yr, .d-last, .wx-w, .e-max) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :root[data-text-scale="1"] #hud:not(.stack) :is(.h-date, .h-row) { white-space: nowrap; }
+  :root[data-text-scale="1"] #hud:not(.stack) .h-date.last { text-decoration: underline; text-underline-offset: 2px; }
+  :root[data-text-scale="1"] #hud:not(.stack) .h-date.last::after { content: ' !'; }
+}
+@media (min-width: 390px) and (max-width: 699px) and (min-height: 501px) {
+  :root[data-text-scale="1"] #hud:not(.stack) .h-yr { display: inline; margin-left: 4px; }
+}
+
 /* W2-S4-02: the Day-1 Break ground spotlight reads as one underlined goal ("Start here" carries the meaning, not colour). */
 .h-quest.spotlight .q-spot { text-decoration: underline; text-decoration-color: var(--ui-accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
