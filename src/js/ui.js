@@ -31,6 +31,8 @@ export function applyTheme(ch = themeCh) {
   // W5-S4-01: each era's UI moves at its own pace (main.css motion tokens)
   r.setProperty('--dur-mult', (MATERIAL[ch] || MATERIAL[3])[2]);
   if (PX.on) { r.setProperty('--px-frame', `url("${pxFrame(t, ch)}")`); r.setProperty('--px-well', `url("${pxWell(t)}")`); }
+  // W5-S2-02: the touch pad, its knob and the A/B buttons wear chamfered era frames (no border-clipping clip-path)
+  if (PX.on) { r.setProperty('--px-oct-pad', `url("${pxOct(t, 8, t.bg, 0.5)}")`); r.setProperty('--px-oct', `url("${pxOct(t, 3, t.bg)}")`); r.setProperty('--px-oct-acc', `url("${pxOct(t, 3, t.accent)}")`); }
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', t.bg);
 }
@@ -47,7 +49,8 @@ function pxFrame(t, ch) {
   // outline with notched corners
   let b = rect(1, 0, n - 2, n, ink) + rect(0, 1, n, n - 2, ink);
   b += rect(1, 1, n - 2, n - 2, mat) + rect(1, 1, n - 2, 1, '#ffffff55') + rect(1, 1, 1, n - 2, '#ffffff40') + rect(1, n - 2, n - 2, 1, '#00000059') + rect(n - 2, 1, 1, n - 2, '#00000059');
-  if (kind === 'stitch') b += rect(2, 2, 1, 1, '#e8d8b0') + rect(5, 2, 1, 1, '#e8d8b0') + rect(2, 5, 1, 1, '#e8d8b0');
+  // W5-S2-02: the hide stitches sit in the four unstretched 4x4 corner slices (the 9-slice stretches x/y 4..7)
+  if (kind === 'stitch') b += rect(2, 2, 1, 1, '#e8d8b0') + rect(9, 2, 1, 1, '#e8d8b0') + rect(2, 9, 1, 1, '#e8d8b0') + rect(9, 9, 1, 1, '#e8d8b0');
   if (kind === 'grain') b += rect(1, 2, n - 2, 1, '#00000030');
   if (kind === 'bead') b += rect(2, 2, 1, 1, '#f2d27a');
   if (kind === 'double') b += rect(2, 2, n - 4, 1, '#14121f') + rect(2, 2, 1, n - 4, '#14121f');
@@ -55,6 +58,29 @@ function pxFrame(t, ch) {
   if (kind === 'led') b += rect(3, 3, n - 6, 1, '#7fe8ff') + rect(3, 3, 1, n - 6, '#7fe8ff');
   // the fill, with an inner shadow line
   b += rect(3, 3, n - 6, n - 6, t.bg) + rect(3, 3, n - 6, 1, '#00000033');
+  return svgURL(b, n);
+}
+// W5-S2-02: a chamfered (octagonal) 9-slice for the touch controls on the same 2-CSS-px grid: a dark outline, a two-unit
+// border in the era's colour (light top-left, dark bottom-right), then the fill. c is the chamfer in units; the slice
+// is c + 3 and only the corners hold the diagonal, so the stretched edges are uniform.
+function pxOct(t, c, fill, alpha = 1) {
+  const s = c + 3, n = 2 * s + 4, ink = t.hc ? t.fg : '#120e0a';
+  const inside = (x, y, k) => x >= k && y >= k && x <= n - 1 - k && y <= n - 1 - k && Math.min(x, n - 1 - x) + Math.min(y, n - 1 - y) >= c + k;
+  // each cell: [colour, opacity, bevel overlay]
+  const cell = (x, y) => (!inside(x, y, 0) ? null : !inside(x, y, 1) ? [ink, 1, ''] : !inside(x, y, 3) ? [t.border, 1, x + y < n - 1 ? '#ffffff' : '#000000'] : [fill, alpha, '']);
+  let b = '';
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n;) {
+      const v = cell(x, y);
+      let w = 1;
+      while (x + w < n && String(cell(x + w, y)) === String(v)) w++;
+      if (v) {
+        b += `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${v[0]}"${v[1] < 1 ? ` fill-opacity="${v[1]}"` : ''}/>`;
+        if (v[2]) b += `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${v[2]}" fill-opacity="${v[2] === '#ffffff' ? 0.3 : 0.35}"/>`;
+      }
+      x += w;
+    }
+  }
   return svgURL(b, n);
 }
 // A sunken slot: dark top-left, light bottom-right.
