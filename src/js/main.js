@@ -5,7 +5,7 @@ import { hash } from './sim/rng.js';
 import * as save from './sim/save.js';
 import * as scene from './render/scene.js';
 import * as ui from './ui.js';
-import { play, unlock, setVolume, setAmbience, setAmbVol, setModalDuck, ambienceState, suspend as suspendAudio, resume as resumeAudio, contextState as audioContextState, audioState, audioList, audioRender } from './audio.js';
+import { play, setEra, unlock, setVolume, setAmbience, setAmbVol, setModalDuck, ambienceState, suspend as suspendAudio, resume as resumeAudio, contextState as audioContextState, audioState, audioList, audioRender } from './audio.js';
 import { artCacheSize, clearArt } from './render/art.js';
 import { FONT_FAMILIES, PIXEL_FONT_LOADS, UI_THEME } from './render/palette.js';
 import { ART, want, allNames } from './render/assets.js';
@@ -121,6 +121,11 @@ function layoutVisibility() {
   if (!g || modalOpen) document.getElementById('prompt').hidden = true;
 }
 
+// W4-S5-02: the era frame and the UI's material voice change together.
+function theme(ch) { ui.applyTheme(ch); setEra(ch); }
+// W4-S5-02: one hotbar selection path for digits, Q/R, the wheel and hotbar clicks; the voice climbs with the slot.
+function selectSlot(i) { app.gm.S.sel = i; play('ui_hotbar', i); }
+
 // ---------- game lifecycle ----------
 function startGame(gm, intro) {
   if (app.gm && app.gm !== gm && app.gm.anim && gm.anim) gm.anim.tick = Math.max(gm.anim.tick, app.gm.anim.tick); // one monotonic animation clock
@@ -128,7 +133,7 @@ function startGame(gm, intro) {
   gm.S.assist = app.settings.assist;
   app.ui.scene = 'game'; app.autoAct = null; app.next = null; app.sfx.length = 0;
   closeModal(true);
-  ui.applyTheme(gm.S.ch); ui.resetHud();
+  theme(gm.S.ch); ui.resetHud();
   scene.invalidateChunks(); scene.snapCamera(gm);
   layoutVisibility();
   gm.events.length = 0;
@@ -169,7 +174,7 @@ function toTitle() {
   if (app.gm && app.ui.scene === 'game') saveGame();
   app.ui.scene = 'title';
   closeModal(true);
-  ui.applyTheme(3);
+  theme(3);
   { const nf = document.getElementById('nightfx'); nf.getContext('2d').clearRect(0, 0, nf.width, nf.height); scene.R.nightOn = false; }
   layoutVisibility();
   const s = readSave(save.SAVE_KEY);
@@ -298,7 +303,7 @@ function doTurn() {
     saveGame();
     return;
   }
-  ui.applyTheme(r.to); ui.resetHud(); scene.invalidateChunks(); scene.snapCamera(gm);
+  theme(r.to); ui.resetHud(); scene.invalidateChunks(); scene.snapCamera(gm);
   saveGame();
   startWipe(from, r.to, () => introCard(r.to, r.estate));
 }
@@ -388,7 +393,7 @@ function drainEvents() {
   for (const e of evs) {
     switch (e.type) {
       case 'toast': ui.toast(e.text, e.kind); break;
-      case 'sound': play(e.id); break;
+      case 'sound': play(e.id === 'nope' && app.ui.modal ? 'ui_refuse' : e.id); break;
       case 'pop': scene.addPop(e.x, e.y, e.item, e.n, e.to); break;
       case 'card': queueModal(() => openModal('card', { kicker: 'History', title: e.title, facts: e.facts })); break;
       case 'goals': ui.toast(e.ch === 6 ? 'Every goal is done! Sleep to finish the story.' : 'All five goals done! Go to bed to turn the era.', 'quest'); break;
@@ -401,7 +406,7 @@ function drainEvents() {
         if (gm.S.day % 7 === 0 && !e.turn) ui.toast(`A new season: ${D.SEASON_NAME[sim.season(gm.S)]}. Check the store for new seeds.`, 'good');
         break;
       }
-      case 'chapter': ui.applyTheme(e.ch); break;
+      case 'chapter': theme(e.ch); break;
       case 'heart': { const n = gm.S.npcs[e.npc]; if (n) scene.addHearts(n.x, n.y); break; }
       case 'bite': { const f = gm.S.fishing; if (f) { scene.animNow(gm); scene.fishBite(f.x, f.y); } break; }
       default: break;
@@ -577,27 +582,28 @@ function onKeyDown(e) {
     }
     if (e.code === 'Escape' || (act === 'pause' && e.code !== 'Space')) {
       e.preventDefault();
-      if (['card', 'summary'].includes(app.ui.modal)) return cardNext();
       if (app.ui.modal === 'title') return;
+      play('ui_close');
+      if (['card', 'summary'].includes(app.ui.modal)) return cardNext();
       return closeModal();
     }
-    if ((act === 'inv' && app.ui.modal === 'inventory') || (act === 'journal' && app.ui.modal === 'journal')) { e.preventDefault(); return closeModal(); }
+    if ((act === 'inv' && app.ui.modal === 'inventory') || (act === 'journal' && app.ui.modal === 'journal')) { e.preventDefault(); play('ui_close'); return closeModal(); }
     return;
   }
   if (app.ui.scene !== 'game') return;
   if (act) e.preventDefault();
-  if (/^Digit[1-8]$/.test(e.code)) { app.gm.S.sel = +e.code.slice(5) - 1; play('click'); return; }
+  if (/^Digit[1-8]$/.test(e.code)) return selectSlot(+e.code.slice(5) - 1);
   if (e.repeat && act !== 'up' && act !== 'down' && act !== 'left' && act !== 'right') return;
   switch (act) {
     case 'up': case 'down': case 'left': case 'right': app.held.add(e.code); break;
     case 'use': app.queue.push({ k: 'use', hold: true }); app.hold = { code: e.code, every: 0 }; break;
     case 'talk': app.queue.push({ k: 'talk' }); break;
     case 'eat': app.queue.push({ k: 'eat' }); break; // eaten inside tickOnce, never from the DOM handler
-    case 'prev': app.gm.S.sel = (app.gm.S.sel + sim.HOTBAR - 1) % sim.HOTBAR; break;
-    case 'next': app.gm.S.sel = (app.gm.S.sel + 1) % sim.HOTBAR; break;
-    case 'inv': openModal('inventory'); break;
-    case 'journal': openModal('journal'); break;
-    case 'pause': openModal('pause'); break;
+    case 'prev': selectSlot((app.gm.S.sel + sim.HOTBAR - 1) % sim.HOTBAR); break;
+    case 'next': selectSlot((app.gm.S.sel + 1) % sim.HOTBAR); break;
+    case 'inv': play('ui_open'); openModal('inventory'); break;
+    case 'journal': play('ui_open'); openModal('journal'); break;
+    case 'pause': play('ui_open'); openModal('pause'); break;
   }
 }
 function onKeyUp(e) { app.held.delete(e.code); if (app.hold && app.hold.code === e.code) app.hold = null; }
@@ -699,11 +705,13 @@ function cardNext() {
   closeModal();
   if (d && d.after === 'turn') doTurn();
 }
+const UI_VERB = { open: 'ui_open', close: 'ui_close', cardnext: 'ui_close', invtab: 'ui_tab', shoptab: 'ui_tab', jtab: 'ui_tab' };
 function onClick(e) {
   const el = e.target.closest('[data-act]');
   if (!el) return;
-  unlock(); play('click');
   const act = el.dataset.act, arg = el.dataset.arg;
+  unlock();
+  if (act !== 'hot') play(UI_VERB[act] || 'ui_tap');
   const gm = app.gm;
   switch (act) {
     case 'open': if (arg === 'journal' && el.dataset.tab) app.ui.jTab = el.dataset.tab; openModal(arg); break;
@@ -725,7 +733,7 @@ function onClick(e) {
       ui.toast(saved ? (app.saveMode === 'replay' ? 'Replay saved.' : 'Game saved.') : (saveBlockedNotice() || 'Saving is unavailable here.'), saved ? 'good' : 'warn');
       break;
     }
-    case 'hot': gm.S.sel = +arg; break;
+    case 'hot': selectSlot(+arg); break;
     case 'slot': {
       const i = +arg;
       if (app.ui.invPick != null && app.ui.invPick !== i) { sim.swapSlots(gm.S, app.ui.invPick, i); app.ui.invPick = null; }
@@ -853,7 +861,7 @@ function renderTitle() {
 // ---------- test hooks ----------
 function compact() {
   const gm = app.gm;
-  const base = { scene: app.ui.scene, modal: app.ui.modal, paused: app.paused, hidden: app.hidden, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveMode: app.saveMode, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, audioSuspended: audioState.suspended, audioContextState: audioContextState(), audioLimiter: audioState.hasLimiter, audioSoftClip: audioState.hasSoftClip, audioNoiseBuffers: audioState.noiseBufferCount, audioNoiseAllocs: audioState.noiseBufferAllocs, audioLog: audioState.log.slice(), amb: ambienceState(), audioSeq: audioState.seq, artCache: artCacheSize() };
+  const base = { scene: app.ui.scene, modal: app.ui.modal, paused: app.paused, hidden: app.hidden, reduced: scene.R.reduced, loadMs: app.loadMs, settings: { ...app.settings, keys: app.settings.keys }, storageOK: app.storageOK, saveMode: app.saveMode, saveReadOnly: app.saveReadOnly, saveReadOnlyReason: app.saveReadOnlyReason, toasts: app.toastLog.slice(-8), wipe: !!app.fx.wipe, ts: scene.R.ts, px: scene.R.pixel ? { T: scene.R.u, k: scene.R.k } : null, touch: touchWanted(), audioPlayed: audioState.played, audioSuspended: audioState.suspended, audioContextState: audioContextState(), audioLimiter: audioState.hasLimiter, audioSoftClip: audioState.hasSoftClip, audioNoiseBuffers: audioState.noiseBufferCount, audioNoiseAllocs: audioState.noiseBufferAllocs, audioLog: audioState.log.slice(), audioEra: audioState.era, amb: ambienceState(), audioSeq: audioState.seq, artCache: artCacheSize() };
   if (!gm) return base;
   const S = gm.S;
   const t = sim.target(gm);
@@ -1050,7 +1058,7 @@ function boot() {
     }
   });
   document.getElementById('view').addEventListener('pointerdown', canvasPointer);
-  document.getElementById('view').addEventListener('wheel', (e) => { if (app.gm && !app.ui.modal && !app.fx.wipe && app.ui.scene === 'game') { app.gm.S.sel = (app.gm.S.sel + (e.deltaY > 0 ? 1 : sim.HOTBAR - 1)) % sim.HOTBAR; e.preventDefault(); } }, { passive: false });
+  document.getElementById('view').addEventListener('wheel', (e) => { if (app.gm && !app.ui.modal && !app.fx.wipe && app.ui.scene === 'game') { selectSlot((app.gm.S.sel + (e.deltaY > 0 ? 1 : sim.HOTBAR - 1)) % sim.HOTBAR); e.preventDefault(); } }, { passive: false });
   document.getElementById('app').addEventListener('click', onClick);
   window.addEventListener('resize', () => { scene.resize(); app.lastRenderTitle = false; app.dirty = true; layoutVisibility(); });
   if (window.matchMedia) window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', applySettings);

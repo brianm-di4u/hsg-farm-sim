@@ -1,6 +1,7 @@
 // W3-B03 (wave 3, WF-4 sonic world).
 // W4-S5-04: stride-synced surface footsteps and diegetic world-contact cues (mill, soak, pet, feed, a silent empty pen).
 // W4-S5-05: the live ambience bed, its modal duck, the 1.0 s weather/time crossfade and the 3-step Ambience setting.
+// W4-S5-02: era-material UI voices (six frames, six verbs) on every click, tab, open/close and hotbar path.
 import { chapter, click } from './helpers.mjs';
 
 // The most a modal may take the bed down: the -7.5 dB duck plus the 900 Hz low-pass on each scene's spectrum.
@@ -194,6 +195,53 @@ export const tests = [
       await click(t, 'amb', '1');
       t.equal((await t.state()).settings.ambVol, 1, 'Full');
       await click(t, 'amb', '0.5');
+    },
+  },
+  {
+    name: 'W4-S5-02 era-material UI voices: six materials, distinct verbs, wired to every hotbar path',
+    viewports: ['desktop'],
+    async run(t) {
+      // Brightness of a seeded render: zero crossings per audible sample, and how long it sounds.
+      const voice = async (id, era, arg) => {
+        const r = await t.game('audioRender', id, 0.3, true, { volume: 1, seed: 11, era, arg });
+        const b = Buffer.from(r.wav, 'base64');
+        let z = 0, n = 0, prev = 0;
+        for (let i = 44; i + 1 < b.length; i += 4) { const v = b.readInt16LE(i); if (Math.abs(v) > 40) { if (prev && Math.sign(v) !== Math.sign(prev)) z++; prev = v; n++; } }
+        return { zcr: n ? z / n : 0, n, peak: r.peak, clipped: r.clipped };
+      };
+      const eras = [];
+      for (let e = 1; e <= 6; e++) eras.push(await voice('ui_tap', e));
+      t.expect(eras.every((v) => v.peak > 0.005 && v.peak < 0.95 && !v.clipped), `six era taps render cleanly (${eras.map((v) => v.peak).join(',')})`);
+      const zs = eras.map((v) => +v.zcr.toFixed(4));
+      for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) t.expect(Math.abs(zs[i] - zs[j]) / Math.max(zs[i], zs[j]) > 0.03, `era ${i + 1} and era ${j + 1} sound different (${zs[i]} vs ${zs[j]})`);
+      t.expect(zs[2] > zs[0] && zs[5] > zs[1], `brass and glass ring brighter than hide and plank (${zs.join(',')})`);
+      for (const e of [1, 3, 5]) {
+        const tap = await voice('ui_tap', e), tab = await voice('ui_tab', e), open = await voice('ui_open', e), close = await voice('ui_close', e), h0 = await voice('ui_hotbar', e, 0), h7 = await voice('ui_hotbar', e, 7), nope = await voice('ui_refuse', e);
+        t.expect(tab.zcr > tap.zcr, `era ${e}: a tab sits above a tap (${tab.zcr.toFixed(3)} > ${tap.zcr.toFixed(3)})`);
+        t.expect(open.n > tap.n * 1.4 && close.n > tap.n * 1.2, `era ${e}: open and close are longer two-hit gestures (${tap.n}/${open.n}/${close.n})`);
+        t.expect(h7.zcr > h0.zcr, `era ${e}: the hotbar climbs from slot 1 to slot 8 (${h0.zcr.toFixed(3)} -> ${h7.zcr.toFixed(3)})`);
+        t.expect(nope.zcr < tap.zcr, `era ${e}: a refusal sits low (${nope.zcr.toFixed(3)} < ${tap.zcr.toFixed(3)})`);
+      }
+      const click = await voice('click', 3);
+      t.expect(Math.abs(click.zcr - eras[2].zcr) < 1e-9, "'click' is the era tap, not the old 700 Hz square");
+
+      // Wiring: the chapter's era drives the voice; every hotbar path, opening, tabs, closing and a menu refusal.
+      await chapter(t, 4, { money: 0 });
+      t.equal((await t.state()).audioEra, 4, 'Ch 4 UI speaks in Deco gilt');
+      const cues = async (fn) => { const q = (await t.state()).audioSeq; await fn(); const s = await t.state(); return s.audioLog.slice(s.audioLog.length - (s.audioSeq - q)).join(','); };
+      t.equal(await cues(() => t.page.keyboard.press('Digit3')), 'ui_hotbar', 'Digit3 ticks the hotbar');
+      t.equal((await t.state()).sel, 2, 'slot 3 selected');
+      t.equal(await cues(() => t.page.keyboard.press('KeyQ')), 'ui_hotbar', 'Q ticks the hotbar');
+      t.equal(await cues(() => t.page.keyboard.press('KeyR')), 'ui_hotbar', 'R ticks the hotbar');
+      const box = await t.page.$eval('#view', (v) => { const r = v.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await t.page.mouse.move(box.x, box.y);
+      t.equal(await cues(async () => { await t.page.mouse.wheel(0, 120); await t.page.waitForFunction(() => window.__game.getState().sel === 3, null, { timeout: 2000 }); }), 'ui_hotbar', 'the wheel ticks the hotbar');
+      t.equal(await cues(() => t.page.keyboard.press('KeyI')), 'ui_open', 'opening the pack');
+      t.equal(await cues(() => t.page.click('[data-act="invtab"]:not(.on)')), 'ui_tab', 'switching a tab');
+      t.equal(await cues(() => t.page.keyboard.press('Escape')), 'ui_close', 'closing');
+      await t.game('scene', 'shop');
+      const item = (await t.game('act', 'shopList'))[0];
+      t.equal(await cues(() => t.game('act', 'buy', item.id, 1)), 'ui_refuse', 'a refusal inside a menu uses the era refuse voice, not the world nope');
     },
   },
 ];

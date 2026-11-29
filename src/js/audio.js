@@ -26,6 +26,7 @@ const A = {
   ambVol: 0.5,
   duck: false,
   amb: { a: null, b: 'day' },
+  era: 1,
 };
 export const audioState = A;
 
@@ -332,7 +333,14 @@ const SOUNDS = {
   quest: (g, t) => { [523, 659, 784, 1047].forEach((f, i) => tone(g, f, 0.16, 'triangle', 0.16, 0, i * 0.09, t)); },
   sleep: (g, t) => { [392, 330, 262].forEach((f, i) => tone(g, f, 0.3, 'sine', 0.12, 0, i * 0.2, t)); },
   era: (g, t) => { [262, 330, 392, 523, 659].forEach((f, i) => tone(g, f, 0.5, 'sine', 0.12, 0, i * 0.18, t)); },
-  click: (g, t) => tone(g, 700, 0.04, 'square', 0.05, 0, 0, t),
+  // W4-S5-02: the UI speaks in the chapter's frame material (ui.js MATERIAL), one voice per verb. 'click' is ui_tap.
+  click: (g, t) => uiVoice(g, t, 'tap'),
+  ui_tap: (g, t) => uiVoice(g, t, 'tap'),
+  ui_tab: (g, t) => uiVoice(g, t, 'tab'),
+  ui_open: (g, t) => uiVoice(g, t, 'open'),
+  ui_close: (g, t) => uiVoice(g, t, 'close'),
+  ui_hotbar: (g, t, slot) => uiVoice(g, t, 'hotbar', slot),
+  ui_refuse: (g, t) => uiVoice(g, t, 'refuse'),
   bird: (g, t) => { tone(g, 2200, 0.08, 'sine', 0.05, 400, 0, t); tone(g, 2600, 0.1, 'sine', 0.05, -300, 0.12, t); },
   // W4-S5-04: soft surface footsteps (voice gain 0.08-0.11, about -22..-19 dB) and diegetic world-contact cues.
   step_grass: (g, t) => step(g, t, 1500, 0.6, 0.07, 0.09, 0, 1),
@@ -345,6 +353,32 @@ const SOUNDS = {
   pet: (g, t) => { tone(g, 540, 0.09, 'sine', 0.06, 160, 0, t); tone(g, 720, 0.1, 'sine', 0.05, 120, 0.1, t); noiseBurst(g, 0.12, 0.04, 1600, 0, t, { pink: 1, filterType: 'bandpass', q: 0.7, attack: 0.02 }); },
   feed: (g, t) => { noiseBurst(g, 0.24, 0.09, 2200, 0, t, { pink: 1, filterType: 'bandpass', q: 0.6, attack: 0.03 }); tone(g, 150, 0.07, 'triangle', 0.09, -30, 0.12, t); },
 };
+// Per era: [noise band Hz (0 = none), partial A Hz, partial B Hz (0 = none), partial A wave].
+const ERA_UI = [0,
+  [500, 180, 0, 'triangle'], // 1807 stitch: taut hide and cedar tap (BPF 380-620 Hz + 180 Hz thump)
+  [460, 920, 0, 'triangle'], // 1871 grain: hollow sawn-plank knock (460 + 920 Hz)
+  [0, 1480, 2960, 'sine'], // 1886 bead: polished brass ping
+  [0, 1120, 2240, 'triangle'], // 1931 double: crisp gilt-enamel Deco tick
+  [1850, 620, 0, 'triangle'], // 1955 chrome: anodized detent click + 620 Hz latch
+  [0, 1320, 2640, 'sine'], // 2026 led: frosted glass pulse
+];
+// A 30 ms hit (+/-7% jitter); a tab sits 15% higher, the hotbar climbs a semitone a slot (voice gain 0.1, -20 dB; other verbs 0.07, -23 dB), open adds a rising
+// second hit (70 ms), close a falling one (55 ms), and a refusal two low, soft hits.
+function uiVoice(g, t, verb, slot = 0) {
+  const [nb, fa, fb, w] = ERA_UI[A.era] || ERA_UI[1];
+  const m = (0.93 + g.rng() * 0.14) * (verb === 'tab' ? 1.15 : verb === 'refuse' ? 0.6 : verb === 'hotbar' ? 0.9 * 2 ** (slot / 12) : 1);
+  const d = verb === 'open' ? 0.07 : verb === 'close' ? 0.055 : 0.03, v = verb === 'hotbar' ? 0.1 : 0.07;
+  const hit = (k, at, vv) => {
+    if (nb) noiseBurst(g, d * 0.6, vv, nb * m * k, at, t, { filterType: 'bandpass', q: 3, attack: 0.002 });
+    tone(g, fa * m * k, d, w, vv * (nb ? 0.8 : 1), 0, at, t);
+    if (fb) tone(g, fb * m * k, d * 0.6, 'sine', vv * 0.35, 0, at, t);
+  };
+  hit(1, 0, v);
+  if (verb === 'open') hit(1.26, 0.035, v * 0.7);
+  else if (verb === 'close') hit(0.8, 0.03, v * 0.6);
+  else if (verb === 'refuse') hit(0.89, 0.07, v * 0.8);
+}
+export function setEra(ch) { A.era = ch; }
 // One footfall: a band of noise (pink for soft ground) plus an optional hollow thump, each jittered +/-10%.
 function step(g, t, f, q, dur, vol, thump, pink) {
   const j = () => 0.9 + g.rng() * 0.2;
@@ -637,6 +671,8 @@ export async function audioRender(name, seconds, wantWav = false, opts) {
   const ambVol = O.ambVol ?? 1;
   const seed = (O.seed ?? 0x564F5631) >>> 0;
   const rate = O.rate || 22050;
+  const era = A.era;
+  if (O.era) A.era = O.era;
 
   const raw = String(name || '');
   let kind = null;
@@ -684,8 +720,9 @@ export async function audioRender(name, seconds, wantWav = false, opts) {
   if (ambName) ambInfo = scheduleAmbience(g, ambName, dur);
   cues.forEach((c, i) => {
     const at = c.at != null ? c.at : 0.02 + i * 0.015;
-    if (at < dur - 0.02) SOUNDS[c.id](g, at);
+    if (at < dur - 0.02) SOUNDS[c.id](g, at, O.arg);
   });
+  A.era = era;
 
   const buf = await oc.startRendering();
   const L = buf.getChannelData(0);
