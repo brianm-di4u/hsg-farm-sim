@@ -110,6 +110,9 @@ function waterAll(gm, stats) {
   if (S.weather === 'rain' || S.weather === 'snow') return;
   sel(gm, 'jug');
   const cap = D.JUG_CAP[D.CHAPTERS[S.ch].tier];
+  // Owner Decision 151: the Brass-spout jug (bought in Ch 3-4, kept through Ch 5-6) waters the target and the next
+  // tile ahead. Field rows are planted left to right, so the bot faces right and one press wets two neighbours.
+  if (S.flags && S.flags.brassJug) S.player.face = 'right';
   for (const key of Object.keys(S.crops)) {
     if (S.crops[key].dead || S.soil[key] === 2 || late(gm)) continue;
     if (S.jug <= 0) { S.jug = cap; spend(gm, 8); }
@@ -143,7 +146,7 @@ function plant(gm, want, stats, needList) {
     const needed = plan.length > 0;
     const crop = needed ? plan.shift() : filler;
     if (!crop) break;
-    if (!sim.count(S, 'seed:' + crop)) { if ((!needed && S.money - D.seedPrice(crop, S.ch) < (stats.reserve || 0)) || !sim.buy(gm, 'seed:' + crop, 1)) break; }
+    if (!sim.count(S, 'seed:' + crop)) { if ((!needed && S.money - sim.shopPrice(S, D.seedPrice(crop, S.ch)) < (stats.reserve || 0)) || !sim.buy(gm, 'seed:' + crop, 1)) break; }
     sel(gm, 'seed:' + crop);
     if (sim.useItemAt(gm, x, y).done) { planted++; stats.planted++; }
     if (S.soil[kk] === 1 && S.weather !== 'rain') { sel(gm, 'jug'); if (S.jug <= 0) S.jug = 12; const e = S.energy; sim.useItemAt(gm, x, y); stats.water += e - S.energy; }
@@ -197,7 +200,17 @@ function playDay(gm, strat, stats) {
     if (isFinite(cheapest) && S.money < cheapest && !hasSeeds && !Object.keys(S.crops).length) stats.broke++; }
   harvestAll(gm);
   stats.reserve = 0;
-  for (const q of D.QUESTS) if (q.ch === S.ch && !S.quests[q.id].done && strat === 'steady') { if (q.type === 'buyhouse') stats.reserve = Math.max(stats.reserve, 850); if (q.type === 'donate') stats.reserve = Math.max(stats.reserve, Math.min(800, q.n - S.cstats.donated)); }
+  for (const q of D.QUESTS) if (q.ch === S.ch && !S.quests[q.id].done && strat === 'steady') { if (q.type === 'buyhouse') stats.reserve = Math.max(stats.reserve, sim.shopPrice(S, 800) + 50); if (q.type === 'donate') stats.reserve = Math.max(stats.reserve, Math.min(800, q.n - S.cstats.donated)); }
+  // Owner Decision 151: the 10% heart-favour discount reaches every shop price (sim.shopPrice) once a shop-favour
+  // neighbour is at 3 hearts; count the days it is in force.
+  if (sim.shopDiscount(S) > 0) stats.discDays[S.ch] = (stats.discDays[S.ch] || 0) + 1;
+  stats.days[S.ch] = (stats.days[S.ch] || 0) + 1;
+  // Owner Decision 151: a farming player buys the Brass-spout jug in Ch 3-4 once it leaves a seed float; it keeps
+  // working in Ch 5-6 (S.flags.brassJug survives the era turn).
+  if (strat !== 'forage' && !(S.flags && S.flags.brassJug)) {
+    const e = sim.shopList(S).find((x) => x.id === 'brassjug');
+    if (e && S.money >= e.price + Math.max(stats.reserve, 300) && sim.buy(gm, 'brassjug', 1)) stats.brassCh = S.ch;
+  }
   // Animals.
   const animal = D.CHAPTERS[S.ch].animal;
   if (animal && strat !== 'forage') {
@@ -255,7 +268,7 @@ function playDay(gm, strat, stats) {
       if (q.type === 'craft' || q.type === 'place') { if (!sim.count(S, q.item) && sim.canCraft(S, q.item)) sim.craft(gm, q.item); if (q.type === 'place' && sim.count(S, q.item)) { const spot = q.item === 'stand' ? [19, 14] : [20, 10]; S.player.x = spot[0] + 0.5; S.player.y = spot[1] + 1.9; sel(gm, q.item); sim.useItemAt(gm, spot[0], spot[1]); } }
       if (q.type === 'deliver' && q.items.shingles) while (sim.count(S, 'shingles') < q.items.shingles && sim.canCraft(S, 'shingles')) sim.craft(gm, 'shingles');
       if (q.type === 'deliver' && q.items.tub && !sim.count(S, 'tub') && sim.canCraft(S, 'tub')) sim.craft(gm, 'tub');
-      if (q.type === 'buyhouse') { if (S.money > 820 && sim.count(S, 'stone') >= 20) sim.buy(gm, 'brickhouse', 1); }
+      if (q.type === 'buyhouse') { if (S.money > sim.shopPrice(S, 800) + 20 && sim.count(S, 'stone') >= 20) sim.buy(gm, 'brickhouse', 1); }
       if (q.type === 'donate' && S.money > 900) sim.donate(gm, Math.min(q.n - S.cstats.donated, S.money - 700));
       if (q.type === 'visit') { S.cstats.visited[q.place] = true; sim.checkQuests(gm); }
       if ((q.type === 'deliver' || q.type === 'variety') && sim.canDeliver(S, q)) { const t = S.time; if (q.at && S.time < q.at) S.time = q.at; sim.talk(gm, q.giver); S.time = Math.max(t, S.time); }
@@ -263,15 +276,36 @@ function playDay(gm, strat, stats) {
   }
   if (strat !== 'forage' && strat !== 'crops' && S.energy > 30) fish(gm, 3, stats, 'creek');
   // Ship everything the goals don't need.
+  const keepOf = (it) => {
+    const def = D.ITEMS[it.id];
+    let keep = need[it.id] || 0;
+    if (def.kind === 'fish' && need['kind:fish']) keep = Math.max(keep, need['kind:fish']);
+    if (def.kind === 'crop' && (need['kind:crop'] || need.variety)) keep = Math.max(keep, need['kind:crop'] ? 20 : 1);
+    return keep;
+  };
+  // Owner Decision 151: with the Ch 5 roadside stand placed, the spare stacks worth the most go on its 3 slots and
+  // sell overnight at +25% (sim.STAND_MARKUP); the rest goes in the bin.
+  if (Object.values(S.objs).some((o) => o.t === 'stand')) {
+    const cand = [];
+    for (let i = 0; i < S.inv.length; i++) {
+      const it = S.inv[i];
+      if (!it || it.id === 'whetstone' || it.id === 'tub' || !sim.canStockStand(S, it.id)) continue;
+      const n = it.n - keepOf(it);
+      if (n > 0) cand.push([i, n, sim.standPrice(it.id, S.ch) * n]);
+    }
+    cand.sort((a, b) => b[2] - a[2]);
+    for (const [i, n] of cand) {
+      const before = (S.standStock || []).length, id = S.inv[i] && S.inv[i].id;
+      if (!id || (before >= sim.STAND_SLOTS && !S.standStock.some((e) => e.id === id))) continue;
+      if (sim.toStand(gm, i, n)) stats.standItems += n;
+    }
+  }
   for (let i = 0; i < S.inv.length; i++) {
     const it = S.inv[i]; if (!it) continue;
     const def = D.ITEMS[it.id];
     if (!['crop', 'fish', 'forage', 'product', 'craft'].includes(def.kind)) continue;
-    let keep = need[it.id] || 0;
-    if (def.kind === 'fish' && need['kind:fish']) keep = Math.max(keep, need['kind:fish']);
-    if (def.kind === 'crop' && (need['kind:crop'] || need.variety)) keep = Math.max(keep, need['kind:crop'] ? 20 : 1);
     if (it.id === 'whetstone' || it.id === 'tub') continue;
-    const n = it.n - keep;
+    const n = it.n - keepOf(it);
     if (n > 0) sim.toBin(gm, i, n);
   }
   if (S.weather !== 'rain' && S.weather !== 'snow') stats.energyUsed.push((e0 - S.energy) / S.maxEnergy);
@@ -284,7 +318,7 @@ function playDay(gm, strat, stats) {
 function run(seed, strat, maxDays = 260) {
   const gm = sim.newGame({ seed });
   const res = { seed, strat, chapterDays: [], income: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] }, broke: 0, energy: [], finished: false };
-  const stats = { water: 0, till: 0, planted: 0, fish: 0, spent: 0, broke: 0, energyUsed: [] };
+  const stats = { water: 0, till: 0, planted: 0, fish: 0, spent: 0, broke: 0, energyUsed: [], standItems: 0, brassCh: null, discDays: {}, days: {} };
   let dayInCh = 0;
   for (let d = 0; d < maxDays; d++) {
     const ch = gm.S.ch;
@@ -363,6 +397,9 @@ const forageRatio = mean([1, 2, 3, 4, 5, 6].map((ch) => chMean(results.forage, c
 console.log('\nIncome/day by chapter, steady / crops-only / forage+fish: ' + [1, 2, 3, 4, 5, 6].map((ch) => `$${Math.round(chMean(st, ch))}/${Math.round(chMean(results.crops, ch))}/${Math.round(chMean(results.forage, ch))}`).join(' · '));
 console.log('Forage+fish ÷ crops-only by chapter: ' + [1, 2, 3, 4, 5, 6].map((ch) => (chMean(results.forage, ch) / chMean(results.crops, ch) * 100).toFixed(0) + '%').join(' · '));
 console.log(`  all six chapters: ${fmt(mean(totals))} days (finished ${finished}/${SEEDS})`);
+// Owner Decision 151 levers, as the steady player meets them.
+console.log(`  levers (steady): Brass-spout jug bought in ch ${st.map((r) => r.stats.brassCh ?? '-').join(', ')} · Ch 5 stand items sold at +25% per seed ${st.map((r) => r.stats.standItems).join(', ')}`);
+console.log('  10% heart-favour discount in force, share of steady days by chapter: ' + [1, 2, 3, 4, 5, 6].map((ch) => { const d = st.reduce((a, r) => a + (r.stats.days[ch] || 0), 0), on = st.reduce((a, r) => a + (r.stats.discDays[ch] || 0), 0); return `ch${ch} ${d ? Math.round(on / d * 100) : 0}%`; }).join(' · '));
 console.log('\nBy strategy (mean income per day across chapters)');
 console.log(`  steady $${fmt(steadyAll)} · crops-only $${fmt(cropsInc)} · forage-and-fish $${fmt(forageInc)}`);
 console.log('\nTargets (PRD §9)');
@@ -389,7 +426,7 @@ for (const [name, v, lo, hi, unit] of rows) {
 }
 for (let ch = 1; ch <= 6; ch++) { const d = st.map((r) => r.chapterDays[ch - 1]); console.log(`  ch${ch} days per seed: ${d.join(', ')}`); }
 for (const r of st) if (r.stuck) console.log('  stuck: ' + r.stuck);
-console.log('  steady stats (seed 1): ' + JSON.stringify({ ...st[0].stats, energyUsed: undefined }));
+console.log('  steady stats (seed 1): ' + JSON.stringify({ ...st[0].stats, energyUsed: undefined, discDays: undefined, days: undefined }));
 // Power-budget invariant: maxEnergy stays at D.MAX_ENERGY (no unbudgeted heirloom +maxEnergy stacking).
 const maxEnergyCheck = sim.newGame({ seed: 1017 }).S.maxEnergy === D.MAX_ENERGY;
 if (!maxEnergyCheck) gateFailures.push(`starting maxEnergy changed from ${D.MAX_ENERGY}`);
