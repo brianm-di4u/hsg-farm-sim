@@ -113,4 +113,60 @@ export const tests = [
       }
     },
   },
+  {
+    name: 'W5-S3-03 bottom stack: body.touch-on, hotbar -> nameplate -> #prompt spacing, one top-center toast lane',
+    async run(t) {
+      await t.seed(7);
+      await t.game('newGame', { seed: 7, paused: true });
+      await t.game('act', 'closeAll');
+      await t.waitFrames(2);
+      const stack = async (label) => {
+        const s = await t.state();
+        const touchOn = await t.page.evaluate(() => document.body.classList.contains('touch-on'));
+        t.equal(touchOn, !!s.touch, `${label}: body.touch-on follows the shown touch controls (${s.touch})`);
+        const hot = await box(t, '#hotbar'), name = await box(t, '#hot-name'), pr = await box(t, '#prompt'), pad = await box(t, '#pad');
+        t.expect(hot && name && pr, `${label}: hotbar, nameplate and prompt are shown`);
+        if (!(hot && name && pr)) return;
+        t.expect(pr.b <= name.t && name.t - pr.b <= 8, `${label}: #prompt sits 6 px above the nameplate (${name.t - pr.b})`);
+        if (pad && s.touch && t.vp.width < 700) {
+          t.expect(name.b <= pad.t, `${label}: with touch on, the nameplate lifts clear of the pad (${name.b} <= ${pad.t})`);
+        } else {
+          t.expect(name.b <= hot.t && hot.t - name.b <= 6, `${label}: the nameplate sits 4 px above #hotbar (${hot.t - name.b})`);
+        }
+      };
+      await stack('live play');
+      await t.game('act', 'toast', 'Lane check');
+      const lane = async () => t.page.evaluate(() => {
+        const el = [...document.querySelectorAll('#toasts .toast')].pop(), h = document.getElementById('hud');
+        const r = el.getBoundingClientRect();
+        return { t: Math.round(r.top), b: Math.round(r.bottom), hud: h.hidden ? 0 : Math.round(h.getBoundingClientRect().bottom), z: getComputedStyle(document.getElementById('toasts')).zIndex, cx: Math.round((r.left + r.right) / 2), w: innerWidth };
+      });
+      let L = await lane();
+      t.equal(L.z, '25', 'the toast lane is at z-index 25');
+      t.expect(L.t >= L.hud && L.t - L.hud <= 16, `in play the lane sits just under the HUD (${L.t} vs HUD bottom ${L.hud})`);
+      t.expect(Math.abs(L.cx - L.w / 2) <= 2, 'the lane is centred');
+      const pr = await box(t, '#prompt'), hot = await box(t, '#hotbar');
+      t.expect(L.b < pr.t && L.b < hot.t, 'toasts stay clear of #prompt and #hotbar');
+      await t.game('scene', 'inventory');
+      await t.game('act', 'toast', 'Lane over a screen');
+      L = await lane();
+      t.expect(L.t <= 40, `with a screen open the lane moves to the top (${L.t})`);
+      await t.shot('w3b07-toast-over-pack');
+      await t.game('act', 'closeAll');
+      if (t.viewport === 'mobile') {
+        // Touch hidden in Settings: no lift; the nameplate and prompt drop back above the hotbar.
+        await t.game('scene', 'settings');
+        await click(t, 'touch', 'off');
+        await t.game('act', 'closeAll');
+        await t.game('act', 'render');
+        await t.waitFrames(2);
+        await stack('touch off');
+        await t.shot('w3b07-touch-off');
+        await t.game('scene', 'settings');
+        await click(t, 'touch', 'auto');
+        await t.game('act', 'closeAll');
+      }
+      await t.checkLayout();
+    },
+  },
 ];

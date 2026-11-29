@@ -118,7 +118,9 @@ function layoutVisibility() {
   const modalOpen = !!app.ui.modal;
   document.getElementById('hud').hidden = !g;
   document.getElementById('hotbar').hidden = !g || modalOpen;
-  document.getElementById('touch').hidden = !(g && !modalOpen && touchWanted());
+  const touch = g && !modalOpen && touchWanted();
+  document.getElementById('touch').hidden = !touch;
+  document.body.classList.toggle('touch-on', touch); // W5-S3-03: the nameplate and #prompt lift over the pad only when it shows
   if (!g || modalOpen) document.getElementById('prompt').hidden = true;
 }
 
