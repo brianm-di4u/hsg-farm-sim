@@ -79,9 +79,16 @@ export function hud(gm) {
   const wx = WX[S.weather], en = `${Math.round(S.energy)}/${S.maxEnergy}`, sp = (v, i, c) => `${v.slice(0, i)}<span class="${c}">${v.slice(i)}</span>`;
   if (last.wx !== wx) { last.wx = wx; qs('#h-wx').innerHTML = sp(wx, wx.indexOf(' '), 'wx-w'); }
   setText('h-money', money(S.money));
-  if (last.en !== en) { last.en = en; qs('#h-energy').innerHTML = sp(en, en.indexOf('/'), 'e-max'); }
+  const low = S.energy <= 15, eb = qs('#h-ebar');
+  if (last.en !== en) {
+    last.en = en; qs('#h-energy').innerHTML = sp(en, en.indexOf('/'), 'e-max');
+    // W5-S5-02: the bar is a progressbar, and crossing into low energy is announced once.
+    eb.setAttribute('aria-valuenow', Math.round(S.energy)); eb.setAttribute('aria-valuemax', S.maxEnergy); eb.setAttribute('aria-valuetext', en + (low ? ', low' : ''));
+    if (low && last.low === false) say(`Energy low: ${en}. Eat something or sleep.`);
+    last.low = low;
+  }
   const pct = Math.round(S.energy / S.maxEnergy * 100);
-  if (last.ebar !== pct) { last.ebar = pct; qs('#h-ebar').style.width = pct + '%'; qs('.h-energy').classList.toggle('low', S.energy <= 15); }
+  if (last.ebar !== pct) { last.ebar = pct; eb.style.width = pct + '%'; qs('.h-energy').classList.toggle('low', low); }
   // Goal tracker: the chapter's goals with progress (clickable to open Journal Goals).
   const goals = sim.goalsFor(S.ch);
   const spot = sim.dayOneSpotlight(S);
@@ -249,16 +256,47 @@ export function toast(text, kind = 'info') {
 }
 
 // ---------- screens ----------
+// W5-S1-03: a screen first focuses its primary content control (its [data-focus], active tab, primary or first live
+// button); Close comes first only on read-only screens (CD-WF5-07).
+const firstFocus = (s) => s.querySelector('[data-focus]') || s.querySelector('.tab.on') || s.querySelector('button.primary:not([disabled])') || s.querySelector('button:not([disabled]):not([data-act="close"])') || s.querySelector('button');
+// W5-S5-02: refresh() re-renders the open screen in place (W5-S4-02): its panel stays, and its scroll position and the
+// focused [data-act][data-arg] control survive (the first live control with the same data-act if that one is gone).
+let upd = false;
+export function refresh(fn) { upd = true; try { fn(); } finally { upd = false; } }
 export function show(html, cls = '') {
-  const s = qs('#screen');
+  const s = qs('#screen'), old = upd && !s.hidden && s.className === 'screen ' + cls && s.firstElementChild;
+  if (old) {
+    const a = document.activeElement, k = s.contains(a) && a.dataset.act, arg = a.dataset.arg, sc = () => [s, ...s.querySelectorAll('.panel, .list')];
+    const tops = sc().map((e) => e.scrollTop), t = document.createElement('template');
+    t.innerHTML = html;
+    const nu = t.content.firstElementChild;
+    if (nu && nu.tagName === old.tagName && t.content.childElementCount === 1) {
+      for (const n of old.getAttributeNames()) old.removeAttribute(n);
+      for (const n of nu.getAttributeNames()) old.setAttribute(n, nu.getAttribute(n));
+      old.replaceChildren(...nu.childNodes);
+    } else s.innerHTML = html;
+    dialogRole(s, cls);
+    sc().forEach((e, i) => { if (tops[i]) e.scrollTop = tops[i]; });
+    const q = k && `[data-act="${CSS.escape(k)}"]`, f = q && (s.querySelector(q + (arg != null ? `[data-arg="${CSS.escape(arg)}"]` : '') + ':not([disabled])') || s.querySelector(q + ':not([disabled])'));
+    (f || firstFocus(s))?.focus({ preventScroll: true });
+    return;
+  }
   s.className = 'screen ' + cls;
   s.innerHTML = html;
   s.hidden = false;
-  // W5-S1-03: focus the screen's primary content control (its [data-focus], active tab, primary or first live button);
-  // Close comes first only on read-only screens (CD-WF5-07).
-  const f = s.querySelector('[data-focus]') || s.querySelector('.tab.on') || s.querySelector('button.primary:not([disabled])') || s.querySelector('button:not([disabled]):not([data-act="close"])') || s.querySelector('button');
-  if (f) f.focus({ preventScroll: true });
+  dialogRole(s, cls);
+  firstFocus(s)?.focus({ preventScroll: true });
 }
+// W5-S5-02: every screen but the Title is a modal dialog, named by its own aria-label or its heading.
+function dialogRole(s, cls) {
+  const d = s.firstElementChild;
+  if (!d || cls === 'title') return;
+  const h = !d.hasAttribute('aria-label') && d.querySelector('h2, .who');
+  if (h) { h.id = 'dlg-title'; d.setAttribute('aria-labelledby', 'dlg-title'); }
+  d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
+}
+// W5-S5-02: Pack, Shop and Journal tabs are an ARIA tablist (main.js moves between them with the arrow keys).
+const tabBar = (act, cur, list) => `<div class="tabs" role="tablist">${list.map(([v, label]) => `<button class="tab ${cur === v ? 'on' : ''}" role="tab" aria-selected="${cur === v}" data-act="${act}" data-arg="${v}">${label}</button>`).join('')}</div>`;
 export function hide() { const s = qs('#screen'); s.hidden = true; s.innerHTML = ''; s.className = 'screen'; }
 
 const closeBtn = '<button class="btn" data-act="close">Close <span class="kbd">Esc</span></button>';
@@ -358,7 +396,7 @@ export function inventoryScreen(gm, tab = 'items', pick = null) {
     ${i < sim.HOTBAR ? `${num(i + 1, 'k')}` : ''}${it ? `${icon(D.itemIconId(it.id, S))}${it.n > 1 ? `${num(it.n, 'n')}` : ''}` : ''}</button>`).join('');
   const it = pick != null ? S.inv[pick] : sim.selected(S);
   const det = it ? itemDetail(gm, it) : '<span class="muted">Select an item. Click two slots to swap them; slots 1–8 are the hotbar.</span>';
-  const tabs = `<div class="tabs"><button class="tab ${tab === 'items' ? 'on' : ''}" data-act="invtab" data-arg="items">Pack</button><button class="tab ${tab === 'craft' ? 'on' : ''}" data-act="invtab" data-arg="craft">Crafting</button></div>`;
+  const tabs = tabBar('invtab', tab, [['items', 'Pack'], ['craft', 'Crafting']]);
   let body;
   if (tab === 'craft') {
     const fmtIng = (ing) => Object.entries(ing).map(([i, n]) => `<span class="${sim.count(S, i) >= n ? '' : 'muted'}">${n} ${esc(D.itemName(i).toLowerCase())} (${sim.count(S, i)})</span>`).join(', ');
@@ -451,7 +489,7 @@ export function chestScreen(gm, move1 = false, pick = null) {
 export function shopScreen(gm, tab = 'buy') {
   const S = gm.S;
   const disc = sim.shopDiscount(S);
-  const tabs = `<div class="tabs"><button class="tab ${tab === 'buy' ? 'on' : ''}" data-act="shoptab" data-arg="buy">Buy</button><button class="tab ${tab === 'sell' ? 'on' : ''}" data-act="shoptab" data-arg="sell">Sell</button></div>`;
+  const tabs = tabBar('shoptab', tab, [['buy', 'Buy'], ['sell', 'Sell']]);
   let body;
   if (tab === 'buy') {
     body = `<ul class="list">${sim.shopList(S).map((e) => {
@@ -586,7 +624,7 @@ export function journalScreen(gm, tab = 'goals') {
     map: 'Map',
     almanac: 'Almanac',
   };
-  const tabs = ['goals', 'quests', 'people', 'map', 'almanac'].map((t) => `<button class="tab ${tab === t ? 'on' : ''}" data-act="jtab" data-arg="${t}">${tabLabel[t]}</button>`).join('');
+  const tabs = tabBar('jtab', tab, Object.entries(tabLabel));
   let body = '';
   const qli = (q) => { const st = S.quests[q.id]; return `<li class="li ${st.done ? 'done' : ''}"><div class="grow"><b>${st.done ? '✓' : '◇'} ${esc(q.title)}</b> ${q.giver ? `<span class="small muted">· ${esc(D.PEOPLE[q.giver].name)}</span>` : ''}<div class="small">${esc(q.desc)}</div></div><span class="small">${st.done ? 'Done' : esc(sim.progressText(gm, q))}</span></li>`; };
   if (tab === 'goals') {
@@ -640,7 +678,7 @@ export function journalScreen(gm, tab = 'goals') {
     }
     body = `<p class="small muted">${S.almanac.length} of ${FACT.size} facts collected. Explore plaques, valley nooks, and neighbors to fill each era.</p>${sections.join('')}`;
   }
-  show(`<div class="panel">${head('Journal')}<div class="tabs">${tabs}</div>${body}</div>`);
+  show(`<div class="panel">${head('Journal')}${tabs}${body}</div>`);
   if (tab === 'map') {
     const mc = document.querySelector('canvas.vmap');
     if (mc) drawValleyMap(mc, gm);

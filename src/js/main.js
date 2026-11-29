@@ -122,12 +122,13 @@ function layoutVisibility() {
   document.getElementById('touch').hidden = !touch;
   document.body.classList.toggle('touch-on', touch); // W5-S3-03: the nameplate and #prompt lift over the pad only when it shows
   if (!g || modalOpen) document.getElementById('prompt').hidden = true;
+  for (const id of ['hud', 'hotbar', 'touch', 'view']) document.getElementById(id).inert = modalOpen; // W5-S5-02: the world sits behind an open screen
 }
 
 // W4-S5-02: the era frame and the UI's material voice change together.
 function theme(ch) { ui.applyTheme(ch); setEra(ch); }
 // W4-S5-02: one hotbar selection path for digits, Q/R, the wheel and hotbar clicks; the voice climbs with the slot.
-function selectSlot(i) { app.gm.S.sel = i; play('ui_hotbar', i); }
+function selectSlot(i) { const S = app.gm.S, it = S.inv[i]; S.sel = i; play('ui_hotbar', i); ui.say(`Slot ${i + 1}: ${it ? D.itemName(it.id, S) : 'empty'}`); } // W5-S5-02: announced
 // W5-S1-03: one-tap mute (M, or Menu > Mute sound); Settings keeps its own Sound on / Muted / volume controls.
 function toggleMute() {
   app.settings.mute = !app.settings.mute; saveSettings(); applySettings();
@@ -208,6 +209,8 @@ function toTitle() {
 function openModal(name, data) {
   const gm = app.gm;
   if (name !== app.ui.modal) { app.ui.chestPick = null; if (gm) gm.lastSale = null; } // a sale stays undoable only while its shop is open
+  // W5-S5-02: remember the control that opened the first screen; the last close gives focus back to it.
+  if (!app.ui.modal && !app.ui.ret) { const a = document.activeElement; app.ui.ret = a && a !== document.body && !a.closest('#screen') ? a : null; }
   app.ui.modal = name; app.ui.data = data ?? null;
   app.held.clear(); app.pad.x = app.pad.y = 0; app.hold = null; flushSfx();
   layoutVisibility();
@@ -250,7 +253,7 @@ function openModal(name, data) {
     default: break;
   }
 }
-function refreshModal() { if (app.ui.modal && app.ui.modal !== 'title') openModal(app.ui.modal, app.ui.data); }
+function refreshModal() { if (app.ui.modal && app.ui.modal !== 'title') ui.refresh(() => openModal(app.ui.modal, app.ui.data)); }
 function closeModal(all) {
   const parent = all ? null : app.ui.parentModal;
   if (all) app.modalQueue.length = 0;
@@ -259,8 +262,10 @@ function closeModal(all) {
   app.ui.modal = null; app.ui.data = null; app.ui.invPick = null; app.ui.rebinding = null; app.ui.parentModal = null;
   if (parent) return openModal(parent); // W5-P-N03: a screen opened from Pause closes back to Pause
   if (!all && app.modalQueue.length) { const next = app.modalQueue.shift(); next(); return; }
+  const r = app.ui.ret; app.ui.ret = null;
   if (!all && app.ui.scene === 'title' && was !== 'title') { toTitle(); app.dirty = true; return; }
   layoutVisibility();
+  if (!all && r && r.isConnected && !r.closest('[hidden]')) r.focus({ preventScroll: true });
   app.dirty = true;
 }
 function queueModal(fn) { if (app.ui.modal) app.modalQueue.push(fn); else fn(); }
@@ -420,7 +425,7 @@ function drainEvents() {
       }
       case 'chapter': theme(e.ch); break;
       case 'heart': { play('heart'); const n = gm.S.npcs[e.npc]; if (n) scene.addHearts(n.x, n.y); break; }
-      case 'bite': { const f = gm.S.fishing; if (f) { scene.animNow(gm); scene.fishBite(f.x, f.y); } break; }
+      case 'bite': { const f = gm.S.fishing; if (f) { scene.animNow(gm); scene.fishBite(f.x, f.y); ui.say('Bite! Use to reel in.'); } break; }
       default: break;
     }
   }
@@ -573,7 +578,7 @@ function onKeyDown(e) {
       app.settings.keys[a] = [e.code, ...app.settings.keys[a].filter((c) => c !== e.code)].slice(0, 2);
       saveSettings();
     }
-    app.ui.rebinding = null; ui.settingsScreen(null);
+    app.ui.rebinding = null; ui.refresh(() => ui.settingsScreen(null));
     return;
   }
   const act = keyAction(e.code);
@@ -595,6 +600,13 @@ function onKeyDown(e) {
     }
     // A held key's auto-repeat never presses the button a newly opened screen focuses (a held Space at the bin).
     if (e.repeat) { e.preventDefault(); return; }
+    // W5-S5-02: Left/Right move along a tablist and open the tab (the refresh keeps it focused).
+    const tb = document.activeElement;
+    if (/^Arrow(Left|Right)$/.test(e.code) && tb.getAttribute('role') === 'tab') {
+      e.preventDefault();
+      const all = [...tb.parentElement.children], n = all[(all.indexOf(tb) + (e.code === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
+      n.focus(); n.click(); return;
+    }
     if (e.code === 'Escape' || (act === 'pause' && e.code !== 'Space')) {
       e.preventDefault();
       if (app.ui.modal === 'title') return;
@@ -808,7 +820,7 @@ function onClick(e) {
     case 'assist': app.settings.assist = arg === 'on'; saveSettings(); applySettings(); refreshModal(); break;
     case 'contrast': app.settings.contrast = arg === 'on'; saveSettings(); applySettings(); refreshModal(); break;
     case 'gfx': if (app.settings.gfx !== arg) { app.settings.gfx = arg; saveSettings(); ui.toast(`${arg === 'simple' ? 'Simple' : 'Pixel'} graphics from the next start (reload the page).`, 'good'); } refreshModal(); break;
-    case 'rebind': app.ui.rebinding = arg; ui.settingsScreen(arg); break;
+    case 'rebind': app.ui.rebinding = arg; ui.refresh(() => ui.settingsScreen(arg)); break;
     case 'resetkeys': app.settings.keys = JSON.parse(JSON.stringify(DEFAULT_KEYS)); saveSettings(); refreshModal(); break;
   }
   app.dirty = true;
