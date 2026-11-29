@@ -41,6 +41,11 @@ python -I tools/pack-px.py --tile 32 --only vista-1   # safely repacks one paint
   Hot Springs Games workspace `reference/` / archive when available). Restore those raw PNGs into `art-src/` (or
   re-render `art-src/blender/characters-px.py`) before running a full `python -I tools/pack-px.py --tile 32` or
   `python -I tools/pack-chars-px.py --tile 32`.
+- **Wave 3 character sheets (Owner Decision 94):** the named people's pixel sheets `chars-ch<N>.png` and the portrait
+  atlas `portraits.png` are packed by `python -I tools/pack-chars-px.py --native [--only <name>]` from generated
+  sources in `art-src/px-gen/chars/` (git-ignored; prompts in `art-src/px-prompts/batch-12.md`), per their
+  `wave3-atlas` records in `art-src/px-manifest.json`. It refuses, writing nothing, when a recorded source is missing.
+  Records under `pending` are sheets whose sources are not all made yet; they ship once packed and moved into `assets`.
 
 Design docs: `PRD.md`, `MECHANICS.md`, `DEV-PLAN.md`, `REPORT.md`, `VISUAL-PLAN-PX.md` and `VISUAL-REPORT.md`
 (the pixel-art campaign, its scores and the judge's backlog), and `reviews/` (the review-loop protocol, rubric

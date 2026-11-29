@@ -259,11 +259,250 @@ def preflight_sources():
     return None, None
 
 
+# ---------- Wave 3 pixel-native sheets (Owner Decision 94, W3-S1-01/02/04) ----------
+# The Blender rig above is retired for named people (CD-WF3-01). Their sheets are packed from generated images in
+# art-src/px-gen/chars/ (git-ignored like every art-src PNG; prompts in art-src/px-prompts/batch-12.md), whose recipe
+# is recorded per sheet in art-src/px-manifest.json (origin 'wave3-atlas'):
+#   <actor>-walk.png  3 rows (front, back, left profile) x 5 columns (stand, then a 4-frame walk: stride, pass,
+#                     stride, pass), one figure per grid cell on white;
+#   <actor>-tool.png  stewards only: the same grid with 5 tool-use poses (wind-up, overhead, mid-swing, impact, hold),
+#                     hands empty because the game draws the tool;
+#   portraits-ch<N>.png 4 head-and-shoulders busts in one row, the chapter's actors in slot order.
+# Each figure is cut out on its white gaps, pixelized (tools/pixelize.py: majority vote, one palette per actor) at one
+# scale per actor, and placed whole in a 42x63 cell with its upper body centred and its feet on one baseline. Cells
+# are never sliced at runtime (CD-WF4-03). The 13 cells per direction (perDir 13) are:
+#   idle, idle1 <- stand;  walk0..5 <- stride A, stride A, pass, stride B, stride B, pass (the 6-step walk timing
+#   plays the 4-pose stride with the contacts held);  use0..4 <- the 5 tool poses (stewards; empty for the others).
+NAT_CELL = (42, 63)
+NAT_BASE = 59  # bottom row of the feet (with outline) in a cell: the Blender-px sprites' baseline
+NAT_DIRS = ('down', 'up', 'left')
+NAT_SCALE = 0.17  # the generator draws each figure ~280-305 px tall on a ~6-7 px pseudo-pixel grid: 48-52 art px
+WALK_MAP = (1, 1, 2, 3, 3, 4)  # walk0..5 -> walk-sheet column
+PORTRAIT_CELL = (48, 64)
+
+
+def _segments(profile, min_gap, min_len):
+    """Runs of non-empty bins in a 1-D projection, split by >= min_gap empty bins; short runs dropped."""
+    on = profile > 0
+    runs, start, gap = [], None, 0
+    for i, v in enumerate(on):
+        if v:
+            if start is None:
+                start = i
+            gap = 0
+            end = i
+        elif start is not None:
+            gap += 1
+            if gap >= min_gap:
+                runs.append((start, end + 1)); start = None
+    if start is not None:
+        runs.append((start, end + 1))
+    return [r for r in runs if r[1] - r[0] >= min_len]
+
+
+def _keyed(path):
+    rgba = np.asarray(Image.open(path).convert('RGBA')).copy()
+    if (rgba[..., 3] == 255).all():
+        rgba = PZ.key_background(rgba, 28, True)
+    return rgba
+
+
+def cut_grid(path, rows, cols):
+    """The figures of a generated sheet as a rows x cols list of RGBA crops (cut on the white gaps)."""
+    rgba = _keyed(path)
+    a = rgba[..., 3] > 0
+    h, w = a.shape
+    bands = _segments(a.sum(1), max(4, h // 120), h // 20)
+    if len(bands) != rows:
+        raise SystemExit(f'{os.path.basename(path)}: found {len(bands)} rows of figures, expected {rows}')
+    grid = []
+    for y0, y1 in bands:
+        segs = _segments(a[y0:y1].sum(0), max(4, w // 150), w // 40)
+        if len(segs) != cols:
+            raise SystemExit(f'{os.path.basename(path)}: a row has {len(segs)} figures, expected {cols}')
+        row = []
+        for x0, x1 in segs:
+            c = rgba[y0:y1, x0:x1]
+            ys, xs = np.where(c[..., 3] > 0)
+            row.append(c[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
+        grid.append(row)
+    return grid
+
+
+def actor_palette(crops, colors):
+    px = np.concatenate([c[..., :3][c[..., 3] > 0] for c in crops])
+    rng = np.random.default_rng(3)
+    if len(px) > 60000:
+        px = px[rng.choice(len(px), 60000, replace=False)]
+    return PZ.oklab_to_rgb(PZ.kmeans_palette(PZ.rgb_to_oklab(px), colors))
+
+
+def pix_figure(crop, scale, pal, line_weight=1.0, smooth=3):
+    """One figure at `scale` art px per source px: a 3 px median first (flattens the generator's speckle, so the
+    clusters stay clean and the sheets compress within budget), then majority-vote pixelized with dark lines
+    favoured, lone pixels absorbed, no added outline (the generated figures carry their own). Returns RGBA."""
+    width = max(1, round(crop.shape[1] * scale))
+    ix, pal2 = PZ.pixelize(crop, width, pal, len(pal), smooth=smooth, line_weight=line_weight)
+    ix = PZ.cleanup(ix)
+    return PZ.to_rgba(ix, pal2)
+
+
+def upper_cx(fig):
+    """Centre x of the head and torso (top 55% of the figure), so strides don't swing the body sideways."""
+    a = fig[..., 3] > 0
+    ys = np.where(a.any(1))[0]
+    top = a[ys[0]:ys[0] + max(1, int((ys[-1] - ys[0] + 1) * 0.55))]
+    xs = np.where(top)[1]
+    return float(xs.mean()) if len(xs) else fig.shape[1] / 2
+
+
+def place(cell_w, cell_h, fig, base=NAT_BASE):
+    out = np.zeros((cell_h, cell_w, 4), np.uint8)
+    a = fig[..., 3] > 0
+    ys, xs = np.where(a)
+    fig = fig[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    fh, fw = fig.shape[:2]
+    x0 = int(round(cell_w / 2 - upper_cx(fig)))
+    y0 = base + 1 - fh
+    if y0 < 0:
+        raise SystemExit(f'figure {fw}x{fh} is too tall for the {cell_w}x{cell_h} cell')
+    sx0, sx1 = max(0, -x0), min(fw, cell_w - x0)
+    region = out[y0:y0 + fh, x0 + sx0:x0 + sx1]
+    src = fig[:, sx0:sx1]
+    m = src[..., 3] > 0
+    region[m] = src[m]
+    return out
+
+
+def native_actor(rec, gen):
+    """The 39 cells (3 directions x 13) of one actor as a 63 x (39*42) RGBA strip, plus a report."""
+    cw, chh = NAT_CELL
+    walk = cut_grid(os.path.join(gen, rec['walk']), 3, 5)
+    tool = cut_grid(os.path.join(gen, rec['tool']), 3, 5) if rec.get('tool') else None
+    crops = [c for r in walk for c in r] + ([c for r in tool for c in r] if tool else [])
+    pal = actor_palette(crops, rec.get('colors', 16))  # 16 colours an actor: 6 sheets within the 240 KB budget
+    scale = rec.get('scale', NAT_SCALE)  # one scale for every actor: art px per source px
+    strip = np.zeros((chh, cw * 39, 4), np.uint8)
+    for d in range(3):
+        flip = d == 2 and rec.get('flip_side')
+        def cellfig(c):
+            f = pix_figure(c[:, ::-1] if flip else c, scale, pal)
+            return place(cw, chh, f)
+        stand = cellfig(walk[d][0])
+        frames = [stand, stand] + [cellfig(walk[d][k]) for k in WALK_MAP]
+        # NPCs never use a tool, so their use cells stay empty (smaller file; nothing ever draws them)
+        frames += [cellfig(tool[d][k]) for k in range(5)] if tool else [np.zeros_like(stand)] * 5
+        for k, f in enumerate(frames):
+            strip[:, (d * 13 + k) * cw:(d * 13 + k + 1) * cw] = f
+    a = strip[..., 3] > 0
+    ys = np.where(a.any(1))[0]
+    return strip, {'id': rec['id'], 'scale': round(scale, 4), 'top': int(ys[0]), 'bottom': int(ys[-1])}
+
+
+def portrait_cells(path, n, pal_colors=32):
+    """n busts from one generated row, each pixelized into a 48x64 cell (bottom-aligned, centred)."""
+    pw, ph = PORTRAIT_CELL
+    rgba = _keyed(path)
+    a = rgba[..., 3] > 0
+    h, w = a.shape
+    segs = _segments(a.sum(0), max(4, w // 150), w // 20)
+    if len(segs) != n:
+        raise SystemExit(f'{os.path.basename(path)}: found {len(segs)} portraits, expected {n}')
+    out = []
+    for x0, x1 in segs:
+        c = rgba[:, x0:x1]
+        ys, xs = np.where(c[..., 3] > 0)
+        c = c[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        s = min((pw - 2) / c.shape[1], ph / c.shape[0])
+        pal = actor_palette([c], pal_colors)
+        f = pix_figure(c, s, pal)
+        cell = np.zeros((ph, pw, 4), np.uint8)
+        fa = f[..., 3] > 0
+        fys, fxs = np.where(fa)
+        f = f[fys.min():fys.max() + 1, fxs.min():fxs.max() + 1]
+        fh, fw = f.shape[:2]
+        y0, x0 = ph - fh, (pw - fw) // 2
+        m = f[..., 3] > 0
+        cell[y0:y0 + fh, x0:x0 + fw][m] = f[m]
+        out.append(cell)
+    return out
+
+
+def limit_colors(rgba, n=255):
+    """Requantize an atlas to <= n colours (OKLab nearest to a k-means palette) so it saves as an indexed PNG."""
+    m = rgba[..., 3] > 0
+    cols = np.unique(rgba[m][:, :3], axis=0)
+    if len(cols) <= n:
+        return rgba
+    pal = PZ.oklab_to_rgb(PZ.kmeans_palette(PZ.rgb_to_oklab(rgba[m][:, :3]), n))
+    return PZ.snap(rgba, pal)
+
+
+def pack_native(only=None):
+    """Pack chars-ch1..6 (and portraits) from art-src/px-gen/chars/ per art-src/px-manifest.json. Refuses (writing
+    nothing) when any recorded source is missing, so a checkout without the git-ignored sources can't wipe the
+    shipped sheets (CD-WF3-07)."""
+    man_path = os.path.join(GAME, 'art-src', 'px-manifest.json')
+    pxm = json.load(open(man_path, encoding='utf-8'))
+    gen = os.path.join(GAME, 'art-src', 'px-gen', 'chars')
+    pool = {**{k: v for k, v in pxm.get('pending', {}).items() if only and k in only}, **pxm['assets']}  # pending: by name only
+    sheets = {k: v for k, v in pool.items() if v.get('origin') == 'wave3-atlas' and v.get('packer') == 'pack-chars-px.py'
+              and (not only or k in only)}
+    need = []
+    for name, rec in sheets.items():
+        for act in rec.get('actors', []):
+            need += [act['walk']] + ([act['tool']] if act.get('tool') else [])
+        need += rec.get('sources', [])
+    missing = [p for p in need if not os.path.exists(os.path.join(gen, p))]
+    if missing:
+        print('ERROR: refusing to repack: generated sources missing from art-src/px-gen/chars/ (nothing written): ' + ', '.join(missing), file=sys.stderr)
+        return 1
+    out_dir = os.path.join(GAME, 'assets', 'px', '32')
+    pm_path = os.path.join(GAME, 'assets', 'px', 'manifest.json')
+    pm = json.load(open(pm_path, encoding='utf-8'))
+    mt = pm.setdefault('32', {})
+    cw, chh = NAT_CELL
+    for name, rec in sorted(sheets.items()):
+        if name == 'portraits':
+            pw, ph = PORTRAIT_CELL
+            cols, rows = rec['grid']
+            atlas = np.zeros((ph * rows, pw * cols, 4), np.uint8)
+            for ch, src in enumerate(rec['sources']):  # one generated row per chapter: [steward, npc1, npc2, npc3]
+                cells = portrait_cells(os.path.join(gen, src), 4)
+                for slot, cell in enumerate(cells):
+                    r = rows - 1 if slot == 0 else slot - 1  # NPCs in rows 0-2, the stewards' busts in row 3
+                    atlas[r * ph:(r + 1) * ph, ch * pw:(ch + 1) * pw] = cell
+            atlas = limit_colors(atlas)
+            PZ.save_png(atlas, os.path.join(out_dir, name + '.png'))
+            mt[name] = {'file': f'px/32/{name}.png', 'w': int(atlas.shape[1]), 'h': int(atlas.shape[0]), 'cell': [pw, ph], 'grid': [cols, rows]}
+            print(name, atlas.shape[1], atlas.shape[0], os.path.getsize(os.path.join(out_dir, name + '.png')), 'bytes')
+            continue
+        rows = []
+        for act in rec['actors']:
+            strip, rep = native_actor(act, gen)
+            rows.append(strip)
+            print(name, rep)
+        sheet = limit_colors(np.concatenate(rows, 0))
+        PZ.save_png(sheet, os.path.join(out_dir, name + '.png'))
+        mt[name] = {'file': f'px/32/{name}.png', 'w': int(sheet.shape[1]), 'h': int(sheet.shape[0]), 'cell': [cw, chh], 'perDir': 13, 'rows': len(rows)}
+        print(name, sheet.shape[1], sheet.shape[0], os.path.getsize(os.path.join(out_dir, name + '.png')), 'bytes')
+    json.dump(pm, open(pm_path, 'w', encoding='utf-8'), indent=1, sort_keys=True)
+    bad = [f'{k} {v.get("shipped_w")}x{v.get("shipped_h")} != packed {mt[k]["w"]}x{mt[k]["h"]}' for k, v in sheets.items()
+           if (v.get('shipped_w'), v.get('shipped_h')) != (mt[k]['w'], mt[k]['h'])]
+    if bad:
+        print('NOTE: update shipped_w/shipped_h in art-src/px-manifest.json: ' + '; '.join(bad))
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--tile', type=int, default=32, choices=(32,), help='T=32 is the only shipped tier (CD-WF3-04)')
     ap.add_argument('--cell', type=float, default=1.3, help='cell width in tiles (the painted style draws people 1.3 tiles wide)')
+    ap.add_argument('--native', action='store_true', help='pack the Wave 3 chapter sheets and portraits from art-src/px-gen/chars (Decision 94)')
+    ap.add_argument('--only', nargs='*', help='with --native: only these sheets (e.g. chars-ch2 portraits)')
     a = ap.parse_args()
+    if a.native:
+        return pack_native(a.only)
     global PREFIX, COLS
     pref, cols = preflight_sources()
     if pref is None:
