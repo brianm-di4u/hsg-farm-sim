@@ -3,7 +3,9 @@
 // lands, never late and never twice (built in wave 1, 015870e; this checks it again).
 // W4-S4-03: sculpted { a, d, s, r } voices and filtered noise; square and sawtooth voices pass a low-pass; eat, bite and
 // water are rebuilt; the UI has its own bus.
-import { chapter } from './helpers.mjs';
+// W4-S4-02: the gameplay cue matrix: refusals, the empty jug, fishing misses, low energy, bedtime and the collapse,
+// tree falls and rock breaks, the three gift reactions, the jug refill, animals, the brick house and the fund.
+import { chapter, freeField } from './helpers.mjs';
 
 // Decode a rendered WAV (16-bit stereo) into its left channel, as floats.
 const pcm = (r) => {
@@ -92,6 +94,86 @@ export const tests = [
         const r = await t.game('audioRender', id, 0.6, true, { volume: 1, seed: 11 });
         const x = pcm(r).filter((v) => Math.abs(v) > 0.002), rms = Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length);
         t.expect(r.peak / rms > 2.2, `${id} crest factor ${(r.peak / rms).toFixed(2)} (a square is ~1)`);
+      }
+    },
+  },
+  {
+    name: 'W4-S4-02 every refusal, warning and outcome has its own cue',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 1, { time: 600, weather: 'clear' });
+      const [f] = await freeField(t, 3, 16, 1);
+      const face = async (x, y, setup, obj) => {
+        await t.game('teleport', x, y - 1, 'down');
+        await t.page.evaluate(([setup, k, o]) => { const S = window.__vovApp.gm.S; Object.assign(S, setup); if (o) S.objs[k] = o; else delete S.objs[k]; }, [setup, `${x},${y}`, obj || null]);
+      };
+      const use = (n = 12) => cuesAfter(t, async () => { await t.game('act', 'use'); await t.game('step', n); });
+      // The empty jug on dry soil knocks hollow; an empty hand on grass is a plain 'nope'.
+      await face(f.x, f.y, { inv: [{ id: 'jug', n: 1 }], sel: 0, jug: 0, energy: 100 });
+      await t.page.evaluate((k) => { window.__vovApp.gm.S.soil[k] = 1; }, `${f.x},${f.y}`);
+      let c = await use();
+      t.expect(c.includes('empty_jug') && !c.includes('nope'), `the empty jug knocks (${c})`);
+      await t.page.evaluate((k) => { delete window.__vovApp.gm.S.soil[k]; }, `${f.x},${f.y}`);
+      await face(f.x, f.y, { inv: [], sel: 0 });
+      c = await use();
+      t.equal(c.join(), 'nope', 'an empty hand on plain grass says nope');
+      // Refilling the jug at the creek glugs up; it no longer shares the splash.
+      await t.game('teleport', 21, 18, 'right');
+      await t.game('setState', { inv: [{ id: 'jug', n: 1 }], sel: 0, jug: 0 });
+      c = await use();
+      t.expect(c.includes('jug_fill') && !c.includes('splash'), `the creek refill glugs (${c})`);
+      // A tree's last chop fells it; a rock's last strike breaks it; a mid-HP hit is still the plain hit.
+      await face(f.x, f.y, { inv: [{ id: 'axe', n: 1 }], sel: 0, energy: 100 }, { t: 'tree', k: 'oak', hp: 3 });
+      c = await use();
+      t.expect(c.includes('chop') && !c.includes('tree_fall'), `a mid-HP chop (${c})`);
+      await face(f.x, f.y, { inv: [{ id: 'axe', n: 1 }], sel: 0 }, { t: 'tree', k: 'oak', hp: 1 });
+      c = await use();
+      t.expect(c.includes('tree_fall'), `the felling chop (${c})`);
+      await face(f.x, f.y, { inv: [{ id: 'pick', n: 1 }], sel: 0 }, { t: 'rock', hp: 2 });
+      c = await use();
+      t.expect(c.includes('clink') && !c.includes('rock_break'), `a mid-HP strike (${c})`);
+      c = await use();
+      t.expect(c.includes('rock_break'), `the breaking strike (${c})`);
+      // Low energy: the use that crosses into 15 or less says so, once.
+      await face(f.x, f.y, { inv: [{ id: 'axe', n: 1 }], sel: 0, energy: 16 }, { t: 'tree', k: 'oak', hp: 3 });
+      c = await use();
+      t.expect(c.includes('low_energy'), `crossing into low energy (${c})`);
+      await face(f.x, f.y, { energy: 14 }, { t: 'tree', k: 'oak', hp: 3 });
+      c = await use();
+      t.expect(!c.includes('low_energy'), `already low: no repeat (${c})`);
+      // Fishing: reeling in too early, and a spot where nothing bites.
+      await t.game('teleport', 21, 18, 'right');
+      await t.game('setState', { inv: [{ id: 'rod', n: 1 }], sel: 0, energy: 100 });
+      c = await cuesAfter(t, async () => { await t.game('act', 'cast'); await t.game('step', 12); await t.game('act', 'interact'); await t.game('step', 12); });
+      t.expect(c.includes('cast') && c.includes('fish_early'), `too early (${c})`);
+      c = await cuesAfter(t, async () => { await t.page.evaluate(() => { window.__vovApp.gm.S.fishing = { phase: 'wait', t: 0, biteAt: 1, win: 36, water: 'creek', x: 22, y: 18, empty: true }; }); await t.game('step', 3); });
+      t.expect(c.includes('fish_dud'), `nothing is biting (${c})`);
+      // Gifts: love, like and neutral each sound different; a dislike is a nope.
+      const gifts = [];
+      for (const item of ['hickory', 'corn', 'stone', 'acorn']) {
+        await t.page.evaluate((item) => { const S = window.__vovApp.gm.S; S.npcs.josiah.giftDay = -1; S.inv = [{ id: item, n: 1 }]; }, item);
+        gifts.push((await cuesAfter(t, async () => { await t.game('act', 'give', 'josiah', item); await t.game('step', 1); })).filter((x) => /^(gift|nope)/.test(x)).join());
+      }
+      t.equal(gifts.join('|'), 'gift_love|gift|gift_neutral|nope', 'gift reactions');
+      // A crafting refusal is heard.
+      c = await cuesAfter(t, async () => { await t.game('setState', { inv: [] }); await t.game('act', 'craft', 'whetstone'); await t.game('step', 1); });
+      t.expect(c.includes('nope'), `missing ingredients (${c})`);
+      // 23:00 rings bedtime; 02:00 collapses with a thud, not the sleep cadence.
+      await t.game('setState', { time: 1379 });
+      c = await cuesAfter(t, () => t.game('step', 16));
+      t.expect(c.includes('bedtime'), `23:00 (${c})`);
+      await t.game('setState', { time: 1559 });
+      c = await cuesAfter(t, () => t.game('step', 16));
+      t.expect(c.includes('collapse') && !c.includes('sleep'), `the 02:00 collapse (${c})`);
+      await t.game('act', 'closeAll');
+
+      // Each new cue renders cleanly at Loud.
+      const ids = ['empty_jug', 'jug_fill', 'fish_early', 'fish_dud', 'low_energy', 'bedtime', 'collapse', 'tree_fall', 'rock_break', 'gift_love', 'gift_neutral', 'buy_animal', 'build_brick', 'donate_chime'];
+      const list = await t.game('audioList');
+      for (const id of ids) {
+        t.expect(list.sfx.includes(id), `${id} is listed for the probes`);
+        const r = await t.game('audioRender', id, 1.2, false, { volume: 1, seed: 9 });
+        t.expect(r.peak > 0.01 && r.peak < 0.95 && r.clipped === 0, `${id} renders cleanly at Loud (peak ${r.peak})`);
       }
     },
   },

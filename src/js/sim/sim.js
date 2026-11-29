@@ -309,6 +309,7 @@ export function target(gm) {
 
 // ---------- the tick ----------
 export const LATE_WARN = D.DAY_END - 60; // 01:00, one game hour before the 02:00 collapse
+const BEDTIME = D.DAY_END - 180; // 23:00
 // input: { mx, my } movement in -1..1. Modal UI stops the clock (the caller just doesn't tick).
 export function tick(gm, input = {}) {
   const S = gm.S;
@@ -320,6 +321,7 @@ export function tick(gm, input = {}) {
     S.tick = 0; S.time++;
     if (S.time >= D.DAY_END) { sleep(gm, { passOut: true }); return; }
     if (S.time === LATE_WARN) toast(gm, 'It\'s 01:00. Head home to bed before 02:00, or you\'ll collapse.', 'warn');
+    if (S.time === BEDTIME || S.time === LATE_WARN) sound(gm, 'bedtime'); // W4-S4-02: 23:00 and the 01:00 warning
     const rp = S.time >= 720 ? 1 : 0;
     if (rp !== S.ripplePeriod) spawnRipples(gm, rp);
     visitCheck(gm);
@@ -473,13 +475,20 @@ function spend(gm, tool) {
   let c = D.ENERGY[tool] || 0;
   if (S.flags.whet && ['hoe', 'axe', 'pick', 'tiller'].includes(tool)) c = Math.max(1, c - 1);
   if (S.energy < c) { toast(gm, 'Too tired. Eat something, soak in the springs, or sleep.', 'warn'); sound(gm, 'nope'); return false; }
+  if (S.energy > 15 && S.energy - c <= 15) sound(gm, 'low_energy'); // W4-S4-02: crossing into low energy (the HUD's ! badge)
   S.energy -= c;
   return true;
 }
 
 // ---------- actions ----------
 // use(): context first (person, object, building), then the selected item on the target tile.
+// W4-S4-02: a refusal that made no sound of its own says 'nope' (REFUSE_BUMP already shows every one).
 export function use(gm, at) {
+  const n = gm.events.length, r = use1(gm, at);
+  if (r && r.none && !gm.events.slice(n).some((e) => e.type === 'sound')) sound(gm, 'nope');
+  return r;
+}
+function use1(gm, at) {
   const S = gm.S;
   if (S.fishing) return reel(gm);
   const t = at || target(gm);
@@ -505,7 +514,7 @@ export function interactAt(gm, x, y) {
     const b = gm.world.buildings[bi];
     if (b.id === 'farmhouse') return { bed: true };
     if (b.place === 'store' || b.place === 'tradeCamp') {
-      if (!shopOpen(S)) { toast(gm, `The ${D.SHOPS[S.ch].name.toLowerCase()} is closed. Open 8:00 to ${S.ch === 1 ? '19:00' : '17:00'}.`); return { done: true }; }
+      if (!shopOpen(S)) { toast(gm, `The ${D.SHOPS[S.ch].name.toLowerCase()} is closed. Open 8:00 to ${S.ch === 1 ? '19:00' : '17:00'}.`); sound(gm, 'nope'); return { done: true }; }
       return { shop: true };
     }
     if (b.place === 'mill' && S.ch === 2) return mill(gm);
@@ -667,13 +676,13 @@ export function useItemAt(gm, x, y) {
   switch (sel.id) {
     case 'hoe': return hoe(gm, x, y);
     case 'jug': {
-      if (isWater(g) || g === G.POOL) { S.jug = D.JUG_CAP[D.CHAPTERS[S.ch].tier] || 20; sound(gm, 'splash'); toast(gm, 'Jug filled.'); return { done: true }; }
+      if (isWater(g) || g === G.POOL) { S.jug = D.JUG_CAP[D.CHAPTERS[S.ch].tier] || 20; sound(gm, 'jug_fill'); toast(gm, 'Jug filled.'); return { done: true }; }
       if (S.flags && S.flags.brassJug) {
         const tiles = lineTiles(S, x, y, 2);
         const dry = tiles.filter(([tx, ty]) => S.soil[key(tx, ty)] === 1);
         const cand = dry.length ? dry : (S.soil[k] ? [[x, y]] : []);
         if (!cand.length) return { none: true };
-        if (S.jug <= 0) { toast(gm, 'The jug is empty. Fill it at the creek.', 'warn'); return { none: true }; }
+        if (S.jug <= 0) { toast(gm, 'The jug is empty. Fill it at the creek.', 'warn'); sound(gm, 'empty_jug'); return { none: true }; }
         const ok = cand.slice(0, S.jug);
         if (!spend(gm, ok.length > 1 ? 'brassJug' : 'jug')) return { none: true };
         S.jug -= ok.length;
@@ -682,7 +691,7 @@ export function useItemAt(gm, x, y) {
         return { done: true, fx: 'water', tiles: ok };
       }
       if (!S.soil[k]) return { none: true };
-      if (S.jug <= 0) { toast(gm, 'The jug is empty. Fill it at the creek.', 'warn'); return { none: true }; }
+      if (S.jug <= 0) { toast(gm, 'The jug is empty. Fill it at the creek.', 'warn'); sound(gm, 'empty_jug'); return { none: true }; }
       if (!spend(gm, 'jug')) return { none: true };
       S.jug--; S.soil[k] = 2; sound(gm, 'water');
       return { done: true, fx: 'water' };
@@ -817,7 +826,7 @@ function chop(gm, x, y) {
     return packFull(gm);
   }
   if (!spend(gm, 'axe')) { S.rs = savedRs; return { none: true }; }
-  o.hp--; sound(gm, 'chop');
+  o.hp--; sound(gm, o.hp > 0 || o.t !== 'tree' ? 'chop' : 'tree_fall');
   if (o.hp <= 0) {
     if (o.t === 'tree') S.objs[k] = { t: 'stump', hp: 2, since: S.totalDays };
     else { delete S.objs[k]; gm.navVersion++; }
@@ -833,7 +842,7 @@ function mine(gm, x, y) {
   const loot = o.t === 'rock' ? [['stone', 3]] : o.t === 'outcrop' ? [['novaculite', 2], ['stone', 1]] : [['quartz', 1], ['stone', 1]];
   if (!canFit(S, loot)) return packFull(gm);
   if (!spend(gm, 'pick')) return { none: true };
-  o.hp--; sound(gm, 'clink');
+  o.hp--; sound(gm, o.hp > 0 ? 'clink' : 'rock_break');
   if (o.hp <= 0) {
     delete S.objs[k]; gm.navVersion++;
     for (const [id, n] of loot) { addItem(S, id, n); emit(gm, 'pop', { x, y, item: id, n }); }
@@ -936,17 +945,17 @@ function fishTick(gm) {
     if (f.empty) {
       S.energy = Math.min(S.maxEnergy, S.energy + 2);
       S.fishing = null;
-      toast(gm, 'Nothing is biting. Fish feed where the water ripples. (+2 energy back)');
+      toast(gm, 'Nothing is biting. Fish feed where the water ripples. (+2 energy back)'); sound(gm, 'fish_dud');
       return;
     }
     f.phase = 'bite'; sound(gm, 'bite'); emit(gm, 'bite');
   }
-  else if (f.phase === 'bite' && f.t > f.biteAt + f.win) { S.fishing = null; toast(gm, 'It got away.'); sound(gm, 'nope'); }
+  else if (f.phase === 'bite' && f.t > f.biteAt + f.win) { S.fishing = null; toast(gm, 'It got away.'); sound(gm, 'fish_dud'); }
 }
 export function reel(gm) {
   const S = gm.S, f = S.fishing;
   if (!f) return { none: true };
-  if (f.phase === 'wait') { S.fishing = null; toast(gm, 'Too early. Wait for the bobber to dip.'); return { done: true }; }
+  if (f.phase === 'wait') { S.fishing = null; toast(gm, 'Too early. Wait for the bobber to dip.'); sound(gm, 'fish_early'); return { done: true }; }
   const savedRs = S.rs;
   const id = rollFish(S, f.water, { x: f.x, y: f.y, ripple: !!f.ripple });
   if (!canFit(S, [[id, 1]])) { S.rs = savedRs; S.fishing = null; return packFull(gm); }
@@ -1023,16 +1032,16 @@ export function buy(gm, id, n = 1) {
   if (S.money < cost) { toast(gm, 'Not enough money.', 'warn'); sound(gm, 'nope'); return false; }
   if (id === 'animal') {
     const a = D.CHAPTERS[S.ch].animal;
-    if (S.animals.length + n > D.PEN_MAX) { toast(gm, 'The pen holds four.', 'warn'); return false; }
+    if (S.animals.length + n > D.PEN_MAX) { toast(gm, 'The pen holds four.', 'warn'); sound(gm, 'nope'); return false; }
     S.money -= cost;
     for (let i = 0; i < n; i++) S.animals.push({ kind: a, x: PEN.x0 + 1.5 + S.animals.length, y: PEN.y0 + 1.6, petDay: -1, born: S.day });
-    toast(gm, `A ${D.ANIMALS[a].name.toLowerCase()} joins the farm. Keep feed in the trough.`, 'good'); sound(gm, 'coin');
+    toast(gm, `A ${D.ANIMALS[a].name.toLowerCase()} joins the farm. Keep feed in the trough.`, 'good'); sound(gm, 'buy_animal');
     return true;
   }
   if (id === 'brickhouse') {
-    if (count(S, 'stone') < 20) { toast(gm, 'You need 20 stone for the foundation.', 'warn'); return false; }
+    if (count(S, 'stone') < 20) { toast(gm, 'You need 20 stone for the foundation.', 'warn'); sound(gm, 'nope'); return false; }
     S.money -= cost; removeItem(S, 'stone', 20); S.houseStyle = 'brick'; rebuildWorld(gm);
-    S.flags.brick = true; toast(gm, 'Masons raise a brick farmhouse.', 'good'); sound(gm, 'coin');
+    S.flags.brick = true; toast(gm, 'Masons raise a brick farmhouse.', 'good'); sound(gm, 'build_brick');
     checkQuests(gm);
     return true;
   }
@@ -1046,7 +1055,7 @@ export function buy(gm, id, n = 1) {
   }
   const left = addItem(S, id, n);
   const got = n - left;
-  if (!got) { toast(gm, 'Your pack is full.', 'warn'); return false; }
+  if (!got) { toast(gm, 'Your pack is full.', 'warn'); sound(gm, 'nope'); return false; }
   S.money -= e.price * got; sound(gm, 'coin');
   return true;
 }
@@ -1083,7 +1092,7 @@ export function toBin(gm, slot, n) {
   const S = gm.S, it = S.inv[slot];
   if (!it) return false;
   const def = D.ITEMS[it.id];
-  if (!D.sellPrice(it.id, S.ch) || def.kind === 'tool') { toast(gm, 'That can\'t be shipped.'); return false; }
+  if (!D.sellPrice(it.id, S.ch) || def.kind === 'tool') { toast(gm, 'That can\'t be shipped.'); sound(gm, 'nope'); return false; }
   const k = Math.min(n ?? it.n, it.n);
   const e = S.bin.find((b) => b.id === it.id);
   if (e) e.n += k; else S.bin.push({ id: it.id, n: k });
@@ -1234,9 +1243,9 @@ export function canCraft(S, id) {
 export function craft(gm, id) {
   const S = gm.S;
   const r = D.RECIPES[id];
-  if (!r || !r.ch.includes(S.ch) || r.at !== 'pack') { toast(gm, 'Missing ingredients.', 'warn'); return false; }
+  if (!r || !r.ch.includes(S.ch) || r.at !== 'pack') { toast(gm, 'Missing ingredients.', 'warn'); sound(gm, 'nope'); return false; }
   const matching = recipeVariants(r).filter((ing) => Object.entries(ing).every(([i, n]) => count(S, i) >= n));
-  if (!matching.length) { toast(gm, 'Missing ingredients.', 'warn'); return false; }
+  if (!matching.length) { toast(gm, 'Missing ingredients.', 'warn'); sound(gm, 'nope'); return false; }
   const chosen = matching.find((ing) => canFit(S, [[r.out[0], r.out[1]]], Object.entries(ing)));
   if (!chosen) { toast(gm, 'Pack is full.', 'warn'); sound(gm, 'nope'); return false; }
   for (const [i, n] of Object.entries(chosen)) removeItem(S, i, n);
@@ -1254,11 +1263,11 @@ export function fundMilestone(donated) {
 }
 export function donate(gm, amt) {
   const S = gm.S;
-  if (S.money < amt) { toast(gm, 'Not enough money.', 'warn'); return false; }
+  if (S.money < amt) { toast(gm, 'Not enough money.', 'warn'); sound(gm, 'nope'); return false; }
   const before = S.cstats.donated;
   S.money -= amt; S.cstats.donated += amt;
   const after = S.cstats.donated;
-  toast(gm, `Donated $${amt} to the restoration fund.`, 'good'); sound(gm, 'coin');
+  toast(gm, `Donated $${amt} to the restoration fund.`, 'good'); sound(gm, 'donate_chime');
   let reached = null;
   for (const m of D.FUND_MILESTONES) if (before < m.at && after >= m.at) reached = m;
   if (reached) {
@@ -1501,7 +1510,7 @@ export function give(gm, id, itemId) {
   removeItem(S, itemId, 1);
   n.giftDay = S.day;
   addPts(gm, id, { love: 12, like: 6, neutral: 2, dislike: -4 }[r]);
-  sound(gm, r === 'dislike' ? 'nope' : 'gift');
+  sound(gm, { love: 'gift_love', like: 'gift', neutral: 'gift_neutral', dislike: 'nope' }[r]);
   const p = D.PEOPLE[id];
   const first = p.name.split(' ')[0];
   const fallback = { love: `${first} lights up. "I love this!"`, like: `${first} smiles. "Thank you."`, neutral: `${first} nods. "That's kind of you."`, dislike: `${first} frowns. "Oh. Well."` };

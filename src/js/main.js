@@ -417,8 +417,8 @@ function drainEvents() {
       case 'card': queueModal(() => openModal('card', { kicker: 'History', title: e.title, facts: e.facts })); break;
       case 'goals': play('goals'); ui.toast(e.ch === 6 ? 'Every goal is done! Sleep to finish the story.' : 'All five goals done! Go to bed to turn the era.', 'quest'); break;
       case 'slept': {
-        play('sleep');
         const sum = e.summary;
+        play(sum && sum.passOut ? 'collapse' : 'sleep'); // W4-S4-02: a 02:00 collapse is a thud, not the sleep cadence
         saveGame();
         queueModal(() => openModal('summary', sum));
         if (e.turn && !gm.S.finished) app.modalQueue.push(() => closingCard(gm.S.ch));

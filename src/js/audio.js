@@ -319,6 +319,9 @@ function noiseBurst(g, dur, vol = 0.2, hp = 800, delay = 0, baseT = g.ctx.curren
   const a = Math.max(0.002, opts.attack ?? 0.004);
   filteredNoise(g, { ...opts, type: opts.filterType || 'highpass', f: hp, v: vol, a, d: Math.max(dur, a + 0.008) - a, delay, t: baseT });
 }
+const tones = (g, t, w, ...L) => L.forEach(([f, d, v, sl = 0, at = 0]) => tone(g, f, d, w, v, sl, at, t));
+const sus = (g, t, f, type, v, d, slide, delay) => adsrVoice(g, f, { type, v, a: 0.035, d, s: 0.5, r: d * 1.2, slide, delay, t });
+const BP3 = { filterType: 'bandpass', q: 3 };
 
 const SOUNDS = {
   till: (g, t) => { noiseBurst(g, 0.12, 0.25, 200, 0, t); tone(g, 90, 0.1, 'triangle', 0.2, 0, 0, t); },
@@ -342,7 +345,6 @@ const SOUNDS = {
   catch: (g, t) => { tone(g, 523, 0.1, 'triangle', 0.18, 0, 0, t); tone(g, 784, 0.1, 'triangle', 0.18, 0, 0.09, t); tone(g, 1047, 0.18, 'triangle', 0.18, 0, 0.18, t); },
   nope: (g, t) => tone(g, 160, 0.15, 'square', 0.08, -40, 0, t),
   talk: (g, t) => tone(g, 500 + g.rng() * 120, 0.06, 'triangle', 0.08, 0, 0, t),
-  gift: (g, t) => { tone(g, 660, 0.1, 'sine', 0.15, 0, 0, t); tone(g, 880, 0.16, 'sine', 0.15, 0, 0.1, t); },
   // W4-S5-03: milestone stingers voiced in the chapter's palette (`ch` overrides it: the era turn speaks the new era).
   quest: (g, t, ch) => stinger(g, t, 'quest', ch),
   sleep: (g, t, ch) => stinger(g, t, 'sleep', ch),
@@ -369,6 +371,23 @@ const SOUNDS = {
   soak: (g, t) => { noiseBurst(g, 0.9, 0.08, 1300, 0, t, { pink: 1, filterType: 'bandpass', q: 0.6, attack: 0.25 }); noiseBurst(g, 0.55, 0.1, 480, 0.2, t, { pink: 1, filterType: 'lowpass', attack: 0.06 }); tone(g, 190, 0.45, 'sine', 0.05, -70, 0.25, t); },
   pet: (g, t) => { tone(g, 540, 0.09, 'sine', 0.06, 160, 0, t); tone(g, 720, 0.1, 'sine', 0.05, 120, 0.1, t); noiseBurst(g, 0.12, 0.04, 1600, 0, t, { pink: 1, filterType: 'bandpass', q: 0.7, attack: 0.02 }); },
   feed: (g, t) => { noiseBurst(g, 0.24, 0.09, 2200, 0, t, { pink: 1, filterType: 'bandpass', q: 0.6, attack: 0.03 }); tone(g, 150, 0.07, 'triangle', 0.09, -30, 0.12, t); },
+  // W4-S4-02: distinct cues for refusals, warnings and outcomes that used to be silent or shared one sound.
+  // tones(): [Hz, s, gain, slide, delay] voices of one wave; sus(): a sustained { a, d, s: 0.5, r } voice.
+  empty_jug: (g, t) => { tones(g, t, 'triangle', [520, 0.06, 0.09]); tones(g, t, 'sine', [1170, 0.04, 0.035]); noiseBurst(g, 0.03, 0.05, 900, 0.07, t, BP3); },
+  jug_fill: (g, t) => { filteredNoise(g, { f: 700, q: 0.8, pink: 1, v: 0.08, a: 0.03, d: 0.15, s: 0.6, r: 0.15, t }); tones(g, t, 'sine', [300, 0.07, 0.07, 160], [360, 0.07, 0.07, 160, 0.09], [430, 0.07, 0.07, 160, 0.18]); },
+  fish_early: (g, t) => { noiseBurst(g, 0.12, 0.07, 2500, 0, t); tones(g, t, 'sine', [260, 0.14, 0.07, -120, 0.04]); },
+  fish_dud: (g, t) => tones(g, t, 'sine', [330, 0.2, 0.06, -90], [247, 0.22, 0.05, -60, 0.14]),
+  low_energy: (g, t) => { sus(g, t, 196, 'triangle', 0.07, 0.12, -30); sus(g, t, 165, 'triangle', 0.06, 0.16, -25, 0.2); },
+  bedtime: (g, t) => { sus(g, t, 392, 'sine', 0.06, 0.14); sus(g, t, 330, 'sine', 0.05, 0.2, 0, 0.32); },
+  collapse: (g, t) => { noiseBurst(g, 0.25, 0.22, 300, 0, t, { pink: 1, filterType: 'lowpass' }); tones(g, t, 'triangle', [110, 0.4, 0.12, -50]); tones(g, t, 'sine', [220, 0.5, 0.04, -110, 0.15]); },
+  tree_fall: (g, t) => { SOUNDS.chop(g, t); tones(g, t, 'sawtooth', [140, 0.3, 0.06, -60, 0.05]); noiseBurst(g, 0.3, 0.24, 500, 0.28, t, { pink: 1, filterType: 'lowpass', attack: 0.02 }); },
+  rock_break: (g, t) => { SOUNDS.clink(g, t); noiseBurst(g, 0.22, 0.2, 700, 0.02, t, { pink: 1, filterType: 'bandpass', q: 0.8 }); tones(g, t, 'triangle', [95, 0.15, 0.12, -30, 0.02]); },
+  gift_love: (g, t) => tones(g, t, 'sine', [660, 0.1, 0.13], [880, 0.1, 0.13, 0, 0.09], [1320, 0.22, 0.13, 0, 0.18]),
+  gift: (g, t) => tones(g, t, 'sine', [660, 0.1, 0.15], [880, 0.16, 0.15, 0, 0.1]),
+  gift_neutral: (g, t) => tones(g, t, 'sine', [660, 0.16, 0.1, -70]),
+  buy_animal: (g, t) => { SOUNDS.coin(g, t); sus(g, t, 180, 'sawtooth', 0.05, 0.2, 40, 0.22); },
+  build_brick: (g, t) => { SOUNDS.coin(g, t); for (const at of [0.2, 0.32]) { tones(g, t, 'triangle', [240, 0.06, 0.12, -30, at]); noiseBurst(g, 0.04, 0.1, 1200, at, t, BP3); } },
+  donate_chime: (g, t) => tones(g, t, 'sine', [1047, 0.6, 0.08], [2637, 0.3, 0.03], [1568, 0.6, 0.06, 0, 0.12]),
 };
 // Per era: [noise band Hz (0 = none), partial A Hz, partial B Hz (0 = none), partial A wave].
 const ERA_UI = [0,
