@@ -344,6 +344,13 @@ export function composePx(imgs, look, skinHex, face, frame, cw, ch, perDir = 7) 
   return o;
 }
 
+// Tool sockets in art px from the feet pivot (WF-4 contract §1, CD-WF4-01): the hand that holds the rod and the rod
+// tip the fishing line hangs from, per facing.
+export const CHAR_RIG = Object.freeze({
+  hand: Object.freeze({ right: { hx: 8, hy: -24 }, left: { hx: -8, hy: -24 }, down: { hx: 8, hy: -22 }, up: { hx: -6, hy: -26 } }),
+  rodTip: Object.freeze({ right: { rx: 24, ry: -22 }, left: { rx: -24, ry: -22 }, down: { rx: 10, ry: -12 }, up: { rx: -8, ry: -34 } }),
+});
+
 // ---------- Wave 3 pixel-native character roster & auto-switch contract (W3-S1-01, Owner Decision 94) ----------
 // Owner Decision 94 (OQ-WF6-01) schedules the final AI-generated + pixelized overworld sheets (chars-ch1..6.png +
 // chars-folk.png) for Wave 3 with mandatory owner visual sign-off before shipping. This module locks the 24-actor

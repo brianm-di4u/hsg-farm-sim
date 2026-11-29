@@ -16,7 +16,7 @@ const T0 = performance.now();
 const DEFAULT_KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], use: ['Space', 'KeyJ'], talk: ['KeyE', 'KeyK'], eat: ['KeyF'], prev: ['KeyQ'], next: ['KeyR'], inv: ['KeyI', 'KeyB'], journal: ['KeyL'], pause: ['Escape'] };
 const app = {
   gm: null, settings: null, storageOK: true, saveMode: 'story', saveReadOnly: false, saveReadOnlyReason: null, newerSaveVersion: null, lastWrittenSave: null,
-  paused: false, hidden: false, seed: null, toastLog: [], held: new Set(), queue: [], modalQueue: [],
+  paused: false, hidden: false, seed: null, toastLog: [], held: new Set(), queue: [], modalQueue: [], sfx: [],
   ui: { scene: 'title', modal: null, data: null, invTab: 'items', invPick: null, shopTab: 'buy', jTab: 'goals', keepQuest: false, rebinding: null },
   fx: { wipe: null, animAt: null }, pad: { x: 0, y: 0 }, loadMs: 0, lastRenderTitle: false, dirty: true,
 };
@@ -125,7 +125,7 @@ function startGame(gm, intro) {
   if (app.gm && app.gm !== gm && app.gm.anim && gm.anim) gm.anim.tick = Math.max(gm.anim.tick, app.gm.anim.tick); // one monotonic animation clock
   app.gm = gm;
   gm.S.assist = app.settings.assist;
-  app.ui.scene = 'game'; app.autoAct = null;
+  app.ui.scene = 'game'; app.autoAct = null; app.sfx.length = 0;
   closeModal(true);
   ui.applyTheme(gm.S.ch); ui.resetHud();
   scene.invalidateChunks(); scene.snapCamera(gm);
@@ -193,7 +193,7 @@ function toTitle() {
 function openModal(name, data) {
   const gm = app.gm;
   app.ui.modal = name; app.ui.data = data ?? null;
-  app.held.clear(); app.pad.x = app.pad.y = 0;
+  app.held.clear(); app.pad.x = app.pad.y = 0; flushSfx();
   layoutVisibility();
   switch (name) {
     case 'inventory': ui.inventoryScreen(gm, app.ui.invTab, app.ui.invPick); break;
@@ -388,7 +388,7 @@ function drainEvents() {
     switch (e.type) {
       case 'toast': ui.toast(e.text, e.kind); break;
       case 'sound': play(e.id); break;
-      case 'pop': scene.addPop(e.x, e.y, e.item, e.n); break;
+      case 'pop': scene.addPop(e.x, e.y, e.item, e.n, e.to); break;
       case 'card': queueModal(() => openModal('card', { kicker: 'History', title: e.title, facts: e.facts })); break;
       case 'goals': ui.toast(e.ch === 6 ? 'Every goal is done! Sleep to finish the story.' : 'All five goals done! Go to bed to turn the era.', 'quest'); break;
       case 'slept': {
@@ -445,28 +445,55 @@ function openTalk(id) {
 function doUse(at) {
   const gm = app.gm;
   if (at) { const p = gm.S.player; const dx = at.x + 0.5 - p.x, dy = at.y + 0.5 - (p.y - 0.3); p.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); }
-  const t = at || sim.target(gm), S = gm.S, k = t.x + ',' + t.y;
-  const now = scene.R.useT = scene.animNow(gm), had = { obj: S.objs[k] ? S.objs[k].t : null, crop: !!S.crops[k] };
+  const t = at || sim.target(gm), S = gm.S, k = t.x + ',' + t.y, sel = sim.selected(S), crop = S.crops[k];
+  const now = scene.animNow(gm), e0 = gm.events.length;
+  const had = { obj: S.objs[k] ? S.objs[k].t : null, crop: !!crop, ripe: !!crop && sim.isRipe(crop), forage: !!S.forage[k], fishing: !!S.fishing };
+  const snap = { tool: sel ? sel.id : null, face: S.player.face, targets: [[t.x, t.y]] };
   const r = sim.use(gm, at ? { x: at.x, y: at.y } : undefined);
+  let st = null, P = null;
+  if (r && r.done) { if (r.tiles) snap.targets = r.tiles; st = actState(r, snap, had, S); P = enterAct(gm, st, snap, now, e0); }
+  else if (r && r.none) sim.animStart(gm, 'REFUSE_BUMP', snap);
   handleResult(r, t);
-  impactFeel(r, t, had, now);
+  impactFeel(r, t, had, now, P ? P.imp * scene.TICK_MS : 0);
 }
+// W4-S2-01: the state a successful use enters (a refusal bumps; a modal, a talk or a meal enters none).
+function actState(r, snap, had, S) {
+  if (had.fishing) return 'FISH_REEL';
+  if (S.fishing) return 'FISH_CAST';
+  if (had.ripe || had.forage) return 'ACT_PLANT_HARVEST';
+  if (r.fx === 'dirt') return S.ch >= 5 ? 'ACT_TILLER' : 'ACT_STRIKE';
+  if (r.fx === 'chip' || r.fx === 'spark') return 'ACT_STRIKE';
+  return snap.tool === 'jug' ? 'ACT_POUR' : snap.tool === 'scythe' ? 'ACT_SWEEP' : 'ACT_PLANT_HARVEST';
+}
+// Enter the state on this tick (the sim has committed) and hold the action's contact sounds for its impact tick, so
+// sound, FX, recoil and the soil reveal land together (CD-WF4-02).
+function enterAct(gm, st, snap, now, e0) {
+  const P = sim.animSpec(st, snap.tool), t0 = gm.anim.tick;
+  sim.animStart(gm, st, snap); scene.R.useT = now; scene.R.useBeat = P.imp * scene.TICK_MS;
+  const evs = gm.events.splice(e0);
+  for (const e of evs) if (e.type === 'sound' && e.id !== 'nope') app.sfx.push({ id: e.id, at: t0 + P.imp }); else gm.events.push(e);
+  return P;
+}
+function flushSfx() { for (const s of app.sfx.splice(0)) play(s.id); }
 // W4-S2-03: hit-stop, recoil and the refusal bump for an action's result (scene draws them; the sim never waits).
-function impactFeel(r, t, had, now) {
+function impactFeel(r, t, had, now, beat) {
   const S = app.gm.S, kick = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[S.player.face];
-  scene.R.useBeat = scene.IMPACT_MS[r && r.fx] || scene.IMPACT_MS.reach;
   if (!r || r.talk || r.eat) return;
-  if (r.none) return scene.impact({ at: now + scene.IMPACT_MS.reach, bump: S.player.face === 'left' ? -1 : 1 });
-  if (r.caught) { scene.R.useBeat = scene.IMPACT_MS.reel; return scene.impact({ at: now + scene.IMPACT_MS.reel, x: t.x, y: t.y, stop: 3, kick, flash: true }); }
+  if (r.none) return scene.impact({ at: now + scene.IMPACT_MS.reach, x: t.x, y: t.y, bump: S.player.face === 'left' ? -1 : 1 });
+  if (r.caught) return scene.impact({ at: now + scene.IMPACT_MS.reel, x: t.x, y: t.y, stop: 3, kick, flash: true });
   if (!r.done) return;
   const k = t.x + ',' + t.y, obj = S.objs[k] ? S.objs[k].t : null, strike = r.fx === 'chip' || r.fx === 'spark';
   const broke = strike && had.obj && (!obj || (had.obj === 'tree' && obj === 'stump'));
   const tiller = r.fx === 'dirt' && r.tiles && r.tiles.length > 1;
-  scene.impact({ at: now + scene.R.useBeat, x: t.x, y: t.y, stop: broke ? 3 : strike || tiller ? 2 : 0, shake: strike && !!obj, bounce: !r.fx && had.crop && !!S.crops[k], kick: broke || tiller ? kick : null, flash: true });
+  scene.impact({ at: now + beat, x: t.x, y: t.y, stop: broke ? 3 : strike || tiller ? 2 : 0, shake: strike && !!obj, bounce: !r.fx && had.crop && !!S.crops[k], kick: broke || tiller ? kick : null, flash: true });
 }
 function doTalk() {
   const gm = app.gm;
-  if (gm.S.fishing) { const now = scene.R.useT = scene.animNow(gm), f = gm.S.fishing, r = sim.reel(gm); handleResult(r); return impactFeel(r, { x: f.x, y: f.y }, {}, now); }
+  if (gm.S.fishing) {
+    const now = scene.animNow(gm), f = gm.S.fishing, e0 = gm.events.length, r = sim.reel(gm);
+    if (r.done) enterAct(gm, 'FISH_REEL', { tool: 'rod', face: gm.S.player.face, targets: [[f.x, f.y]] }, now, e0);
+    handleResult(r); return impactFeel(r, { x: f.x, y: f.y }, {}, now, scene.IMPACT_MS.reel);
+  }
   const t = sim.target(gm);
   const npc = sim.npcAt(gm, t.x, t.y);
   if (npc) return openTalk(npc);
@@ -476,9 +503,10 @@ function doTalk() {
   if (sel && D.ITEMS[sel.id].energy) sim.eat(gm, sel.id);
 }
 function tickOnce() {
-  const gm = app.gm;
+  const gm = app.gm, A = gm.anim;
   while (app.queue.length) {
-    const a = app.queue.shift();
+    const a = app.queue[0];
+    app.queue.shift();
     if (app.ui.modal) continue;
     if (a.k === 'use') doUse(a.at);
     else if (a.k === 'talk') doTalk();
@@ -492,6 +520,7 @@ function tickOnce() {
   if (!mx && !my) { mx = app.pad.x; my = app.pad.y; }
   const walking = !!gm.S.autoPath;
   sim.tick(gm, { mx, my });
+  while (app.sfx.length && app.sfx[0].at <= A.tick) play(app.sfx.shift().id);
   // A diagonal tap's action fires on arrival; moving by hand (or a walk that ends early) cancels it.
   if (app.autoAct && (mx || my || !gm.S.autoPath)) { const a = app.autoAct; app.autoAct = null; if (walking && !gm.S.autoPath && !mx && !my) app.queue.push({ k: 'use', at: { x: a.x, y: a.y } }); }
   drainEvents();
@@ -718,6 +747,7 @@ function onHide() {
   app.held.clear();
   app.queue.length = 0;
   app.pad.x = app.pad.y = 0;
+  app.sfx.length = 0;
   lastT = 0;
   acc = 0;
   suspendAudio();
@@ -797,7 +827,7 @@ function compact() {
     almanac: S.almanac.length, almanacIds: S.almanac, stats: { ...(S.stats || { shipped: 0, earned: 0, caught: 0, harvested: 0 }) }, chronicle: (S.chronicle || []).map((c) => ({ ...c })), chapterEarned: S.chapterEarned, houseStyle: S.houseStyle, flags: S.flags, springDraws: { hot: S.springDraws?.hot || 0, cold: S.springDraws?.cold || 0 }, summary: S.summary, finished: S.finished,
     places: gm.world.places, buildings: gm.world.buildings.map((b) => ({ id: b.id, type: b.type, x: b.x, y: b.y, w: b.w, h: b.h, front: b.front, label: b.label })),
     chunkBakes: scene.R.chunkBakes, bakeMs: +(scene.R.bakeMs || 0).toFixed(1), bakeLog: (scene.R.bakeLog || []).slice(), crispLog: (scene.R.crispLog || []).slice(), artLoaded: ART.loaded, artPending: ART.pending, artFailed: ART.failed.slice(), artTotal: allNames().length, vectorFallback: [...scene.R.fallback],
-    painted: { terrain: terrainReady(), people: PA.peopleReady(), buildings: gm.world.buildings.filter((b) => PA.buildingSprite(S.ch, b, scene.R.u)).length }, frames: scene.R.frames, anim: gm.anim ? gm.anim.tick : 0, particles: scene.R.particles.length, frameMs: +(app.frameMs || 0).toFixed(2), srText: document.getElementById('sr').textContent, cam: { ...scene.R.cam }, autoPath: S.autoPath ? S.autoPath.length : 0,
+    painted: { terrain: terrainReady(), people: PA.peopleReady(), buildings: gm.world.buildings.filter((b) => PA.buildingSprite(S.ch, b, scene.R.u)).length }, frames: scene.R.frames, anim: gm.anim ? gm.anim.tick : 0, act: { st: gm.anim.st || 'IDLE', tool: gm.anim.tool || null, k: gm.anim.tick - (gm.anim.t0 ?? gm.anim.tick) }, particles: scene.R.particles.length, frameMs: +(app.frameMs || 0).toFixed(2), srText: document.getElementById('sr').textContent, cam: { ...scene.R.cam }, autoPath: S.autoPath ? S.autoPath.length : 0,
   };
 }
 function deepMerge(t, p) {
@@ -916,7 +946,7 @@ const hooks = {
     })();
     // A hook action on a paused, unpinned clock is shown settled (impact landed, pose back to idle), as the old wall
     // clock showed it by capture time; keyboard/touch input and step() animate on the sim tick.
-    if (app.paused && scene.R.clockAt == null && ['use', 'useAt', 'interact', 'talkKey', 'cast', 'reel'].includes(name)) scene.settle();
+    if (app.paused && scene.R.clockAt == null && ['use', 'useAt', 'interact', 'talkKey', 'cast', 'reel'].includes(name)) { scene.settle(); flushSfx(); }
     drainEvents(); if (app.ui.scene === 'game' && app.gm) render();
     return r && typeof r === 'object' ? JSON.parse(JSON.stringify(r)) : r;
   },

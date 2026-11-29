@@ -9,8 +9,8 @@ import { cached, drawGround, drawBuilding, signText, personSprite, animalSprite,
 import { ART, PX, isPx, img as artImg } from './assets.js';
 import { bakeTerrain, terrainReady, drawPool, drawTufaPx, pattern } from './terrain.js';
 import * as PA from './painted.js';
-import { muteColor, sameHueFamily, outlineOf, colorHsl, HAT_COL, EYE_INK, CHARACTER_ICONIC_TRAITS, WAVE3_CHAR_SPEC } from './sprites.js';
-export { PA, ART, EYE_INK, CHARACTER_ICONIC_TRAITS, WAVE3_CHAR_SPEC };
+import { muteColor, sameHueFamily, outlineOf, colorHsl, HAT_COL, EYE_INK, CHARACTER_ICONIC_TRAITS, WAVE3_CHAR_SPEC, CHAR_RIG } from './sprites.js';
+export { PA, ART, EYE_INK, CHARACTER_ICONIC_TRAITS, WAVE3_CHAR_SPEC, CHAR_RIG };
 import { noise } from '../sim/rng.js';
 import { pxLabel, pxText, pxTextWidth, PX_FONT_H, pxSmall, pxSmallWidth, PX_SMALL_H, pxSmallLabel } from './pxfont.js';
 
@@ -281,11 +281,12 @@ export const IMPACT_MS = { water: 33, dirt: 50, chip: 67, spark: 67, reach: 33, 
 const SHAKE = [2, -2, 1, -1, 1, 0], BOUNCE = [-1, -1, -1, 0, 0], BUMP = [1, -1, 1, -1, 0, 0];
 export function impact(o) { (R.feel || (R.feel = [])).push(o); }
 export function feelAt(now) {
-  const o = { stop: false, held: 0, kick: [0, 0], shake: {}, bounce: {}, bump: 0, flash: null };
+  const o = { stop: false, held: 0, kick: [0, 0], shake: {}, bounce: {}, bump: 0, flash: null, refuse: null };
   R.feel = (R.feel || []).filter((f) => now - f.at < 500 && f.at - now < 1000);
   for (const f of R.feel) {
     const k = Math.floor((now - f.at) / TICK_MS), key = f.x + ',' + f.y;
     if (k < 0) continue;
+    if (f.bump && k < BUMP.length) o.refuse = [f.x, f.y]; // REFUSE_BUMP's amber x on the refused tile (6 ticks)
     if (R.reduced) { if (f.flash && k === 0) o.flash = [f.x, f.y]; continue; }
     if (f.stop) { if (k < f.stop) o.stop = true; if (f.at >= R.useT) o.held += Math.min(now - f.at, f.stop * TICK_MS); }
     if (f.shake && k < SHAKE.length) o.shake[key] = SHAKE[k];
@@ -300,7 +301,8 @@ export function fishBite(x, y) { R.biteAt = R.tnow; addFx('water', x, y); }
 // Pixel pose frame for a use `since` ms ago: the wind-up runs up to the impact beat, then the impact and
 // recovery frames hold 60 ms each, so the strike pose, its FX and its hit-stop land together.
 const useFrame = (since) => { const b = R.useBeat || 60; return since < b ? Math.floor(since / b * 3) : Math.min(6, 3 + Math.floor((since - b) / 60)); };
-export function addPop(x, y, item, n) { R.pops.push({ x: x + 0.5, y: y + 0.2, item, n, t: 0 }); }
+// `to`: a caught fish flies on an arc from the bobber to the angler (forward_pour_hold reel, W4-S2-01).
+export function addPop(x, y, item, n, to) { R.pops.push({ x: x + 0.5, y: y + 0.2, ox: x + 0.5, oy: y + 0.2, to, item, n, t: 0 }); }
 // Tool feedback: soil puffs and clods for the hoe, a splash ring and droplets for the jug, chips for the axe,
 // sparks and grit for the pick. Reduced motion keeps a single short ring and no flying particles.
 // `delay` ms: tool hits land on the swing's impact frame (pixel style: 180 ms in), not on the button press.
@@ -519,26 +521,41 @@ export function draw(gm, ui) {
     list.push({ y: w.y, sh: [w.x, w.y, 0.3], d: () => { const sp = PA.personSprite(w.id, w.look, w.face, R.reduced ? 'idle' : walkFrame(w.step), u); if (sp) ctx.drawImage(sp.c, w.x * u + sp.ox, w.y * u + sp.oy); } });
   }
   const look = CHAPTERS[S.ch].look;
+  R.rodTipPx = null;
   list.push({ y: pl.y + 0.001, sh: [pl.x, pl.y, 0.3], d: () => {
+    // W4-S2-01: the pose comes from gm.anim's state and its tick-0 snapshot (tool, facing), never from the live hotbar.
     // A use stamped on a different clock (captures pin it) counts as long ago; hit-stop holds the pose (W4-S2-03).
-    let since = now >= R.useT ? now - R.useT - fe.held : 1e9;
+    const A = gm.anim || {}, prof = ACT_PROFILE[A.st], beat = R.useBeat || 50, end = (A.len || 15) * TICK_MS;
+    let since = prof && now >= R.useT ? now - R.useT - fe.held : 1e9;
     // Reduced motion: no swing, but a crisp 180 ms static impact pose confirms the action.
     const still = R.reduced && since < 180;
-    if (still) since = (R.useBeat || 60) + 1;
-    const end = (R.useBeat || 60) + 240, uf = useFrame(since);
-    const frame = pxPeople && since < end - 120 ? 'use' + Math.min(4, uf) : since < 110 ? 'use0' : since < 300 ? 'use1' : pl.moving && !R.reduced ? walkFrame(pl.walk / 7) : idleFrame(0);
+    if (still) since = beat + 1;
+    const acting = R.reduced ? still : since < end, uf = useFrame(since), rest = since < beat ? 0 : since < beat + 100 ? 1 : 2;
+    const fishing = S.fishing || (acting && prof === 'fish');
+    let frame = pl.moving && !R.reduced ? walkFrame(pl.walk / (A.st === 'FATIGUED_WALK' ? 10 : 7)) : idleFrame(0);
+    if (!pxPeople) { if (acting || fishing) frame = since < 110 && prof === 'strike' ? 'use0' : 'use1'; }
+    else if (fishing) frame = A.st === 'FISH_WAIT' || (A.st === 'FISH_CAST' && rest === 2) ? 'use4' : A.st === 'FISH_BITE' ? 'use3' : ['use2', 'use3', 'use4'][A.st === 'FISH_REEL' ? [1, 0, 2][rest] : rest];
+    else if (acting) frame = prof === 'strike' ? (since < beat + 120 ? 'use' + Math.min(4, uf) : frame)
+      : prof === 'reach' ? (rest === 2 ? frame : ['use4', 'use3'][rest]) : prof === 'pour' ? ['use4', 'use3', 'use3'][rest] : ['use2', 'use3', 'use4'][rest];
     const sp = PA.personSprite('player' + S.ch, look, pl.face, frame, u);
-    const swing = since < (PX.on ? end : 300) && (!R.reduced || still) && sim.selected(S); // pixel style: two settle frames after the swing
-    const behind = pl.face === 'up' || (PX.on && pl.face === 'down' && uf < 2); // facing down, the wind-up is raised behind the head
+    const tool = acting && prof !== 'reach' && prof !== 'fish' ? A.tool : null;
+    const pose = prof === 'strike' ? null : prof === 'tiller' ? SWING[3] : prof === 'pour' ? SWING[rest ? 3 : 4] : SWING[rest + 2];
+    // Only the overhead strike raises the tool behind the head (facing down, on its wind-up); jug, scythe and tiller stay in front.
+    const behind = pl.face === 'up' || (PX.on && prof === 'strike' && pl.face === 'down' && uf < 2);
+    // Ch 5-6 tiller: a 1 art-px chassis shudder on its churn pulses (ticks 3, 5, 7).
+    const shud = prof === 'tiller' && !R.reduced && [3, 5, 7].includes(Math.floor(since / TICK_MS)) ? q : 0;
     R.lastPose = still ? { frame, still: true } : null;
-    if (fe.bump) ctx.translate(fe.bump * q, 0);
-    if (swing && behind) toolSwing(ctx, S, pl, since, u);
-    if (sp && PX.on && swing && !still && since < end - 120) pxCrouch(ctx, sp.c, pl.x * u + sp.ox, pl.y * u + sp.oy, SWING_BODY[Math.min(4, uf)]);
+    R.lastAct = { st: A.st || 'IDLE', frame, tool, prof: acting ? prof : null };
+    if (fe.bump || shud) ctx.translate(fe.bump * q + shud, 0);
+    if (tool && behind) toolSwing(ctx, S, pl, since, u, tool, pose);
+    if (fishing && pl.face === 'up') R.rodTipPx = drawRod(ctx, pl, rodAngle(A, since, rest, now), u);
+    if (sp && PX.on && tool && prof === 'strike' && !still && since < beat + 120) pxCrouch(ctx, sp.c, pl.x * u + sp.ox, pl.y * u + sp.oy, SWING_BODY[Math.min(4, uf)]);
     else if (sp) ctx.drawImage(sp.c, pl.x * u + sp.ox, pl.y * u + sp.oy);
     if (sp) R.playerSprite = { c: sp.c, x: pl.x * u + sp.ox, y: pl.y * u + sp.oy };
     else ctx.drawImage(personSprite('player' + S.ch, look, pl.face, pl.moving && !R.reduced ? (Math.floor(pl.walk / 8) % 2) : 0, u), (pl.x - 0.5) * u, (pl.y - 1.5) * u);
-    if (swing && !behind) toolSwing(ctx, S, pl, since, u);
-    if (fe.bump) ctx.translate(-fe.bump * q, 0);
+    if (tool && !behind) toolSwing(ctx, S, pl, since, u, tool, pose);
+    if (fishing && pl.face !== 'up') R.rodTipPx = drawRod(ctx, pl, rodAngle(A, since, rest, now), u);
+    if (fe.bump || shud) ctx.translate(-fe.bump * q - shud, 0);
   } });
   if (R.bench) benchActors(list, ctx, cam, u, now);
   // Shadows first (under everything in the sorted layer), then the layer.
@@ -599,6 +616,8 @@ export function draw(gm, ui) {
     ctx.fillStyle = '#FFF8D0'; ctx.fillRect(x0, y0, w, q); ctx.fillRect(x0, y0 + w - q, w, q); ctx.fillRect(x0, y0, q, w); ctx.fillRect(x0 + w - q, y0, q, w);
   }
   if (R.lastMisfireX) drawMisfireX(ctx, R.lastMisfireX[0], R.lastMisfireX[1], u);
+  R.lastRefuseX = fe.refuse && fe.refuse[0] != null ? fe.refuse : null;
+  if (R.lastRefuseX && String(R.lastRefuseX) !== String(R.lastMisfireX)) drawMisfireX(ctx, R.lastRefuseX[0], R.lastRefuseX[1], u);
   // X-ray: a player hidden behind a building shows through as a faint copy (the Stardew / SNES convention).
   if (R.playerHidden && R.playerSprite) { const p0 = R.playerSprite; seeThrough(ctx, p0.c, p0.x, p0.y); }
   R.playerHidden = false;
@@ -659,12 +678,23 @@ export function draw(gm, ui) {
   if (S.fishing) {
     const f = S.fishing;
     // A bite plunges the bobber 5 art px, then it rides 2 art px down until the strike (W4-S2-03).
-    const sb = R.biteAt != null && now >= R.biteAt ? now - R.biteAt : 1e9, dip = f.phase === 'bite' ? (sb < 50 ? 5 : 2) * q : 0;
+    // FISH_WAIT nibbles 1 art px in the last 6 ticks before a bite (W4-S2-01).
+    const sb = R.biteAt != null && now >= R.biteAt ? now - R.biteAt : 1e9, nib = gm.anim && gm.anim.nibble && !R.reduced ? (Math.floor(now / 50) % 2) * q : 0;
+    const dip = f.phase === 'bite' ? (sb < 50 ? 5 : 2) * q : nib;
     R.lastBobber = { phase: f.phase, dip: dip / q };
-    const bx = (f.x + 0.5) * u, by = (f.y + 0.5) * u + (f.phase === 'bite' ? dip : Math.sin(now / 300) * u * 0.04);
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(1, u * 0.025);
-    ctx.beginPath(); ctx.moveTo(pl.x * u + u * 0.25, (pl.y - 1.0) * u); ctx.quadraticCurveTo((pl.x * u + bx) / 2, Math.min(by, pl.y * u) - u * 0.6, bx, by); ctx.stroke();
-    ctx.fillStyle = '#e03a3a'; ctx.beginPath(); ctx.arc(bx, by, u * 0.1, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(bx - u * 0.1, by - u * 0.02, u * 0.2, u * 0.04);
+    const bx = (f.x + 0.5) * u, by = (f.y + 0.5) * u + (f.phase === 'bite' || nib ? dip : PX.on ? 0 : Math.sin(now / 300) * u * 0.04);
+    const [tx, ty] = R.rodTipPx || [pl.x * u + u * 0.25, (pl.y - 1.0) * u], my = Math.min(by, ty) - u * 0.3;
+    if (PX.on) { // 1 art-px line in five Bresenham spans that sag between the rod tip and the bobber, a pixel bobber
+      let p0 = [Math.floor(tx / q), Math.floor(ty / q)];
+      for (let i = 1; i <= 5; i++) { const s = i / 5, p1 = [Math.floor(((1 - s) * (1 - s) * tx + 2 * s * (1 - s) * (tx + bx) / 2 + s * s * bx) / q), Math.floor(((1 - s) * (1 - s) * ty + 2 * s * (1 - s) * my + s * s * by) / q)]; pxLine(ctx, p0[0], p0[1], p1[0], p1[1], q, 'rgba(255,255,255,0.85)'); p0 = p1; }
+      const X = Math.floor(bx / q) * q, Y = Math.floor(by / q) * q;
+      ctx.fillStyle = '#1a1612'; ctx.fillRect(X - 2 * q, Y - 2 * q, 5 * q, 5 * q);
+      ctx.fillStyle = '#e03a3a'; ctx.fillRect(X - q, Y - q, 3 * q, 2 * q); ctx.fillStyle = '#fff'; ctx.fillRect(X - q, Y + q, 3 * q, q);
+    } else {
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(1, u * 0.025);
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.quadraticCurveTo((tx + bx) / 2, my, bx, by); ctx.stroke();
+      ctx.fillStyle = '#e03a3a'; ctx.beginPath(); ctx.arc(bx, by, u * 0.1, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(bx - u * 0.1, by - u * 0.02, u * 0.2, u * 0.04);
+    }
     if (f.phase === 'bite') bubble(ctx, pl.x * u, (pl.y - 2.15) * u, '!', u, '#f4c542');
   }
   // Particles and pops.
@@ -677,6 +707,7 @@ export function draw(gm, ui) {
   if (R.reduced) for (const k of Object.keys(gm.world.special)) { if (gm.world.special[k] === 'cold') continue; const [x, y] = k.split(',').map(Number); ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.ellipse((x + 0.5) * u, (y - 0.1) * u, u * 0.35, u * 0.25, 0, 0, 7); ctx.fill(); }
   R.pops = R.pops.filter((p) => (p.t += dt) < 50); // dt is 0 through a hit-stop
   for (const p of R.pops) {
+    if (p.to) { const k = R.reduced ? 1 : Math.min(1, p.t / 14); p.x = p.ox + (p.to[0] - p.ox) * k; p.y = p.oy + (p.to[1] - 0.4 - p.oy) * k - Math.sin(k * Math.PI) * 1.2; }
     const a = Math.min(1, (50 - p.t) / 15);
     const k = Math.min(1, p.t / 16), hop = R.reduced ? 0.5 : (p.t < 16 ? Math.sin(k * Math.PI) * 0.7 + k * 0.45 : 0.45 + (p.t - 16) * 0.012);
     const lift = hop, sc = R.reduced ? 1 : p.t < 6 ? 0.6 + p.t / 15 : p.t < 20 ? 1 + Math.sin((p.t - 6) / 14 * Math.PI) * 0.12 : 1;
@@ -782,13 +813,47 @@ function drawBuildingCues(ctx, b, sp, u, S, cls, open) {
     ctx.fillRect(px + q, py + q, 3 * q, q);
   }
 }
-function toolSwing(ctx, S, pl, since, u) {
-  const it = sim.selected(S); if (!it || !ITEMS[it.id] || ITEMS[it.id].kind !== 'tool') return;
-  const iconId = itemIconId(it.id, S);
+// gm.anim state -> motion profile (WF-4 contract §1): overhead strike (hoe, axe, pick), horizontal sweep (scythe),
+// the Ch 5-6 tiller push, forward pour (jug), a brisk reach (plant, harvest, forage, interact) and the rod.
+const ACT_PROFILE = { ACT_STRIKE: 'strike', ACT_SWEEP: 'sweep', ACT_TILLER: 'tiller', ACT_POUR: 'pour', ACT_PLANT_HARVEST: 'reach', FISH_CAST: 'fish', FISH_REEL: 'fish' };
+// Rod angle (deg) per fishing state: a wrist-flick cast (-42 -> +32 -> +18), held at +16 with a breath sway while
+// waiting, bent to +30 on the bite, and an upward front snap (-34) on the reel. Never an overhead strike (CD-WF4-01).
+function rodAngle(A, since, rest, now) {
+  if (A.st === 'FISH_CAST' && rest < 2) return R.reduced ? 18 : rest ? 32 : -42;
+  if (A.st === 'FISH_REEL') return rest || R.reduced ? -34 : 30;
+  if (A.st === 'FISH_BITE') return 30;
+  return A.st === 'FISH_CAST' ? 18 : 16 + (!R.reduced && Math.floor(now / 700) % 2 ? 4 : 0);
+}
+// The rod is a 1 art-px line from the hand socket to CHAR_RIG.rodTip[face], turned by the state's angle; returns the
+// tip in world px, where the fishing line starts (never the chest).
+function drawRod(ctx, pl, deg, u) {
+  const q = Math.max(1, Math.round(u / 32)), h = CHAR_RIG.hand[pl.face], tp = CHAR_RIG.rodTip[pl.face];
+  const a = (deg - 16) * (pl.face === 'left' || pl.face === 'up' ? -1 : 1) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const X = Math.round(pl.x * u / q) + h.hx, Y = Math.round(pl.y * u / q) + h.hy, vx = tp.rx - h.hx, vy = tp.ry - h.hy;
+  const x1 = X + Math.round(vx * c - vy * s), y1 = Y + Math.round(vx * s + vy * c);
+  pxLine(ctx, X, Y, x1, y1, q, '#5a3a1e');
+  R.lastRod = { deg, tip: [x1 - X + h.hx, y1 - Y + h.hy] };
+  return [x1 * q + q / 2, y1 * q + q / 2];
+}
+// Bresenham on the art-pixel grid (q screen px per art px).
+function pxLine(ctx, x0, y0, x1, y1, q, col) {
+  ctx.fillStyle = col;
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  for (let e = dx + dy, n = 0; n < 400; n++) {
+    ctx.fillRect(x0 * q, y0 * q, q, q);
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * e;
+    if (e2 >= dy) { e += dy; x0 += sx; }
+    if (e2 <= dx) { e += dx; y0 += sy; }
+  }
+}
+function toolSwing(ctx, S, pl, since, u, id, pose) {
+  if (!id || !ITEMS[id] || ITEMS[id].kind !== 'tool') return;
+  const iconId = itemIconId(id, S);
   R.lastSwingIcon = iconId;
-  if (PX.on) return pxToolSwing(ctx, it, pl, since, u, iconId);
+  if (PX.on) return pxToolSwing(ctx, pl, pose || SWING[Math.max(0, useFrame(since))], u, iconId, pose ? 0 : SWING_BODY[Math.max(0, useFrame(since))]);
   const t = Math.min(1, since / 260), e = t < 0.35 ? t / 0.35 : 1, side = pl.face === 'left' ? -1 : 1;
-  const a = (-2.3 + e * 2.5) * side, s = u * 0.62;
+  const a = pose ? pose[2] * side : (-2.3 + e * 2.5) * side, s = u * 0.62;
   const hx = pl.x * u + (pl.face === 'left' ? -0.28 : pl.face === 'right' ? 0.28 : 0.18) * u, hy = (pl.y - 0.72 + (pl.face === 'up' ? -0.1 : 0)) * u;
   ctx.save(); ctx.translate(hx, hy); ctx.rotate(a); if (side < 0) ctx.scale(-1, 1);
   ctx.globalAlpha = Math.min(1, (1 - t) * 4);
@@ -807,12 +872,11 @@ function pxCrouch(ctx, c, x, y, dy) {
   ctx.drawImage(c, 0, cut, c.width, c.height - cut, x, y + cut, c.width, c.height - cut);
   ctx.drawImage(c, 0, 0, c.width, cut, x, y + dy, c.width, cut);
 }
-function pxToolSwing(ctx, it, pl, since, u, iconId = it.id) {
-  const f = Math.max(0, useFrame(since)), [dx, dy, ang] = SWING[f];
+function pxToolSwing(ctx, pl, [dx, dy, ang], u, iconId, bodyDy) {
   const side = pl.face === 'left' ? -1 : 1, s = u;
   const ic = PA.iconSprite(iconId, s) || iconCanvas(iconId, s);
   const down = pl.face === 'down', up = pl.face === 'up';
-  const hx = Math.round(pl.x * u + (down || up ? (up ? -0.34 : 0.34) : dx * side) * u), hy = Math.round((pl.y + (down ? dy * 0.6 + 0.15 : up ? dy * 0.6 - 0.2 : dy * 0.85)) * u) + SWING_BODY[f];
+  const hx = Math.round(pl.x * u + (down || up ? (up ? -0.34 : 0.34) : dx * side) * u), hy = Math.round((pl.y + (down ? dy * 0.6 + 0.15 : up ? dy * 0.6 - 0.2 : dy * 0.85)) * u) + bodyDy;
   ctx.save(); ctx.translate(hx, hy); ctx.rotate(down || up ? ang * 0.5 : ang * side); if (side < 0) ctx.scale(-1, 1);
   ctx.drawImage(ic, -Math.round(s * 0.2), -Math.round(s * 0.85));
   ctx.restore();

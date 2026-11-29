@@ -302,6 +302,36 @@ export function tick(gm, input = {}) {
   moveNpcs(gm);
   fishTick(gm);
   animalTick(gm);
+  if (gm.anim) animStep(gm);
+}
+
+// ---------- the player's animation state (W4-S2-01) ----------
+// A 60 Hz state machine on gm.anim (never saved). A use enters an ACT_* or FISH_* state only when it succeeded, with
+// { tool, face, targets } fixed at tick 0; the sim has already committed. `imp` is the contact tick (sound, FX, recoil
+// and the soil reveal land there), `len` the whole pose, and moving cancels the recovery into WALK from `cancel`.
+export const ANIM_PROFILE = {
+  ACT_STRIKE: { len: 15, imp: 3, cancel: 5 }, // hoe; axe and pick are heavier (below)
+  ACT_POUR: { len: 15, imp: 2, cancel: 5 },
+  ACT_SWEEP: { len: 14, imp: 2, cancel: 5 },
+  ACT_TILLER: { len: 17, imp: 3, cancel: 5 },
+  ACT_PLANT_HARVEST: { len: 10, imp: 2, cancel: 3 },
+  FISH_CAST: { len: 12, imp: 8, cancel: 5 },
+  FISH_REEL: { len: 12, imp: 3, cancel: 5 },
+  REFUSE_BUMP: { len: 6, imp: 2, cancel: 0 },
+};
+export function animSpec(st, tool) {
+  const P = ANIM_PROFILE[st];
+  return st === 'ACT_STRIKE' && (tool === 'axe' || tool === 'pick') ? { imp: 4, len: 17, cancel: 6 } : P;
+}
+export function animStart(gm, st, snap = {}) {
+  const A = gm.anim, P = animSpec(st, snap.tool);
+  return Object.assign(A, { st, t0: A.tick, tool: snap.tool || null, face: snap.face || gm.S.player.face, targets: snap.targets || [], imp: P.imp, len: P.len, cancel: P.cancel });
+}
+function animStep(gm) {
+  const A = gm.anim, S = gm.S, p = S.player, f = S.fishing, k = A.tick - A.t0;
+  if (A.st in ANIM_PROFILE && k < A.len && !(p.moving && k >= A.cancel) && !(A.st === 'FISH_CAST' && !f)) return;
+  A.nibble = !!(f && f.phase === 'wait' && !f.empty && f.t >= f.biteAt - 6);
+  A.st = f ? (f.phase === 'bite' ? 'FISH_BITE' : 'FISH_WAIT') : p.moving ? (S.energy <= 15 ? 'FATIGUED_WALK' : 'WALK') : 'IDLE';
 }
 
 // The player's feet box: all four corners must stand on unblocked tiles.
@@ -876,7 +906,7 @@ export function reel(gm) {
   addItem(S, id, 1);
   S.cstats.caught[id] = (S.cstats.caught[id] || 0) + 1; S.stats.caught++;
   sound(gm, 'catch'); toast(gm, `Caught a ${D.FISH[id].name.toLowerCase()}!`, 'good');
-  emit(gm, 'pop', { x: f.x, y: f.y, item: id, n: 1 });
+  emit(gm, 'pop', { x: f.x, y: f.y, item: id, n: 1, to: [S.player.x, S.player.y] });
   checkQuests(gm);
   return { done: true, caught: id };
 }
