@@ -372,7 +372,8 @@ const kindLabel = (k) => ({ tool: 'Tool', seed: 'Seeds', crop: 'Crop', forage: '
 
 // ---------- shipping bin ----------
 // One row shape for the bin, stand and shop-sell lists.
-const li = (id, label, price, btns) => `<li class="li">${icon(id)}<div class="grow">${label}</div><span class="price">${price}</span>${btns}</li>`;
+const li = (id, label, price, btns) => `<li class="li">${icon(id)}<div class="grow">${label}</div>${price ? `<span class="price">${price}</span>` : ''}${btns}</li>`;
+const each = (p) => `<div class="small muted">${money(p)} each</div>`;
 const sbtn = (act, arg, txt, off) => `<button class="btn sm" data-act="${act}" data-arg="${arg}"${off ? ' disabled' : ''}>${txt}</button>`;
 export function binScreen(gm, keepQuest = false) {
   const S = gm.S;
@@ -383,7 +384,7 @@ export function binScreen(gm, keepQuest = false) {
     <div class="row spread"><h3>Your pack</h3><div class="row"><button class="tab ${keepQuest ? 'on' : ''}" data-act="keepquest" aria-pressed="${keepQuest ? 'true' : 'false'}">${keepQuest ? '✓ ' : ''}Keep delivery-quest items</button><button class="btn sm" data-act="shipall" data-focus>Ship produce</button></div></div>
     <ul class="list">${sellable.map(({ it, i }) => {
       const qTag = sim.isDeliveryQuestItem(S, it.id) ? ' <span class="tag">Quest</span>' : '';
-      return li(it.id, `${esc(D.itemName(it.id))} ×${it.n}${qTag}`, `${money(D.sellPrice(it.id, S.ch))} each`, (it.n > 1 ? sbtn('ship1', i, 'Ship 1') : '') + sbtn('ship', i, 'Ship'));
+      return li(it.id, `${esc(D.itemName(it.id))} ×${it.n}${qTag}${each(D.sellPrice(it.id, S.ch))}`, '', (it.n > 1 ? sbtn('ship1', i, 'Ship 1') : '') + sbtn('ship', i, 'Ship'));
     }).join('') || '<li class="muted">Nothing to ship.</li>'}</ul>
     <h3>In the bin · ${money(total)} tonight</h3>
     <ul class="list">${S.bin.map((e, i) => li(e.id, `${esc(D.itemName(e.id))} ×${e.n}`, money(D.sellPrice(e.id, S.ch) * e.n), sbtn('unship', i, 'Take back'))).join('') || '<li class="muted">Empty.</li>'}</ul>
@@ -404,7 +405,7 @@ export function standScreen(gm) {
     <h3>Eligible in pack (+25% markup)</h3>
     <ul class="list">${eligible.map(({ it, i }) => {
       const canAdd = !full || stock.some((b) => b.id === it.id);
-      return li(it.id, `${esc(D.itemName(it.id))} ×${it.n}`, `${money(sim.standPrice(it.id, S.ch))} each`, sbtn('standadd', i, 'Stock', !canAdd));
+      return li(it.id, `${esc(D.itemName(it.id))} ×${it.n}${each(sim.standPrice(it.id, S.ch))}`, '', sbtn('standadd', i, 'Stock', !canAdd));
     }).join('') || '<li class="muted">No produce or artisan goods in your pack.</li>'}</ul>
   </div>`);
 }

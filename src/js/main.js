@@ -1013,6 +1013,7 @@ const hooks = {
         case 'canCraft': return sim.canCraft(gm.S, args[0]);
         case 'buy': return sim.buy(gm, args[0], args[1] ?? 1);
         case 'sell': return sim.sell(gm, args[0], args[1] ?? 1);
+        case 'undoSale': return sim.undoSale(gm);
         case 'craft': return sim.craft(gm, args[0]);
         case 'eat': return sim.eat(gm, args[0]);
         case 'sleep': closeModal(true); sim.sleep(gm, { turn: !!args[0] }); return true;
