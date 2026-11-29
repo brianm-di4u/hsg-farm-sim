@@ -83,7 +83,15 @@ export function hud(gm) {
   setText('h-time', sim.clock(S));
   const wx = WX[S.weather], en = `${Math.round(S.energy)}/${S.maxEnergy}`, sp = (v, i, c) => `${v.slice(0, i)}<span class="${c}">${v.slice(i)}</span>`;
   if (last.wx !== wx) { last.wx = wx; qs('#h-wx').innerHTML = sp(wx, wx.indexOf(' '), 'wx-w'); }
-  setText('h-money', money(S.money));
+  // W5-S4-03: a change of cash rolls the balance (240 ms) and floats a +$N / -$N chip under it; the first value after
+  // a load, a new game or an era turn (resetHud) just shows.
+  const m = money(S.money);
+  if (last['h-money'] !== m) {
+    const el = qs('#h-money'), was = last.m;
+    last['h-money'] = m; el.textContent = m;
+    if (was != null) { roll(el, was, S.money); chip(S.money - was); }
+  }
+  last.m = S.money;
   const low = S.energy <= 15, eb = qs('#h-ebar');
   if (last.en !== en) {
     last.en = en; qs('#h-energy').innerHTML = sp(en, en.indexOf('/'), 'e-max');
@@ -93,13 +101,19 @@ export function hud(gm) {
     last.low = low;
   }
   const pct = Math.round(S.energy / S.maxEnergy * 100);
-  if (last.ebar !== pct) { last.ebar = pct; eb.style.width = pct + '%'; qs('.h-energy').classList.toggle('low', low); }
+  // W5-S4-03: the bar eases (220 ms) over a ghost that drains behind it (380 ms); a restore flashes the fill
+  if (last.ebar !== pct) {
+    if (pct > last.ebar) pulse(eb, 'flash');
+    last.ebar = pct; eb.style.width = eb.previousElementSibling.style.width = pct + '%'; qs('.h-energy').classList.toggle('low', low);
+  }
   // Goal tracker: the chapter's goals with progress (clickable to open Journal Goals).
   const goals = sim.goalsFor(S.ch);
   const spot = sim.dayOneSpotlight(S);
   const sig = goals.map((q) => q.id + (S.quests[q.id]?.done ? 1 : 0) + sim.progressText(gm, q)).join('|') + '|' + S.ch + '|' + (S.finished ? 1 : 0) + '|' + (spot ? 1 : 0);
   if (last.quest !== sig) {
-    last.quest = sig;
+    // W5-S4-03: progress on the same chapter's goals rings the tracker once (300 ms)
+    if (last.quest && last.qch === S.ch) pulse(qs('#h-quest'), 'q-up');
+    last.quest = sig; last.qch = S.ch;
     const open = goals.filter((q) => !S.quests[q.id].done);
     const done = goals.length - open.length;
     const hq = qs('#h-quest');
@@ -157,7 +171,9 @@ export function hotbar(gm) {
   hb.querySelectorAll('.slot').forEach((b) => b.remove());
   // W5-S5-04: the plate also names the verb (drawn by CSS from data-v, so its text stays the item name).
   if (name && !pl) hb.insertAdjacentHTML('afterbegin', `<span id="hot-name" class="hot-name" data-k="${S.sel}${esc(name)}" data-v="${verb(selIt.id)}" aria-hidden="true">${esc(name)}</span>`);
-  hb.insertAdjacentHTML('beforeend', S.inv.slice(0, sim.HOTBAR).map((it, i) => `<button class="slot${i === S.sel ? ' sel' : ''}" data-act="hot" data-arg="${i}" aria-label="Slot ${i + 1}: ${it ? esc(D.itemName(it.id, S)) + (it.n > 1 ? ' ×' + it.n : '') : 'empty'}${i === S.sel ? ' (selected)' : ''}">
+  // W5-S4-03: an empty watering jug says so in its label and rings its meter (main.css .jug-empty)
+  const dry = S.jug <= 0 ? ' jug-empty' : '';
+  hb.insertAdjacentHTML('beforeend', S.inv.slice(0, sim.HOTBAR).map((it, i) => `<button class="slot${i === S.sel ? ' sel' : ''}${it && it.id === 'jug' ? dry : ''}" data-act="hot" data-arg="${i}" aria-label="Slot ${i + 1}: ${it ? esc(D.itemName(it.id, S)) + (it.n > 1 ? ' ×' + it.n : '') + (it.id === 'jug' && dry ? ' (empty)' : '') : 'empty'}${i === S.sel ? ' (selected)' : ''}">
       ${num(i + 1, 'k')}${it ? `${icon(D.itemIconId(it.id, S))}${it.n > 1 ? `${num(it.n, 'n')}` : ''}` : ''}
       ${it && it.id === 'jug' ? `<span class="jug"><i style="width:${Math.round(S.jug / cap * 100)}%"></i></span>` : ''}</button>`).join(''));
 }
@@ -168,7 +184,7 @@ export function resetHud() { for (const k of Object.keys(last)) delete last[k]; 
 // ---------- prompt ----------
 export function describeTargetAction(gm) {
   const S = gm.S;
-  if (S.fishing) return { action: 'use', text: S.fishing.phase === 'bite' ? 'Bite! Use now to reel in' : 'Waiting for a bite… (Use reels in early)' };
+  if (S.fishing) return { action: 'use', text: S.fishing.phase === 'bite' ? 'BITE! Reel now' : 'Waiting for a bite… (Use reels in early)' };
   const t = sim.target(gm);
   const npc = sim.npcAt(gm, t.x, t.y);
   if (npc) return { action: 'talk', text: `Talk to ${D.PEOPLE[npc].name.split(' ')[0]}` };
@@ -253,6 +269,27 @@ export function describeTarget(gm) {
 export function pulse(el, c) { if (el) { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); } }
 export function say(text) { const sr = qs('#sr'); sr.textContent = ''; sr.textContent = text; }
 const rmOn = () => document.documentElement.classList.contains('rm');
+const mult = () => (MATERIAL[themeCh] || MATERIAL[3])[2];
+// W5-S4-03/W5-S4-04: count a cash figure from `from` to the value already shown over ms x the era pace (cubic out,
+// whole dollars), starting after `delay` ms; nothing under reduced motion. The text is final before the first frame.
+export function roll(el, from, to, ms = 240, delay = 0) {
+  if (!el || rmOn() || from === to) return;
+  const t0 = performance.now() + delay * mult(), d = ms * mult(), end = el.textContent;
+  cancelAnimationFrame(el._r);
+  const f = (now) => { const p = Math.max(0, Math.min(1, (now - t0) / d)); el.textContent = p < 1 ? money(from + (to - from) * (1 - (1 - p) ** 3)) : end; if (p < 1 && el.isConnected) el._r = requestAnimationFrame(f); };
+  el._r = requestAnimationFrame(f);
+  busyTo = Math.max(busyTo, t0 + d + 20);
+}
+// W5-S4-03: the +$N / -$N chip under the cash rises 10 px in 2 px steps and fades (650 ms); changes add up while it
+// shows. Reduced motion: a still "(+$N)" for 900 ms.
+function chip(d) {
+  const st = qs('.h-stats'), rm = rmOn();
+  let c = st.querySelector('.m-chip');
+  if (!c) { c = document.createElement('span'); c.className = 'm-chip'; c.setAttribute('aria-hidden', 'true'); st.append(c); c._d = 0; }
+  const v = c._d += Math.round(d), s = (v < 0 ? '-' : '+') + money(Math.abs(v));
+  c.textContent = rm ? `(${s})` : s;
+  pulse(c, 'go'); clearTimeout(c._t); c._t = setTimeout(() => c.remove(), rm ? 900 : 650 * mult());
+}
 // W5-S4-05: a toast drops in (main.css), bumps 2 px on each repeat and fades out over 120 ms; at once under reduced motion.
 const drop = (el) => { if (rmOn()) return el.remove(); delete el.dataset.text; el.classList.add('out'); setTimeout(() => el.remove(), 140); };
 export function toast(text, kind = 'info') {

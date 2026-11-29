@@ -989,8 +989,13 @@ function render() {
   ui.hud(gm);
   const pr = document.getElementById('prompt');
   const actDesc = app.ui.modal ? { action: 'use', text: '' } : ui.describeTargetAction(gm);
-  if (actDesc.text) { const key = touchWanted() ? (actDesc.action === 'talk' ? 'B' : 'A') : ui.keyName(app.settings.keys[actDesc.action][0]); const s = `${key}: ${actDesc.text}`; if (pr.textContent !== s) pr.textContent = s; pr.hidden = false; }
-  else pr.hidden = true;
+  // W5-S4-03: the prompt pops in (90 ms, 4 px) when it appears, and a bite turns it gold with a 2-step hop
+  if (actDesc.text) {
+    const key = touchWanted() ? (actDesc.action === 'talk' ? 'B' : 'A') : ui.keyName(app.settings.keys[actDesc.action][0]); const s = `${key}: ${actDesc.text}`;
+    if (pr.textContent !== s) pr.textContent = s;
+    pr.classList.toggle('bite', gm.S.fishing?.phase === 'bite');
+    if (pr.hidden) { pr.hidden = false; ui.pulse(pr, 'pop'); }
+  } else pr.hidden = true;
   app.dirty = false;
 }
 function renderTitle() {
