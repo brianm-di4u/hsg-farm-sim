@@ -3,6 +3,8 @@
 // leaves freshly tilled soil hidden.
 // W4-S3-03: one 160-slot particle pool (96 ambient / 48 action / 16 climax) reused without per-frame filtering;
 // harvest and catch pops hop at a fixed whole-pixel size (24 art px) instead of a fractional ctx.scale().
+// W4-S3-01: rings snap out (impact_snap_out) as stepped pixel ellipses; plant, harvest, scythe, cast, catch, eat/soak,
+// craft and quest/goal each leave a restrained Three-Read mark, and reduced motion keeps one still glyph per verb.
 import { chapter, freeField } from './helpers.mjs';
 
 const standAbove = (t, x, y) => t.game('act', 'teleport', x, y - 1, 'down');
@@ -123,6 +125,113 @@ export const tests = [
       }, [f.x, f.y]);
       t.expect(sizes.length && sizes.every((p) => p.w === sizes[0].w && p.h === sizes[0].h && p.w <= 24 && p.h <= 24 && Number.isInteger(p.x) && Number.isInteger(p.y)), `the pop keeps one size within 24x24 on whole pixels (${JSON.stringify(sizes.map((p) => [p.w, p.h, p.x, p.y]))})`);
       t.expect(sizes.some((p) => p.y !== sizes[0].y), 'and it still hops');
+    },
+  },
+  {
+    name: 'W4-S3-01 rings snap out as stepped pixel ellipses; every verb leaves its Three-Read mark',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 1);
+      await t.game('setState', { energy: 60 });
+      // 1. A water ring: a 12% seed, ~85% of its radius by 35% of its life, then a slow settle (never linear).
+      const ring = await t.page.evaluate(() => {
+        const sc = window.__vovScene, out = [];
+        sc.clearFx(); sc.addFx('water', 10, 18);
+        for (let i = 0; i < 24 && sc.activeParticleCount(); i++) { sc.R.lastRing = null; window.__game.act('clock', 3e6 + i * 1000 / 60); window.__game.act('render'); if (sc.R.lastRing) out.push(sc.R.lastRing); }
+        window.__game.act('clock', null);
+        return { out, max: Math.round(sc.R.u * 0.6) };
+      });
+      const at = (lo, hi) => ring.out.find((r) => r.t >= lo && r.t <= hi);
+      t.expect(ring.out.length >= 10 && ring.out[0].rx <= ring.max * 0.4, `the ring starts small (${ring.out[0] && ring.out[0].rx} of ${ring.max})`);
+      t.expect(at(0.3, 0.4) && at(0.3, 0.4).rx >= ring.max * 0.78, `it has snapped out to ~85% by 35% of its life (${JSON.stringify(at(0.3, 0.4))})`);
+      t.expect(ring.out.every((r, i) => !i || r.rx >= ring.out[i - 1].rx) && ring.out.every((r) => r.ry >= 1), 'then it settles outward as a closed ellipse');
+      const lin = at(0.3, 0.4);
+      t.expect(lin.rx > Math.round(ring.max * (0.25 + lin.t * 0.75)), 'faster than a linear ring at the same point');
+
+      // 2. Verbs: plant puff, harvest star + leaves, scythe crescent + clips, cast ring + droplets, catch plume.
+      const parts = () => t.page.evaluate(() => window.__vovScene.R.particles.map((p) => ({ g: p.g || null, ring: !!p.ring, col: p.col, x: p.x, y: p.y, drop: !!p.drop, dust: !!p.dust, tier: p.tier, vx: p.vx, vy: p.vy })));
+      const clear = () => t.page.evaluate(() => window.__vovScene.clearFx());
+      const [f] = await freeField(t);
+      await standAbove(t, f.x, f.y);
+      await t.game('act', 'select', 0);
+      await useTick(t);
+      await t.game('step', 20);
+      const seed = (await t.state()).inv.find((i) => /^seed:/.test(i.id));
+      await t.game('act', 'selectItem', seed.id);
+      await clear();
+      await useTick(t);
+      await t.game('step', 3);
+      let p = await parts();
+      t.expect(p.some((q) => q.ring && q.col === '#c8a87a') && p.some((q) => q.dust), `planting puffs soil on its contact tick (${p.length} particles)`);
+      await t.page.evaluate(([x, y]) => { window.__vovApp.gm.S.crops[x + ',' + y].age = 99; }, [f.x, f.y]);
+      await clear();
+      await useTick(t);
+      p = await parts();
+      t.expect(p.some((q) => q.g === 'star' && q.col === '#f4c542' && Math.abs(q.x - f.x - 0.5) < 0.01) && p.filter((q) => !q.g && !q.ring).length >= 3, 'a harvest bursts a gold star and leaves over the crop');
+      await t.game('step', 20);
+
+      const tuft = await t.page.evaluate(() => {
+        const S = window.__vovApp.gm.S;
+        for (const [k, o] of Object.entries(S.objs)) { if (o.t !== 'tuft') continue; const [x, y] = k.split(',').map(Number); if (window.__game.act('blocked', x, y - 1) === false) return { x, y }; }
+        return null;
+      });
+      await t.game('act', 'fill', [['scythe', 1]]);
+      await t.game('act', 'selectItem', 'scythe');
+      await standAbove(t, tuft.x, tuft.y);
+      await clear();
+      await useTick(t);
+      await t.game('step', 3);
+      p = await parts();
+      t.expect(p.some((q) => q.g === 'cres') && p.filter((q) => !q.g).length >= 3, 'the scythe sweeps a crescent and clips the grass');
+      await t.game('step', 20);
+
+      await t.game('act', 'fill', [['rod', 1]]);
+      await t.game('act', 'selectItem', 'rod');
+      await t.game('act', 'teleport', 21, 18, 'right');
+      await clear();
+      await useTick(t);
+      await t.game('step', 9);
+      const fish = (await t.state()).fishing;
+      p = await parts();
+      t.expect(fish && p.some((q) => q.ring && q.col === '#d8f0ff' && Math.abs(q.x - fish.x - 0.5) < 0.01) && p.some((q) => q.drop), 'the cast lands with a water ring and droplets at the bobber');
+      await t.page.evaluate(() => { const f = window.__vovApp.gm.S.fishing; f.empty = false; f.biteAt = f.t + 1; });
+      await t.game('step', 3);
+      await clear();
+      await useTick(t);
+      p = await parts();
+      t.expect(p.filter((q) => q.drop).length >= 5 && p.some((q) => q.ring), `the catch throws a droplet plume (${p.filter((q) => q.drop).length} drops)`);
+      await t.shot('w3b11-catch');
+      await t.game('step', 20);
+
+      // 3. Restore, craft and goals: a rising green '+', a glint and a Tier-3 burst over the player.
+      await t.game('act', 'fill', [['blackberry', 1]]);
+      await clear();
+      await t.game('act', 'eat', 'blackberry');
+      const me = await t.state();
+      p = await parts();
+      t.expect(p.some((q) => q.g === 'plus' && q.col === '#7ee88a' && q.vy < 0 && q.y < me.player.y - 1), 'eating floats a green + over the player');
+      await clear();
+      await t.page.evaluate(() => { const gm = window.__vovApp.gm; gm.events.push({ type: 'sound', id: 'craft' }, { type: 'sound', id: 'quest' }); window.__game.act('render'); });
+      p = await parts();
+      t.expect(p.some((q) => q.g === 'star' && q.col === '#fff8d0'), 'a craft glints');
+      t.expect(p.filter((q) => q.tier === 3).length >= 8, `a finished quest bursts Tier-3 stars (${p.filter((q) => q.tier === 3).length})`);
+      await t.page.evaluate(() => window.__game.act('render'));
+      await t.shot('w3b11-burst');
+    },
+  },
+  {
+    name: 'W4-S3-01 reduced motion: each verb keeps one still confirmation mark',
+    viewports: ['desktop'],
+    reducedMotion: true,
+    async run(t) {
+      await chapter(t, 1);
+      await t.game('setState', { energy: 40 });
+      await t.game('act', 'fill', [['blackberry', 1]]);
+      await t.page.evaluate(() => window.__vovScene.clearFx());
+      await t.game('act', 'eat', 'blackberry');
+      await t.page.evaluate(() => { window.__vovApp.gm.events.push({ type: 'sound', id: 'quest' }, { type: 'sound', id: 'swish' }); window.__game.act('render'); });
+      const p = await t.page.evaluate(() => window.__vovScene.R.particles.map((q) => ({ g: q.g, vx: q.vx, vy: q.vy })));
+      t.expect(p.length === 2 && p.every((q) => q.g && q.vx === 0 && q.vy === 0), `one still glyph per verb (the eat '+', the scythe crescent), no quest burst, nothing flies (${JSON.stringify(p)})`);
     },
   },
 ];

@@ -278,7 +278,7 @@ export function clearFx() { for (const p of R.particles.splice(0)) if (p.tier) F
 // 160 slots made once: 96 Tier-1 ambient (steam, smoke, mist), 48 Tier-2 action, 16 Tier-3 climax. R.particles lists
 // the live ones; a dead one is swap-removed and its slot goes back to the free list, so no frame allocates or filters.
 const CAP = [0, 96, 48, 16], FREE = Array.from({ length: 160 }, () => ({})), LIVE = [0, 0, 0, 0];
-const BLANK = { vx: 0, vy: 0, max: 0, col: '', s: 0, ring: 0, steam: 0, smoke: 0, dust: 0, heart: 0, spark: 0, round: 0, ground: 0 };
+const BLANK = { vx: 0, vy: 0, max: 0, col: '', s: 0, ring: 0, steam: 0, smoke: 0, dust: 0, heart: 0, spark: 0, round: 0, ground: 0, g: 0, drop: 0, w2: 0 };
 function spawn(tier, o) {
   if (LIVE[tier] >= CAP[tier] || !FREE.length) return null;
   const p = Object.assign(FREE.pop(), BLANK, o);
@@ -336,7 +336,8 @@ function popIcon(item, u) {
 export function addFx(kind, x, y, delay = 0) {
   if (delay > 0) { (R.fxQueue || (R.fxQueue = [])).push({ kind, x, y, at: R.tnow + delay }); return; }
   const cx = x + 0.5, cy = y + 0.62;
-  if (kind === 'water' || kind === 'dirt') spawn(2, { ring: true, x: cx, y: cy, vx: 0, vy: 0, life: 22, max: 22, col: kind === 'water' ? '#d8f0ff' : '#c8a87a' });
+  if (VFX[kind]) return verbFx(kind, cx, cy);
+  if (kind === 'water' || kind === 'dirt') spawn(2, { ring: true, w2: kind === 'water', x: cx, y: cy, vx: 0, vy: 0, life: 22, max: 22, col: kind === 'water' ? '#d8f0ff' : '#c8a87a' });
   if (R.reduced) return;
   const spec = { dirt: [['#6a4a2e', '#8a6a48', '#4a3422'], 9, 0.07, 0.065], water: [['#bfe4fa', '#8cc8ec', '#ffffff'], 10, 0.05, 0.07], chip: [['#d8b07a', '#a87a48', '#f0d8a8'], 8, 0.08, 0.07], spark: [['#ffffff', '#ffe6a0', '#c8c4ba'], 9, 0.06, 0.09] }[kind] || [['#fff'], 6, 0.06, 0.06];
   const [cols, n, s, v] = spec;
@@ -346,6 +347,34 @@ export function addFx(kind, x, y, delay = 0) {
   }
   if (kind === 'dirt') for (let i = 0; i < (PX.on ? 5 : 3); i++) spawn(2, { x: cx + (Math.random() - 0.5) * (PX.on ? 0.7 : 0.4), y: cy + (PX.on ? (Math.random() - 0.5) * 0.3 : 0), vx: (Math.random() - 0.5) * (PX.on ? 0.016 : 0.01), vy: PX.on ? -0.004 - Math.random() * 0.006 : -0.006, life: PX.on ? 54 : 40, max: PX.on ? 54 : 40, col: i % 2 ? '#c8a87a' : '#b89870', s: PX.on ? 0.15 : 0.22, dust: true });
 }
+// W4-S3-01 Three-Read verb FX: a primary glyph or ring (all that reduced motion keeps of a verb, held still), then a few restrained
+// secondary bits. [primary glyph or 'ring', its colour, secondary count, their colours, their kind]
+const VFX = {
+  sweep: ['cres', '#f0f4dc', 4, ['#7ab84a', '#5a9a3a', '#a8d070'], 'chip'],
+  leaf: ['star', '#f4c542', 4, ['#6ab04a', '#8ac858', '#4a8a32'], 'chip'],
+  plant: ['ring', '#c8a87a', 3, ['#b89870', '#c8a87a'], 'dust'],
+  cast: ['ring', '#d8f0ff', 3, ['#58e0ff', '#d8f0ff'], 'drop'],
+  catch: ['ring', '#d8f0ff', 6, ['#58e0ff', '#d8f0ff', '#ffffff'], 'drop'],
+  plus: ['plus', '#7ee88a', 1, ['#7ee88a'], 'plus'],
+  glint: ['star', '#fff8d0', 0],
+  burst: ['star', '#f4c542', 8, ['#f4c542', '#fff8d0'], 'star'],
+};
+// The restore, the glint and the goal burst (Tier 3) rise over the player's head; the rest sit on the tile.
+const OVER_HEAD = { plus: 1, glint: 1, burst: 1 };
+function verbFx(kind, cx, cy) {
+  const [g, col, n, cols, sk] = VFX[kind], t = kind === 'burst' ? 3 : 2, y = OVER_HEAD[kind] ? cy - 1.9 : cy - 0.35;
+  // reduced motion keeps no climax burst: the quest toast and its sound confirm it
+  if (R.reduced && t === 3) return;
+  spawn(t, g === 'ring' ? { ring: 1, w2: col === '#d8f0ff', x: cx, y: cy, life: 20, col } : { g, x: cx, y, life: 30, col, vy: g === 'plus' && !R.reduced ? -0.01 : 0 });
+  if (R.reduced) return;
+  for (let i = 0; i < n; i++) {
+    const a = sk === 'star' ? i / n * 6.283 : -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = (sk === 'drop' ? 0.08 : 0.05) * (0.6 + Math.random() * 0.6), c = cols[i % cols.length];
+    spawn(t, sk === 'dust' ? { dust: 1, x: cx + (Math.random() - 0.5) * 0.5, y: cy, vx: (Math.random() - 0.5) * 0.01, vy: -0.005, life: 30, col: c, s: 0.12 }
+      : sk === 'plus' || sk === 'star' ? { g: sk, x: cx + (sk === 'plus' ? 0.3 : 0), y, vx: sk === 'star' ? Math.cos(a) * v : 0, vy: sk === 'star' ? Math.sin(a) * v : -0.014, life: 26 + i * 4, col: c }
+        : { x: cx, y: cy - 0.1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 24 + Math.random() * 10, col: c, s: 0.05 + Math.random() * 0.03, drop: sk === 'drop', round: sk === 'drop', ground: cy + 0.1 + Math.random() * 0.2 });
+  }
+}
+export const fxOverHead = (k) => !!OVER_HEAD[k];
 // Hearts rising over a neighbour whose friendship just grew.
 export function addHearts(x, y) {
   const n = R.reduced ? 1 : 5;
@@ -1798,6 +1827,18 @@ function steamFor(gm, sx0, sy0, sx1, sy1, dt) {
     if (Math.random() < 0.012 * dt) add(22 + Math.random() * 2, y + Math.random(), 0.35, 170, -0.006);
   }
 }
+// impact_snap_out (G07-P04): a 12% seed, a cubic snap to ~85% of the radius by 35% of the life, then a slow settle.
+const snapOut = (t) => 0.12 + 0.88 * (1 - (1 - Math.min(1, t / 0.8)) ** 3);
+// A stepped 1-px ellipse outline: every column and row plots its rim pixel, so the ring closes.
+function pxRing(ctx, X, Y, rx, ry) {
+  for (let i = -rx; i <= rx; i++) { const h = Math.round(ry * Math.sqrt(1 - (i / rx) ** 2)); ctx.fillRect(X + i, Y - h, 1, 1); ctx.fillRect(X + i, Y + h, 1, 1); }
+  for (let j = -ry; j <= ry; j++) { const w = Math.round(rx * Math.sqrt(1 - (j / ry) ** 2)); ctx.fillRect(X - w, Y + j, 1, 1); ctx.fillRect(X + w, Y + j, 1, 1); }
+}
+// Dark-outlined pixel glyphs of the five-shape grammar: restore '+', opportunity star, the scythe's two crescent frames.
+const GLYPH = { plus: ['..#..', '..#..', '##W##', '..#..', '..#..'], star: ['..#..', '.###.', '##W##', '.###.', '..#..'], cres: ['..#####..', '.#.....#.', '#.......#'], cres2: ['.........', '.##...##.', '#.......#'] };
+const glyph = (name, col) => cached(`glyph|${name}|${col}`, GLYPH[name][0].length + 2, GLYPH[name].length + 2, (g) => {
+  for (const ink of ['#1a1612', col]) GLYPH[name].forEach((row, y) => [...row].forEach((c, x) => { if (c === '.') return; g.fillStyle = ink === col && c === 'W' ? '#fff8e0' : ink; if (ink === col) g.fillRect(x + 1, y + 1, 1, 1); else g.fillRect(x, y, 3, 3); }));
+});
 function drawParticles(ctx, u, dt) {
   const pf = puff(), P = R.particles;
   for (let i = 0; i < P.length;) {
@@ -1805,6 +1846,13 @@ function drawParticles(ctx, u, dt) {
     if ((p.life -= dt) <= 0) { P[i] = P[P.length - 1]; P.pop(); if (p.tier) { LIVE[p.tier]--; FREE.push(p); } continue; }
     i++;
     p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.g) {
+      const c = glyph(p.g === 'cres' && p.life < p.max / 2 ? 'cres2' : p.g, p.col), q = Math.max(1, Math.round(u / 32));
+      if (p.g === 'star') { p.vx *= 0.92 ** dt; p.vy *= 0.92 ** dt; }
+      ctx.globalAlpha = Math.min(1, p.life / 8); ctx.drawImage(c, Math.round(p.x * u - c.width * q / 2), Math.round(p.y * u - c.height * q / 2), c.width * q, c.height * q);
+      R.lastGlyph = p.g;
+      continue;
+    }
     if (PX.on && drawPxParticle(ctx, p, u, dt)) continue;
     if (p.steam) {
       const t = 1 - p.life / p.max; // 0 → 1 over the puff's life
@@ -1812,9 +1860,9 @@ function drawParticles(ctx, u, dt) {
       p.vx += (Math.random() - 0.5) * 0.0006 * dt;
       ctx.globalAlpha = a; ctx.drawImage(pf, p.x * u - r, p.y * u - r, r * 2, r * 2);
     } else if (p.ring) {
-      const t = 1 - p.life / p.max;
-      ctx.globalAlpha = (1 - t) * 0.8; ctx.strokeStyle = p.col; ctx.lineWidth = Math.max(1, u * 0.04 * (1 - t));
-      ctx.beginPath(); ctx.ellipse(p.x * u, p.y * u, u * (0.15 + t * 0.45), u * (0.06 + t * 0.18), 0, 0, 7); ctx.stroke();
+      const t = 1 - p.life / p.max, e = snapOut(t);
+      ctx.globalAlpha = (1 - t * t) * 0.8; ctx.strokeStyle = p.col; ctx.lineWidth = Math.max(1, u * 0.04 * (1 - t));
+      ctx.beginPath(); ctx.ellipse(p.x * u, p.y * u, u * 0.6 * e, u * 0.24 * e, 0, 0, 7); ctx.stroke();
     } else if (p.dust) {
       const t = 1 - p.life / p.max, r = p.s * u * (0.6 + t * 1.4);
       ctx.globalAlpha = (1 - t) * 0.35; ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x * u, p.y * u, r, 0, 7); ctx.fill();
@@ -1844,9 +1892,11 @@ function drawPxParticle(ctx, p, u, dt) {
     p.vx += (Math.random() - 0.5) * 0.0006 * dt;
     ctx.globalAlpha = a; const c = pxLight(r, r, p.smoke ? '#8e8c86' : '#ffffff', 3); ctx.drawImage(c, X - r, Y - r);
   } else if (p.ring) {
-    const t = 1 - p.life / p.max, r = Math.round(u * (0.15 + t * 0.45));
-    ctx.globalAlpha = (1 - t) * 0.8; ctx.fillStyle = p.col;
-    ctx.fillRect(X - r, Y, 2, 1); ctx.fillRect(X + r - 1, Y, 2, 1); ctx.fillRect(X - (r >> 1), Y - 1, r, 1); ctx.fillRect(X - (r >> 1), Y + 1, r, 1);
+    // stepped pixel ellipses, snapping out; water adds a cyan inner ring
+    const t = 1 - p.life / p.max, rx = Math.max(2, Math.round(u * 0.6 * snapOut(t))), ry = Math.max(1, Math.round(rx * 0.4));
+    ctx.globalAlpha = (1 - t * t) * 0.85; ctx.fillStyle = p.col; pxRing(ctx, X, Y, rx, ry);
+    R.lastRing = { rx, ry, t };
+    if (p.w2 && rx > 5) { ctx.fillStyle = '#58e0ff'; pxRing(ctx, X, Y, Math.round(rx * 0.55), Math.max(1, Math.round(ry * 0.55))); }
   } else if (p.dust) { // an opaque puff that thins out through ordered-dither steps (no translucent smear)
     const t = 1 - p.life / p.max, r = Math.max(1, Math.round(p.s * u * (0.6 + t * 1.4))), lvl = t < 0.3 ? 0 : t < 0.65 ? 1 : 2;
     const c = cached(`pxdust|${r}|${lvl}|${p.col}`, r * 2, r * 2, (g) => { // a round puff, a little wider than tall
@@ -1866,7 +1916,7 @@ function drawPxParticle(ctx, p, u, dt) {
     p.vy += 0.0055 * dt;
     if (p.ground && p.y > p.ground && p.vy > 0) { p.y = p.ground; p.vy *= -0.35; p.vx *= 0.6; }
     const sz = Math.max(1, Math.round(p.s * u * (p.spark ? 0.8 : 0.6)));
-    ctx.globalAlpha = Math.min(1, p.life / 10); ctx.fillStyle = p.col; ctx.fillRect(X, Y, sz, sz);
+    ctx.globalAlpha = Math.min(1, p.life / 10); ctx.fillStyle = p.col; ctx.fillRect(X, Y, sz, p.drop ? sz * 3 : sz);
   }
   return true;
 }

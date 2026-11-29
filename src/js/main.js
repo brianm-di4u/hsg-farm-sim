@@ -424,10 +424,10 @@ function drainEvents() {
   for (const e of evs) {
     switch (e.type) {
       case 'toast': ui.toast(e.text, e.kind); break;
-      case 'sound': play(e.id === 'nope' && app.ui.modal ? 'ui_refuse' : e.id, e.arg); break;
-      case 'pop': scene.addPop(e.x, e.y, e.item, e.n, e.to); break;
+      case 'sound': cue(e.id === 'nope' && app.ui.modal ? 'ui_refuse' : e.id, e.arg); break;
+      case 'pop': scene.addPop(e.x, e.y, e.item, e.n, e.to); scene.addFx(e.to ? 'catch' : 'leaf', e.x, e.y); break;
       case 'card': queueModal(() => openModal('card', { kicker: 'History', title: e.title, facts: e.facts })); break;
-      case 'goals': play('goals'); ui.toast(e.ch === 6 ? 'Every goal is done! Sleep to finish the story.' : 'All five goals done! Go to bed to turn the era.', 'quest'); break;
+      case 'goals': cue('goals'); ui.toast(e.ch === 6 ? 'Every goal is done! Sleep to finish the story.' : 'All five goals done! Go to bed to turn the era.', 'quest'); break;
       case 'slept': {
         const sum = e.summary;
         scene.clearFx();
@@ -517,10 +517,20 @@ function enterAct(gm, st, snap, now, e0, defer = 0) {
   if (defer) app.next = { st, snap, t0 };
   else { app.next = null; sim.animStart(gm, st, snap); scene.R.useT = now; scene.R.useBeat = P.imp * scene.TICK_MS; }
   const evs = gm.events.splice(e0);
-  for (const e of evs) if (e.type === 'sound' && e.id !== 'nope') app.sfx.push({ id: e.id, arg: e.arg, at: t0 + P.imp }); else gm.events.push(e);
+  for (const e of evs) if (e.type === 'sound' && e.id !== 'nope') app.sfx.push({ id: e.id, arg: e.arg, at: t0 + P.imp, x: snap.targets[0][0], y: snap.targets[0][1] }); else gm.events.push(e);
   return P;
 }
-function flushSfx() { for (const s of app.sfx.splice(0)) play(s.id, s.arg); }
+function flushSfx() { for (const s of app.sfx.splice(0)) cue(s.id, s.arg, s.x, s.y); }
+// W4-S3-01: the world VFX a gameplay cue carries, landing with its sound on the contact tick: on the action's tile, or
+// over the player for a restore, a craft and a quest or goal.
+const CUE_FX = { swish: 'sweep', plant: 'plant', cast: 'cast', eat: 'plus', soak: 'plus', craft: 'glint', quest: 'burst', goals: 'burst' };
+function cue(id, arg, x, y) {
+  play(id, arg);
+  const k = CUE_FX[id], gm = app.gm;
+  if (!k || !gm) return;
+  const p = gm.S.player, t = scene.fxOverHead(k) ? { x: Math.floor(p.x), y: Math.floor(p.y - 0.1) } : x == null ? sim.target(gm) : { x, y };
+  scene.addFx(k, t.x, t.y);
+}
 // W4-S2-03: hit-stop, recoil and the refusal bump for an action's result (scene draws them; the sim never waits).
 function impactFeel(r, t, had, now, beat) {
   const S = app.gm.S, kick = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[S.player.face];
@@ -568,7 +578,7 @@ function tickOnce() {
   const walking = !!gm.S.autoPath;
   sim.tick(gm, { mx, my });
   if (app.next && A.tick >= app.next.t0) { const n = app.next; app.next = null; sim.animStart(gm, n.st, n.snap); scene.R.useT = scene.animNow(gm); scene.R.useBeat = A.imp * scene.TICK_MS; }
-  while (app.sfx.length && app.sfx[0].at <= A.tick) { const s = app.sfx.shift(); play(s.id, s.arg); }
+  while (app.sfx.length && app.sfx[0].at <= A.tick) { const s = app.sfx.shift(); cue(s.id, s.arg, s.x, s.y); }
   // W4-S5-04: a soft footstep on each stride contact (walk frames 0 and 3: every 14 ticks, 20 when fatigued).
   const pl = gm.S.player;
   if (pl.moving && /WALK$/.test(A.st) && pl.walk % (A.st === 'FATIGUED_WALK' ? 20 : 14) === 0) play(sim.stepSurface(gm));
