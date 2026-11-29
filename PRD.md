@@ -86,7 +86,7 @@ Fact ids refer to `data/facts.json` (audited bank). Characters are fictional; al
 - **Cast:** Corinna Bell (boardinghouse), Amos Thorne (stage driver), Lucius Greer (druggist and would-be
   bottler).
 - **Goals:** Grist for the mill (10 cornmeal to Corinna); Shingles for Valley Street (20 shingles to
-  Amos); A milk cow (collect 10 milk); Cold water (6 cold jugs to Lucius); Earn $3,000 this chapter.
+  Amos); A milk cow (collect 10 milk); Cold water (6 cold jugs to Lucius); Earn $4,000 this chapter.
 - **Closing card:** hs-0011, hs-0058, hs-0016, and the 1860 enslaved-labor census line (HT, card text
   with source).
 
@@ -107,7 +107,7 @@ Fact ids refer to `data/facts.json` (audited bank). Characters are fictional; al
 - **Cast:** Ora Fenwick (tourist court), Sal Romano (croupier, out at night), June Talley (radio).
 - **Goals:** The lake fills (3 largemouth bass); Tourist-court supper (6 goat milk + 6 sweet potatoes);
   Farm report (a basket of 4 different crops to June); Late supper (8 peppers to Sal after 20:00);
-  Earn $3,000 this chapter.
+  Earn $12,000 this chapter.
 - **Closing card:** hs-0038, hs-0035, hs-0308, hs-0311.
 
 ### Chapter 5 — Mid-Century (1955) · `motor-hotel`
@@ -126,7 +126,7 @@ Fact ids refer to `data/facts.json` (audited bank). Characters are fictional; al
 - **Crops:** heirloom tomatoes, hops, wheat, blueberries, tulips. **Livestock:** hens. **Tool:** drip line.
 - **Cast:** Priya Natarajan (brewer), Marcus Bell (market manager), Jo Tanaka (tub-race captain).
 - **Goals:** Thermal brew (10 hops + 10 wheat); Market day (20 produce to Marcus); Running of the Tubs
-  (craft the race tub for Jo); Restoration fund (donate $2,000); Good neighbors (3 hearts with two people).
+  (craft the race tub for Jo); Restoration fund (donate $22,000); Good neighbors (3 hearts with two people).
 - **Closing card (finale):** hs-0051, hs-0148, hs-0145, hs-0512; then credits and free play.
 
 **Cross-chapter:** spring facts at the hot pool (hs-0147, hs-0146, hs-0156, hs-0151, hs-0157); the
