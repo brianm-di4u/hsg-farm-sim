@@ -41,8 +41,13 @@ export const tests = [
         await t.game('step', 14);
         s = await t.state();
         t.equal(nudges(s), before, `Ch ${ch}: no nudge before 23:00`);
-        // the 15th tick turns the clock to 23:00
-        await t.game('step', 1);
+        // The 15th tick turns the clock to 23:00. The step and a hold on the nudge's 2.8 s dismiss timer run in one
+        // page call, so a slow shared machine can't let the toast leave before the DOM checks and the screenshot.
+        await t.page.evaluate(() => {
+          window.__game.step(1);
+          const n = [...document.querySelectorAll('#toasts .toast')].find((e) => /23:00/.test(e.textContent));
+          if (n) clearTimeout(n._t);
+        });
         s = await t.state();
         t.equal(s.clock, '23:00', `Ch ${ch}: the clock reads 23:00`);
         t.equal(nudges(s), before + 1, `Ch ${ch}: exactly one bedtime nudge at 23:00`);
