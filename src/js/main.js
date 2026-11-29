@@ -5,7 +5,7 @@ import { hash } from './sim/rng.js';
 import * as save from './sim/save.js';
 import * as scene from './render/scene.js';
 import * as ui from './ui.js';
-import { play, ERA_STING_S, setEra, unlock, setVolume, setAmbience, setAmbVol, setModalDuck, ambienceState, suspend as suspendAudio, resume as resumeAudio, contextState as audioContextState, audioState, audioList, audioRender } from './audio.js';
+import { play, ERA_STING_S, setEra, unlock, setVolume, setAmbience, ambSpots, setAmbVol, setModalDuck, ambienceState, suspend as suspendAudio, resume as resumeAudio, contextState as audioContextState, audioState, audioList, audioRender } from './audio.js';
 import { artCacheSize, clearArt } from './render/art.js';
 import { FONT_FAMILIES, PIXEL_FONT_LOADS, UI_THEME } from './render/palette.js';
 import { ART, want, allNames } from './render/assets.js';
@@ -816,10 +816,36 @@ function frame(now) {
   app.frameMax = Math.max(app.frameMax || 0, ms);
 }
 // W4-S5-05: the ambience bed follows the chapter, the weather and the night, and ducks under any modal or the era wipe.
+// W4-S5-01: the place underfoot picks channel A's place bed, and the clock, season, weather and nearby sources pick the
+// sparse spots (birds 06:00-11:00 on dry days, summer and fall crickets after 20:00, the Ch 1 campfires within 4 tiles,
+// the Ch 4 RADIO and CLUB within 5, steam, the mill, the lake and the Row's bells). Fishing keeps only the outdoors.
 function syncAmbience() {
-  const S = app.ui.scene === 'game' && app.gm && app.gm.S;
+  const gm = app.ui.scene === 'game' && app.gm, S = gm && gm.S;
   setModalDuck(!!app.ui.modal || !!app.fx.wipe);
-  setAmbience(S ? S.ch : 0, !S || S.weather === 'clear' ? (S && (S.time >= 1200 || S.time < 330) ? 'night' : 'day') : S.weather);
+  const place = S ? ambPlace(gm) : 'valley';
+  setAmbience(S ? S.ch : 0, !S || S.weather === 'clear' ? (S && (S.time >= 1200 || S.time < 330) ? 'night' : 'day') : S.weather, place);
+  ambSpots(S ? ambSpotKinds(gm, place) : []);
+}
+function ambPlace(gm) {
+  const { ch, player: { x, y } } = gm.S;
+  if (x >= 49 && x <= 59 && y >= 6 && y <= 21) return 'springs';
+  if (Math.hypot(x - 9, y - 3.5) <= 3) return 'cold';
+  if ((ch === 2 || ch === 3) && x >= 22 && x <= 31 && y >= 27 && y <= 34) return 'mill';
+  if (ch >= 4 && y >= 32) return 'lake';
+  return Math.abs(x - 23) <= 2.5 ? 'creek' : 'valley';
+}
+function ambSpotKinds(gm, place) {
+  const S = gm.S, { x, y } = S.player, wx = S.weather, dry = wx !== 'rain' && wx !== 'snow', sea = sim.season(S), out = [];
+  const near = (b, r) => Math.hypot(Math.max(b.x - x, 0, x - b.x - (b.w || 0)), Math.max(b.y - y, 0, y - b.y - (b.h || 0))) <= r;
+  if (wx === 'rain') out.push('drop');
+  if (S.time >= 1200) { if (dry && (sea === 'su' || sea === 'fa')) out.push('cricket'); }
+  else if (S.time < 660 && dry) out.push('bird');
+  if (S.ch === 1 && gm.world.lamps.some((l) => l.k === 'fire' && near(l, 4))) out.push('crackle');
+  if (place !== 'valley' && place !== 'creek') out.push({ springs: 'steam', mill: 'wood', lake: 'lap', cold: 'drop' }[place]);
+  if (S.fishing) return out.filter((k) => k !== 'wood');
+  if (S.ch === 4 && gm.world.buildings.some((b) => (b.id === 'radio' || b.id === 'club') && near(b, 5))) out.push('muffled');
+  if (S.ch === 3 && place === 'valley' && x >= 24 && x <= 50 && y >= 6 && y <= 28) out.push('bell');
+  return [...new Set(out)];
 }
 function frameBody(now) {
   if (app.hidden || document.hidden) { lastT = 0; acc = 0; return; }

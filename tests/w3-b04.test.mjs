@@ -100,4 +100,99 @@ export const tests = [
       t.expect(c.includes('finale') && !c.includes('era'), `the last turn plays the chronicle cadence (${c})`);
     },
   },
+  {
+    name: 'W4-S5-01 place beds crossfade channel A on the same source and render cleanly',
+    viewports: ['desktop'],
+    async run(t) {
+      const rows = [['ch1-farm-day', 'creek'], ['ch1-farm-day', 'springs'], ['ch1-farm-day', 'cold'], ['ch2-mill-day', 'mill'], ['ch6-lake-day', 'lake']];
+      for (const [sc, place] of rows) {
+        const a = await t.game('audioRender', sc, 4, true, { volume: 1, seed: 3 });
+        const b = await t.game('audioRender', sc, 4, true, { volume: 1, seed: 3, place });
+        const za = shape(a).bright, zb = shape(b).bright;
+        t.log(`${sc} + ${place}: ${a.rmsDb} -> ${b.rmsDb} dB rms, peak ${a.peak} -> ${b.peak}, brightness ${za.toFixed(4)} -> ${zb.toFixed(4)}`);
+        t.expect(b.built.place === place && b.built.continuousNoiseNodes === 2, `${place}: still 2 continuous sources (${b.built.continuousNoiseNodes})`);
+        t.expect(b.peak < 0.95 && b.clipped === 0, `${place} bed renders cleanly at Loud (peak ${b.peak})`);
+        t.expect(Math.abs(b.rmsDb - a.rmsDb) <= 6, `${place} bed sits within 6 dB of the chapter bed (${a.rmsDb} -> ${b.rmsDb})`);
+        t.expect(Math.abs(zb - za) / Math.max(za, zb) > 0.1, `${place} bed has its own colour (brightness ${za.toFixed(4)} -> ${zb.toFixed(4)})`);
+      }
+    },
+  },
+  {
+    name: 'W4-S5-01 the director follows place, clock, season and weather (dawn and night clocks), with sparse spots only',
+    viewports: ['desktop'],
+    async run(t) {
+      // Dawn, 06:20 on a clear spring day at the farm door: the valley bed, and birds.
+      await chapter(t, 1, { time: 380, day: 1, weather: 'clear' });
+      await t.page.mouse.click(5, 300);
+      await waitAmb(t, (a) => a.bed === 'ch1-farm-day' && a.sources === 2 && a.place === 'valley');
+      let a = await amb(t);
+      t.expect(a.spots.includes('bird') && !a.spots.includes('cricket'), `dawn clock 06:20: birds, no crickets (${a.spots})`);
+      await waitAmb(t, (a) => a.heard.includes('bird'), 12000);
+      t.equal((await amb(t)).sources, 2, 'a bird is a one-shot: still 2 continuous sources');
+      // Rain at dawn: drops, no birds.
+      a = await setS(t, { weather: 'rain' });
+      t.expect(a.spots.includes('drop') && !a.spots.includes('bird'), `rain at dawn: drops, no birds (${a.spots})`);
+      // Night, 21:00 on a summer day: crickets, no birds. A winter night is silent of crickets.
+      a = await setS(t, { weather: 'clear', time: 1260, day: 8 });
+      t.expect(a.spots.includes('cricket') && !a.spots.includes('bird'), `summer night clock 21:00: crickets, no birds (${a.spots})`);
+      await waitAmb(t, (a) => a.heard.includes('cricket'), 10000);
+      a = await setS(t, { day: 22 });
+      t.expect(!a.spots.includes('cricket') && !a.spots.includes('bird'), `winter night: no crickets (${a.spots})`);
+      a = await setS(t, { day: 15, time: 900 });
+      t.expect(!a.spots.includes('cricket') && !a.spots.includes('bird'), `fall afternoon 15:00: neither (${a.spots})`);
+
+      // Place beds: the creek by the bridge crossfades channel A over 1.0 s, never as a step.
+      a = await standAt(t, 24.5, 13.9);
+      t.equal(a.place, 'creek', 'the bridge over Gulpha Creek');
+      t.expect(a.pGain < 1, `the creek bed ramps in (first frame ${a.pGain})`);
+      await waitAmb(t, (a) => a.pGain >= 1.45);
+      a = await amb(t);
+      t.expect(a.now - a.pAt >= 0.9 && a.sources === 2, `the creek arrived over ${(a.now - a.pAt).toFixed(2)} s of audio time on the same 2 sources`);
+      a = await standAt(t, 52.5, 11.9);
+      t.expect(a.place === 'springs' && a.spots.includes('steam'), `the hot springs: steam (${a.place}, ${a.spots})`);
+      a = await standAt(t, 8.5, 4.9);
+      t.equal(a.place, 'cold', 'the Cold Spring');
+      a = await standAt(t, 4.5, 11.9);
+      t.equal(a.place, 'valley', 'back at the farm door, the valley bed');
+      t.expect(a.spots.includes('crackle'), `the homestead fire crackles by the farm door (${a.spots})`);
+      a = await standAt(t, 37.5, 14.9);
+      t.expect(a.place === 'valley' && !a.spots.includes('crackle'), `no fire in the middle of the trade road (${a.place}, ${a.spots})`);
+      // The Ch 1 trade-camp fire crackles within 4 tiles.
+      a = await standAt(t, 26.5, 23.4);
+      t.expect(a.spots.includes('crackle'), `the trade camp's fire crackles nearby (${a.spots})`);
+
+      // A modal or Ambience Off holds every spot.
+      await t.game('scene', 'inventory');
+      await waitAmb(t, (a) => a.duck && a.due === 0);
+      await t.page.keyboard.press('Escape');
+      await waitAmb(t, (a) => !a.duck && a.due > 0);
+
+      // Ch 2: the mill churns and knocks. Ch 6: the lake laps.
+      await chapter(t, 2, { time: 700 });
+      await t.game('act', 'goto', 'mill', 'up');
+      await waitAmb(t, (a) => a.bed === 'ch2-mill-day' && a.place === 'mill' && a.spots.includes('wood'));
+      await chapter(t, 6, { time: 700 });
+      await t.game('act', 'goto', 'lake', 'down');
+      await waitAmb(t, (a) => a.bed === 'ch6-lake-day' && a.place === 'lake' && a.spots.includes('lap'));
+
+      // Ch 4: the RADIO and CLUB breathe only within 5 tiles.
+      await chapter(t, 4, { time: 1260 });
+      const near = await t.page.evaluate(() => {
+        const b = window.__vovApp.gm.world.buildings.find((b) => b.id === 'radio');
+        return { x: b.x + b.w / 2, y: b.y + b.h + 2.9 };
+      });
+      a = await standAt(t, near.x, near.y);
+      t.expect(a.spots.includes('muffled'), `3 tiles below the RADIO: its breath (${a.spots})`);
+      a = await standAt(t, 4.5, 11.9);
+      t.expect(!a.spots.includes('muffled'), `at the farm door: none (${a.spots})`);
+
+      // Ambience Off: no bed, nothing scheduled.
+      await t.game('scene', 'settings');
+      await click(t, 'amb', '0');
+      await t.game('act', 'closeAll');
+      await waitAmb(t, (a) => a.sources === 0 && a.due === 0);
+      await t.game('scene', 'settings');
+      await click(t, 'amb', '0.5');
+    },
+  },
 ];

@@ -25,7 +25,9 @@ const A = {
   seq: 0,
   ambVol: 0.5,
   duck: false,
-  amb: { a: null, b: 'day' },
+  amb: { a: null, b: 'day', p: 'valley' },
+  spotKinds: [],
+  heard: [],
   era: 1,
 };
 export const audioState = A;
@@ -345,7 +347,7 @@ const SOUNDS = {
   ui_close: (g, t) => uiVoice(g, t, 'close'),
   ui_hotbar: (g, t, slot) => uiVoice(g, t, 'hotbar', slot),
   ui_refuse: (g, t) => uiVoice(g, t, 'refuse'),
-  bird: (g, t) => { tone(g, 2200, 0.08, 'sine', 0.05, 400, 0, t); tone(g, 2600, 0.1, 'sine', 0.05, -300, 0.12, t); },
+  bird: (g, t) => birdCall(g, t, 0.075, g.sfxBus),
   // W4-S5-04: soft surface footsteps (voice gain 0.08-0.11, about -22..-19 dB) and diegetic world-contact cues.
   step_grass: (g, t) => step(g, t, 1500, 0.6, 0.07, 0.09, 0, 1),
   step_grit: (g, t) => step(g, t, 3200, 0.9, 0.05, 0.1, 0, 0),
@@ -451,49 +453,32 @@ const AMBIENCE_SCENES = {
   'ch1-farm-day': {
     chA: { pink: true, type: 'lowpass', freq: 920, q: 0.7, gain: 0.30, pan: 0.24, lfo: { rate: 0.14, depth: 0.22 } },
     chB: { pink: true, type: 'lowpass', freq: 380, q: 0.6, gain: 0.22, pan: -0.22 },
-    spots: [
-      { kind: 'bird', every: [5.5, 10.5], gain: 0.10 },
-      { kind: 'crackle', every: [1.6, 3.2], gain: 0.08 },
-    ],
+    spots: ['bird', 'crackle'],
   },
   'ch2-mill-day': {
     chA: { pink: true, type: 'bandpass', freq: 620, q: 0.85, gain: 0.34, pan: 0.28, lfo: { rate: 0.85, depth: 0.30 } },
     chB: { pink: true, type: 'lowpass', freq: 400, q: 0.65, gain: 0.22, pan: -0.20 },
-    spots: [
-      { kind: 'wood', every: [3.8, 7.2], gain: 0.10 },
-      { kind: 'bird', every: [6.5, 12.0], gain: 0.08 },
-    ],
+    spots: ['wood', 'bird'],
   },
   'ch3-row-day': {
     chA: { pink: false, type: 'bandpass', freq: 1100, q: 0.8, gain: 0.22, pan: 0.26, lfo: { rate: 0.18, depth: 0.25 } },
     chB: { pink: true, type: 'lowpass', freq: 440, q: 0.65, gain: 0.24, pan: -0.24 },
-    spots: [
-      { kind: 'steam', every: [3.6, 7.0], gain: 0.11 },
-      { kind: 'bell', every: [9.5, 14.5], gain: 0.07 },
-    ],
+    spots: ['steam', 'bell'],
   },
   'ch4-town-night': {
     chA: { pink: true, type: 'lowpass', freq: 300, q: 0.7, gain: 0.26, pan: -0.25 },
     chB: { pink: true, type: 'lowpass', freq: 540, q: 0.7, gain: 0.20, pan: 0.25, lfo: { rate: 0.18, depth: 0.24 } },
-    spots: [
-      { kind: 'cricket', every: [2.0, 3.8], gain: 0.07 },
-      { kind: 'muffled', every: [18.0, 24.0], gain: 0.05 },
-    ],
+    spots: ['cricket', 'muffled'],
   },
   'ch5-farm-rain': {
     chA: { pink: true, type: 'bandpass', freq: 1150, q: 0.65, gain: 0.36, pan: -0.20 },
     chB: { pink: false, type: 'bandpass', freq: 2500, q: 1.0, gain: 0.16, pan: 0.22 },
-    spots: [
-      { kind: 'drop', every: [0.8, 2.0], gain: 0.09 },
-    ],
+    spots: ['drop'],
   },
   'ch6-lake-day': {
     chA: { pink: true, type: 'lowpass', freq: 680, q: 0.7, gain: 0.32, pan: 0.30, lfo: { rate: 0.16, depth: 0.32 } },
     chB: { pink: true, type: 'lowpass', freq: 420, q: 0.65, gain: 0.22, pan: -0.26 },
-    spots: [
-      { kind: 'bird', every: [5.5, 10.5], gain: 0.09 },
-      { kind: 'lap', every: [3.2, 6.0], gain: 0.10 },
-    ],
+    spots: ['bird', 'lap'],
   },
 };
 
@@ -501,12 +486,7 @@ function scheduleSpot(g, kind, t, gain, pan) {
   const dst = panDest(g, pan, g.ambBus);
   const rr = (a, b) => a + (b - a) * g.rng();
   switch (kind) {
-    case 'bird': {
-      const base = rr(2200, 3200);
-      tone(g, base, 0.07, 'sine', gain * 0.7, 360, 0, t, dst);
-      tone(g, base * 1.15, 0.09, 'sine', gain * 0.65, -280, 0.11, t, dst);
-      break;
-    }
+    case 'bird': birdCall(g, t, gain, dst); break;
     case 'crackle':
       noiseBurst(g, 0.035, gain, rr(2600, 4200), 0, t, { dest: dst, filterType: 'bandpass', q: 1.6, attack: 0.002 });
       break;
@@ -544,8 +524,15 @@ function scheduleSpot(g, kind, t, gain, pan) {
   }
 }
 
+// W4-S5-01: a two-note bird call; pitch, glide and gap each jitter +/-15% so no two calls share a contour.
+function birdCall(g, t, gain, dst) {
+  const j = () => 0.85 + g.rng() * 0.3, f = 2600 * j();
+  tone(g, f, 0.07, 'sine', gain * 0.7, 360 * j(), 0, t, dst);
+  tone(g, f * 1.15 * j(), 0.09, 'sine', gain * 0.65, -280 * j(), 0.11 * j(), t, dst);
+}
 // One continuous bed channel: a looping shared noise buffer through a filter, fading in from t over `fade` seconds.
-function bedVoice(g, ch, t, fade) {
+// Channel A also feeds a parallel band-pass (pf -> pg) from the same source: the place bed it crossfades into (W4-S5-01).
+function bedVoice(g, ch, t, fade, P) {
   const src = g.ctx.createBufferSource();
   src.buffer = ch.pink ? g.pinkNoise : g.whiteNoise;
   src.loop = true;
@@ -566,11 +553,19 @@ function bedVoice(g, ch, t, fade) {
     lg.connect(gn.gain);
     lfo.start(t);
   }
+  const cg = g.ctx.createGain();
   src.connect(flt);
-  flt.connect(gn);
+  flt.connect(cg);
+  cg.connect(gn);
+  let pf = null, pg = null;
+  if (P) {
+    pf = g.ctx.createBiquadFilter(); pf.type = 'bandpass'; pg = g.ctx.createGain();
+    [cg.gain.value, pf.frequency.value, pf.Q.value, pg.gain.value] = P;
+    src.connect(pf); pf.connect(pg); pg.connect(gn);
+  }
   gn.connect(panDest(g, ch.pan || 0, g.ambBus));
   src.start(t, g.rng() * (NOISE_SECS - 0.1));
-  return { src, flt, gn, lfo };
+  return { src, flt, cg, pf, pg, gn, lfo };
 }
 function fadeStop(v, t, d) {
   ramp(v.gn.gain, 0.0001, t, d);
@@ -583,13 +578,13 @@ function ramp(p, v, t, d = XF) {
   p.linearRampToValueAtTime(v, t + d);
 }
 
-function scheduleAmbience(g, sceneName, seconds) {
+function scheduleAmbience(g, sceneName, seconds, place) {
   const def = AMBIENCE_SCENES[sceneName];
   if (!def) return null;
   let continuousNoiseNodes = 0;
   for (const ch of [def.chA, def.chB]) {
     if (!ch) continue;
-    const v = bedVoice(g, ch, 0, 0.025);
+    const v = bedVoice(g, ch, 0, 0.025, ch === def.chA && PLACE[place]);
     v.gn.gain.setValueAtTime(ch.gain, Math.max(0.04, seconds - 0.03));
     v.gn.gain.linearRampToValueAtTime(0.0001, seconds);
     v.src.stop(seconds + 0.02);
@@ -597,14 +592,11 @@ function scheduleAmbience(g, sceneName, seconds) {
     continuousNoiseNodes++;
   }
   let spotCount = 0;
-  for (const sp of def.spots || []) {
-    let t = 0.25 + g.rng() * Math.min(2.5, sp.every[1] * 0.5);
-    let guard = 0;
-    while (t < seconds - 0.35 && guard++ < 200) {
-      const pan = (g.rng() * 2 - 1) * 0.32;
-      scheduleSpot(g, sp.kind, t, sp.gain, pan);
+  for (const k of def.spots) {
+    const [lo, hi, gain] = SPOT[k];
+    for (let t = 0.25 + g.rng() * Math.min(2.5, hi * 0.5); t < seconds - 0.35; t += lo + g.rng() * (hi - lo)) {
+      scheduleSpot(g, k, t, gain, (g.rng() * 2 - 1) * 0.32);
       spotCount++;
-      t += sp.every[0] + g.rng() * (sp.every[1] - sp.every[0]);
     }
   }
   return { continuousNoiseNodes, spotCount };
@@ -614,7 +606,17 @@ function scheduleAmbience(g, sceneName, seconds) {
 // Channel A is the chapter's place bed (Ch 5 borrows the Ch 1 farm bed: its preview scene is a rain day); channel B the
 // weather/time layer. Each channel is one looping noise source (CD-WF4-07). Weather and time morph channel B's filter
 // and level over XF (1.0 s); a chapter change fades the old pair out (0.45 s) before the new pair fades in (0.55 s), so
-// no more than 2 sources ever run. The director (W4-S5-01) adds place tracking and the spot scheduler on top.
+// no more than 2 sources ever run.
+// W4-S5-01 director: where the player stands crossfades channel A (over XF) between the chapter bed and a place bed on
+// the same source: [chapter-path gain, place band-pass Hz, Q, place-path gain]. The valley is the chapter bed alone.
+const PLACE = {
+  valley: [1, 900, 0.7, 0],
+  creek: [0.45, 1500, 0.7, 1.5], // Gulpha Creek's babble
+  springs: [0.4, 2700, 0.9, 1.3], // steam hiss off the tufa
+  cold: [0.5, 1900, 1.2, 1.4], // the Cold Spring trickle
+  lake: [0.5, 520, 0.6, 1.3], // Lake Hamilton's wash
+  mill: [0.45, 300, 1.3, 1.6], // the mill wheel's churn
+};
 const BED_A = [0, 'ch1-farm-day', 'ch2-mill-day', 'ch3-row-day', 'ch4-town-night', 'ch1-farm-day', 'ch6-lake-day'];
 const LAYER_B = {
   day: { freq: 320, q: 0.35, gain: 0.22 },
@@ -627,8 +629,10 @@ let bed = null;
 function applyBed() {
   if (!live) return;
   const g = live, t = g.ctx.currentTime, a = A.ambVol > 0 ? BED_A[A.amb.a] || null : null, L = LAYER_B[A.amb.b] || LAYER_B.day;
+  const P = PLACE[A.amb.p] || PLACE.valley;
   if (bed && bed.a === a) {
     if (bed.b !== A.amb.b) { bed.b = A.amb.b; bed.xfAt = t; ramp(bed.vb.flt.frequency, L.freq, t); ramp(bed.vb.flt.Q, L.q, t); ramp(bed.vb.gn.gain, L.gain, t); }
+    if (bed.p !== A.amb.p) { const v = bed.va; bed.p = A.amb.p; bed.pAt = t; [v.cg.gain, v.pf.frequency, v.pf.Q, v.pg.gain].forEach((q, i) => ramp(q, P[i], t)); }
     return;
   }
   let t1 = t;
@@ -636,13 +640,35 @@ function applyBed() {
   bed = null;
   if (!a) return;
   const def = AMBIENCE_SCENES[a];
-  bed = { a, b: A.amb.b, xfAt: t1, va: bedVoice(g, def.chA, t1, XF * 0.55), vb: bedVoice(g, { pink: true, type: 'bandpass', pan: def.chB.pan, ...L }, t1, XF * 0.55) };
+  bed = { a, b: A.amb.b, p: A.amb.p, xfAt: t1, pAt: t1, va: bedVoice(g, def.chA, t1, XF * 0.55, P), vb: bedVoice(g, { pink: true, type: 'bandpass', pan: def.chB.pan, ...L }, t1, XF * 0.55) };
 }
-// The chapter (0 = none: title) and the weather/time layer ('day', 'night', 'rain', 'snow', 'fog').
-export function setAmbience(ch, layer) {
-  if (A.amb.a === ch && A.amb.b === layer) return;
-  A.amb = { a: ch, b: layer };
+// The chapter (0 = none: title), the weather/time layer ('day', 'night', 'rain', 'snow', 'fog') and the place (PLACE).
+export function setAmbience(ch, layer, place = 'valley') {
+  if (A.amb.a === ch && A.amb.b === layer && A.amb.p === place) return;
+  A.amb = { a: ch, b: layer, p: place };
   applyBed();
+}
+// The sparse spot scheduler: one-shot nodes only, never a continuous one. `kinds` are the spots the director allows
+// now (main.js ambSpots); each keeps its own next-due time on the audio clock, re-drawn inside [min, max] s after it
+// fires. Nothing is scheduled without a bed, under a modal or the wipe, muted, suspended or with Ambience Off.
+// kind: [min s, max s, gain]. CD-WF4-06: the CLUB/RADIO breath ('muffled') waits >= 18 s, lasts 0.8 s under a 740 Hz LPF.
+const SPOT = { bird: [4.5, 10, 0.09], crackle: [1.6, 3.2, 0.08], cricket: [2, 3.8, 0.07], muffled: [18, 24, 0.05], wood: [3.8, 7.2, 0.1], steam: [3.6, 7, 0.1], lap: [3.2, 6, 0.1], bell: [9.5, 14.5, 0.07], drop: [0.8, 2, 0.09] };
+let due = {};
+export function ambSpots(kinds) {
+  A.spotKinds = kinds;
+  const g = live;
+  if (!g || !bed || A.duck || A.mute || A.suspended || g.ctx.state !== 'running') { due = {}; return; }
+  const t = g.ctx.currentTime;
+  for (const k in due) if (!kinds.includes(k)) delete due[k];
+  for (const k of kinds) {
+    const [lo, hi, gain] = SPOT[k];
+    if (due[k] == null) due[k] = t + lo * 0.4 + g.rng() * (hi - lo) * 0.5;
+    else if (t >= due[k]) {
+      scheduleSpot(g, k, t + 0.02, gain, (g.rng() * 2 - 1) * 0.32);
+      A.heard.push(k); if (A.heard.length > 12) A.heard.shift();
+      due[k] = t + lo + g.rng() * (hi - lo);
+    }
+  }
 }
 export function setAmbVol(v) {
   if (A.ambVol === v) return;
@@ -660,7 +686,7 @@ export function setModalDuck(on) {
   live.duckLp.frequency.setTargetAtTime(on ? DUCK_HZ : 20000, t, DUCK_TAU);
 }
 export function ambienceState() {
-  return { bed: bed ? bed.a : null, layer: bed ? bed.b : null, sources: bed ? 2 : 0, xf: XF, xfAt: bed ? bed.xfAt : null, now: live ? live.ctx.currentTime : null, bFreq: bed ? +bed.vb.flt.frequency.value.toFixed(1) : null, duck: A.duck, duckGain: live ? +live.duck.gain.value.toFixed(3) : null, duckHz: live ? Math.round(live.duckLp.frequency.value) : null, vol: A.ambVol };
+  return { bed: bed ? bed.a : null, layer: bed ? bed.b : null, sources: bed ? 2 : 0, xf: XF, xfAt: bed ? bed.xfAt : null, now: live ? live.ctx.currentTime : null, bFreq: bed ? +bed.vb.flt.frequency.value.toFixed(1) : null, duck: A.duck, duckGain: live ? +live.duck.gain.value.toFixed(3) : null, duckHz: live ? Math.round(live.duckLp.frequency.value) : null, vol: A.ambVol, place: bed ? bed.p : null, pAt: bed ? bed.pAt : null, pGain: bed ? +bed.va.pg.gain.value.toFixed(3) : null, spots: A.spotKinds.slice(), heard: A.heard.slice(), due: Object.keys(due).length };
 }
 
 // ---------- probe hooks: audioList() & 4-arg audioRender(name, seconds, wantWav, opts) ----------
@@ -754,7 +780,7 @@ export async function audioRender(name, seconds, wantWav = false, opts) {
   const g = createGraph(oc, { volume, mute: false, ambVol, seed, duck: !!O.duck });
 
   let ambInfo = null;
-  if (ambName) ambInfo = scheduleAmbience(g, ambName, dur);
+  if (ambName) ambInfo = scheduleAmbience(g, ambName, dur, O.place);
   cues.forEach((c, i) => {
     const at = c.at != null ? c.at : 0.02 + i * 0.015;
     if (at < dur - 0.02) SOUNDS[c.id](g, at, O.arg);
@@ -805,6 +831,7 @@ export async function audioRender(name, seconds, wantWav = false, opts) {
       ambVol,
       seed,
       duck: !!O.duck,
+      place: O.place || null,
       limiter: !!g.limiter,
       softClip: !!g.softClip,
       continuousNoiseNodes: ambInfo ? ambInfo.continuousNoiseNodes : 0,
