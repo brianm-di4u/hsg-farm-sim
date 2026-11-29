@@ -340,6 +340,19 @@ function playerFits(gm, x, y) {
   return !blocked(gm, Math.floor(x - PLAYER_HW), Math.floor(y - PLAYER_TOP)) && !blocked(gm, Math.floor(x + PLAYER_HW), Math.floor(y - PLAYER_TOP))
     && !blocked(gm, Math.floor(x - PLAYER_HW), Math.floor(y - 0.01)) && !blocked(gm, Math.floor(x + PLAYER_HW), Math.floor(y - 0.01));
 }
+// W4-S2-02 corner assist: a straight move snagged by one corner of the feet box (the other corner clear and the box
+// at most 0.24 tile over the edge) slides 0.045 tile per tick sideways around it.
+function cornerSlide(gm, x, y, nx, ny, alongY) {
+  const lo = alongY ? Math.floor(ny - PLAYER_TOP) : Math.floor(nx - PLAYER_HW), hi = alongY ? Math.floor(ny - 0.01) : Math.floor(nx + PLAYER_HW);
+  if (lo === hi) return 0;
+  const c = alongY ? ny : nx, pos = hi + (alongY ? PLAYER_TOP : PLAYER_HW) - c + 0.001, neg = c - (alongY ? 0.01 : -PLAYER_HW) - hi + 0.001;
+  for (const d of [pos, -neg]) {
+    if (Math.abs(d) > 0.24) continue;
+    const n = Math.sign(d) * Math.min(0.045, Math.abs(d));
+    if (alongY ? playerFits(gm, nx, ny + d) && playerFits(gm, x, y + n) : playerFits(gm, nx + d, ny) && playerFits(gm, x + n, y)) return n;
+  }
+  return 0;
+}
 function movePlayer(gm, input) {
   const S = gm.S, p = S.player;
   let mx = input.mx || 0, my = input.my || 0;
@@ -353,14 +366,20 @@ function movePlayer(gm, input) {
   }
   if (!mx && !my) { p.moving = false; return; }
   const len = Math.hypot(mx, my);
-  let sp = SPEED * (S.energy <= 15 ? 0.7 : 1);
+  let sp = SPEED * (S.energy <= 15 ? 0.7 : 1) * Math.min(1, len); // the touch pad's precision ring walks at 0.55x (W4-S2-02)
   if (S.autoPath) sp = Math.min(sp, Math.max(Math.abs((S.autoPath[0]?.x ?? 0) + 0.5 - p.x), Math.abs((S.autoPath[0]?.y ?? 0) + 0.9 - p.y), 0.02));
-  const vx = mx / len * sp, vy = my / len * sp;
-  if (Math.abs(mx) > Math.abs(my) + 0.01) p.face = mx > 0 ? 'right' : 'left';
-  else if (my) p.face = my > 0 ? 'down' : 'up';
-  else p.face = mx > 0 ? 'right' : 'left';
+  const vx = mx / len * sp, vy = my / len * sp, A = gm.anim;
+  // A diagonal's facing holds for 2 ticks after one of its keys lifts, so letting go of both never flips it.
+  if (A && mx && my) A.diagAt = A.tick;
+  if (!(A && !(mx && my) && A.tick - A.diagAt <= 2)) {
+    if (Math.abs(mx) > Math.abs(my) + 0.01) p.face = mx > 0 ? 'right' : 'left';
+    else if (my) p.face = my > 0 ? 'down' : 'up';
+    else p.face = mx > 0 ? 'right' : 'left';
+  }
   if (playerFits(gm, p.x + vx, p.y)) p.x += vx;
+  else if (vx && !vy) p.y += cornerSlide(gm, p.x, p.y, p.x + vx, p.y, 1);
   if (playerFits(gm, p.x, p.y + vy)) p.y += vy;
+  else if (vy && !vx) p.x += cornerSlide(gm, p.x, p.y, p.x, p.y + vy, 0);
   p.x = Math.max(0.3, Math.min(W - 0.3, p.x)); p.y = Math.max(1.2, Math.min(H - 0.01, p.y));
   p.moving = true; p.walk = (p.walk + 1) % 10000;
 }
