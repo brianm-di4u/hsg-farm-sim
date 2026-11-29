@@ -512,6 +512,18 @@ canvas.vmap { width: 100%; max-width: 540px; height: auto; aspect-ratio: 60 / 44
 .toast.bump { animation: t-bump calc(110ms * var(--dur-mult)) steps(1, end); }
 .toast.out { animation: t-out calc(120ms * var(--dur-mult)) var(--ease-out-crisp) forwards; }
 
+/* W5-S4-02: a screen's first open fades its backdrop in and settles the panel 8 px (a conversation 10 px) up in whole
+   2 px steps over 130 ms; input works throughout. ui.hide() leaves an inert copy (.screen.out) fading for 80 ms under
+   whatever opens next. In-place refreshes keep the same elements, so nothing replays. */
+@keyframes scr-in { from { opacity: 0; } }
+@keyframes scr-out { to { opacity: 0; } }
+@keyframes rise8 { from { translate: 0 8px; } }
+@keyframes rise10 { from { translate: 0 10px; } }
+.screen:not(.title) { animation: scr-in calc(var(--dur-panel) * var(--dur-mult)) var(--ease-out-crisp); }
+.screen:not(.title):not(.out) > .panel { animation: rise8 calc(var(--dur-panel) * var(--dur-mult)) steps(4); }
+.screen.dlg:not(.out) > .dialog { animation: rise10 calc(var(--dur-panel) * var(--dur-mult)) steps(5); }
+.screen.out { z-index: 19; pointer-events: none; animation: scr-out calc(80ms * var(--dur-mult)) var(--ease-out-crisp) forwards; }
+
 /* W5-S4-06: the reduced-motion bridge. main.js sets html.rm from the Motion setting (Follow system / Reduced) and
    html.motion-full for Full; the system rule covers the page before the script runs, unless Motion is Full. Every UI
    transition and animation stops (the .pad fade, the nameplate fade, presses, toasts, the screen beats): what they

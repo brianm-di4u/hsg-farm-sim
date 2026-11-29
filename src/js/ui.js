@@ -270,8 +270,10 @@ export function toast(text, kind = 'info') {
 const firstFocus = (s) => s.querySelector('[data-focus]') || s.querySelector('.tab.on') || s.querySelector('button.primary:not([disabled])') || s.querySelector('button:not([disabled]):not([data-act="close"])') || s.querySelector('button');
 // W5-S5-02: refresh() re-renders the open screen in place (W5-S4-02): its panel stays, and its scroll position and the
 // focused [data-act][data-arg] control survive (the first live control with the same data-act if that one is gone).
-let upd = false;
+let upd = false, busyTo = 0;
 export function refresh(fn) { upd = true; try { fn(); } finally { upd = false; } }
+// W5-S4-02: true while a screen's open settle or close fade plays (the test hook's isIdle() waits for it)
+export const busy = () => performance.now() < busyTo;
 export function show(html, cls = '') {
   const s = qs('#screen'), old = upd && !s.hidden && s.className === 'screen ' + cls && s.firstElementChild;
   if (old) {
@@ -290,6 +292,8 @@ export function show(html, cls = '') {
     (f || firstFocus(s))?.focus({ preventScroll: true });
     return;
   }
+  // W5-S4-02: a first open settles in (main.css, 130 ms, never blocking input); refresh() patches without it
+  if (cls !== 'title' && !rmOn()) busyTo = performance.now() + 160;
   s.className = 'screen ' + cls;
   s.innerHTML = html;
   s.hidden = false;
@@ -306,7 +310,21 @@ function dialogRole(s, cls) {
 }
 // W5-S5-02: Pack, Shop and Journal tabs are an ARIA tablist (main.js moves between them with the arrow keys).
 const tabBar = (act, cur, list) => `<div class="tabs" role="tablist">${list.map(([v, label]) => `<button class="tab ${cur === v ? 'on' : ''}" role="tab" aria-selected="${cur === v}" data-act="${act}" data-arg="${v}">${label}</button>`).join('')}</div>`;
-export function hide() { const s = qs('#screen'); s.hidden = true; s.innerHTML = ''; s.className = 'screen'; }
+// W5-S4-02: closing fades an inert copy (no ids, actions or roles) for 80 ms under whatever opens next; the real
+// screen closes at once.
+export function hide() {
+  const s = qs('#screen');
+  if (!s.hidden && s.className !== 'screen title' && !rmOn()) {
+    const g = s.cloneNode(true), sc = s.querySelectorAll('.panel, .list'), cv = s.querySelectorAll('canvas');
+    g.removeAttribute('id'); g.classList.add('out'); g.inert = true; g.setAttribute('aria-hidden', 'true');
+    for (const e of g.querySelectorAll('[id], [data-act], [role]')) { e.removeAttribute('id'); e.removeAttribute('data-act'); e.removeAttribute('role'); }
+    g.querySelectorAll('canvas').forEach((c, i) => { try { c.getContext('2d').drawImage(cv[i], 0, 0); } catch { /* an empty canvas */ } });
+    s.before(g);
+    g.querySelectorAll('.panel, .list').forEach((e, i) => { e.scrollTop = sc[i].scrollTop; });
+    busyTo = performance.now() + 100; setTimeout(() => g.remove(), 110);
+  }
+  s.hidden = true; s.innerHTML = ''; s.className = 'screen';
+}
 
 const closeBtn = '<button class="btn" data-act="close">Close <span class="kbd">Esc</span></button>';
 const head = (title, extra = '') => `<div class="row spread"><h2>${esc(title)}</h2><div class="row">${extra}${closeBtn}</div></div>`;

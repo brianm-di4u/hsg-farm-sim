@@ -205,4 +205,68 @@ export const tests = [
       t.equal(await t.page.evaluate(() => window.__outs), 0, 'removed without a fade');
     },
   },
+  {
+    name: 'W5-S4-02 screens settle in on first open, refresh in place without replaying, and close with an inert 80 ms copy',
+    async run(t) {
+      await chapter(t, 3);
+      const open = (sc) => t.page.evaluate((sc) => {
+        window.__game.scene(sc);
+        const s = document.getElementById('screen'), d = s.firstElementChild, an = (e) => e.getAnimations().map((a) => a.animationName + '/' + Math.round(a.effect.getComputedTiming().duration) + '/' + getComputedStyle(e).animationTimingFunction);
+        d.__mark = 1;
+        return { idle: window.__game.isIdle(), screen: an(s), panel: an(d), focus: document.activeElement.dataset.act || document.activeElement.tagName };
+      }, sc);
+      t.expect(await t.waitForStable(), 'idle before opening');
+      let o = await open('settings');
+      t.expect(o.screen.includes('scr-in/130/cubic-bezier(0.2, 0.85, 0.3, 1)') && o.panel.includes('rise8/130/steps(4)'), `Settings fades in and settles 8 px in 2 px steps (${JSON.stringify(o)})`);
+      t.expect(!o.idle, 'isIdle() waits for the settle');
+      t.expect(o.focus !== 'close', `focus starts on content, not Close (${o.focus})`);
+      t.expect(await t.waitForStable(), 'then the screen is idle');
+      const kf = await t.page.evaluate(() => [...document.styleSheets].flatMap((x) => [...x.cssRules]).filter((r) => /^rise(8|10)$/.test(r.name)).map((r) => r.cssRules[0].style.translate).join(' / '));
+      t.equal(kf, '0px 8px / 0px 10px', 'the settle offsets');
+      // A click refreshes in place: the same panel, nothing replays.
+      await click(t, 'motion', 'full');
+      const re = await t.page.evaluate(() => { const d = document.getElementById('screen').firstElementChild; return { same: d.__mark === 1, anims: d.getAnimations().length + document.getElementById('screen').getAnimations().length }; });
+      t.expect(re.same && re.anims === 0, `the refresh patches the same panel with no replay (${JSON.stringify(re)})`);
+      await click(t, 'motion', 'auto');
+      // Scroll the panel, then close: the copy keeps the scroll, carries no ids, actions or roles, is inert and fades.
+      const shut = await t.page.evaluate(() => {
+        const p = document.querySelector('#screen .panel'); p.scrollTop = 120; const top = p.scrollTop;
+        window.__game.act('closeAll');
+        const g = document.querySelector('#app > .screen.out'), s = document.getElementById('screen');
+        return { hidden: s.hidden, empty: !s.firstElementChild, ghost: !!g, top, gTop: g && g.querySelector('.panel').scrollTop, inert: g && g.inert, aria: g && g.getAttribute('aria-hidden'),
+          refs: g && g.querySelectorAll('[id], [data-act], [role]').length + (g.id ? 1 : 0), anim: g && getComputedStyle(g).animationName, z: g && getComputedStyle(g).zIndex, pe: g && getComputedStyle(g).pointerEvents, idle: window.__game.isIdle() };
+      });
+      t.expect(shut.hidden && shut.empty, 'the real screen closes at once');
+      t.expect(shut.ghost && shut.inert && shut.aria === 'true' && shut.refs === 0 && shut.pe === 'none' && shut.z === '19', `an inert, aria-hidden copy with no ids, actions or roles sits under the next screen (${JSON.stringify(shut)})`);
+      t.expect(shut.anim === 'scr-out' && !shut.idle, 'it fades out and isIdle() waits for it');
+      t.equal(shut.gTop, shut.top, 'the copy keeps the panel scroll');
+      await t.page.waitForFunction(() => !document.querySelector('#app > .screen.out'), null, { timeout: 3000 });
+      t.equal((await t.state()).modal, null, 'closed');
+      // A conversation settles 10 px in 2 px steps.
+      const id = (await t.state()).npcs[0].id;
+      const dl = await t.page.evaluate((id) => { window.__game.act('talk', id); const d = document.querySelector('#screen > .dialog'); return d && d.getAnimations().map((a) => a.animationName + '/' + getComputedStyle(d).animationTimingFunction).join(); }, id);
+      t.equal(dl, 'rise10/steps(5)', 'the conversation rises 10 px');
+      await t.game('act', 'closeAll');
+      // The Title has neither beat.
+      await t.page.waitForFunction(() => !document.querySelector('#app > .screen.out'), null, { timeout: 3000 });
+      await t.game('scene', 'title');
+      t.equal(await t.page.evaluate(() => document.getElementById('screen').getAnimations().length + document.querySelectorAll('#app > .screen.out').length), 0, 'the Title neither settles nor leaves a copy');
+    },
+  },
+  {
+    name: 'W5-S4-02 reduced motion: screens open and close at once',
+    reducedMotion: true,
+    async run(t) {
+      await chapter(t, 3);
+      t.expect(await t.waitForStable(), 'idle before opening');
+      const r = await t.page.evaluate(() => {
+        window.__game.scene('settings');
+        const s = document.getElementById('screen'), o = { anim: getComputedStyle(s).animationName + '/' + getComputedStyle(s.firstElementChild).animationName, idle: window.__game.isIdle() };
+        window.__game.act('closeAll');
+        o.ghost = document.querySelectorAll('#app > .screen.out').length;
+        return o;
+      });
+      t.expect(r.anim === 'none/none' && r.idle && r.ghost === 0, `no settle, no copy, idle at once (${JSON.stringify(r)})`);
+    },
+  },
 ];

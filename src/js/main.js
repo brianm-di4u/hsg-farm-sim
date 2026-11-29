@@ -1055,7 +1055,7 @@ const hooks = {
     scene.snapCamera(gm); ui.resetHud(); app.dirty = true; render();
     return compact();
   },
-  isIdle() { return (!app.fx.wipe || app.fx.animAt != null) && ART.pending === 0 && app.fontsReady !== false; },
+  isIdle() { return (!app.fx.wipe || app.fx.animAt != null) && ART.pending === 0 && app.fontsReady !== false && !ui.busy(); },
   step(n = 1) { app.paused = true; for (let i = 0; i < n; i++) tickOnce(); if (app.ui.scene === 'game' && app.gm) render(); return compact(); },
   pause() { app.paused = true; return true; },
   bench(b) { scene.R.bench = b || null; app.dirty = true; return true; },
