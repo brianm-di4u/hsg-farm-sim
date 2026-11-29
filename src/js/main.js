@@ -17,7 +17,7 @@ const DEFAULT_KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], lef
 const app = {
   gm: null, settings: null, storageOK: true, saveMode: 'story', saveReadOnly: false, saveReadOnlyReason: null, newerSaveVersion: null, lastWrittenSave: null,
   paused: false, hidden: false, seed: null, toastLog: [], held: new Set(), queue: [], modalQueue: [], sfx: [], hold: null,
-  ui: { scene: 'title', modal: null, data: null, invTab: 'items', invPick: null, shopTab: 'buy', jTab: 'goals', keepQuest: false, rebinding: null, parentModal: null },
+  ui: { scene: 'title', modal: null, data: null, invTab: 'items', invPick: null, shopTab: 'buy', jTab: 'goals', keepQuest: false, move1: false, chestPick: null, rebinding: null, parentModal: null },
   fx: { wipe: null, animAt: null }, pad: { x: 0, y: 0 }, loadMs: 0, lastRenderTitle: false, dirty: true,
 };
 window.__vovApp = app;
@@ -215,7 +215,7 @@ function openModal(name, data) {
     case 'shop': ui.shopScreen(gm, app.ui.shopTab); break;
     case 'bin': ui.binScreen(gm, app.ui.keepQuest); break;
     case 'stand': ui.standScreen(gm); break;
-    case 'chest': ui.chestScreen(gm); break;
+    case 'chest': ui.chestScreen(gm, app.ui.move1, app.ui.chestPick); break;
     case 'settings': ui.settingsScreen(app.ui.rebinding); break;
     case 'help': ui.helpScreen(); break;
     case 'about': ui.aboutScreen(); break;
@@ -770,8 +770,17 @@ function onClick(e) {
     case 'standadd': sim.toStand(gm, +arg); drainEvents(); refreshModal(); break;
     case 'standtake': sim.fromStand(gm, +arg); drainEvents(); refreshModal(); break;
     case 'shipall': { const r = sim.shipProduce(gm, app.ui.keepQuest); drainEvents(); if (r.kept > 0) ui.toast(`Kept ${r.kept} delivery-quest item${r.kept > 1 ? 's' : ''} in your pack.`); refreshModal(); break; }
-    case 'cslot': { const it = gm.S.chest[+arg]; if (it) { const left = sim.addItem(gm.S, it.id, it.n); if (left) it.n = left; else gm.S.chest[+arg] = null; } refreshModal(); break; }
-    case 'pslot': { const it = gm.S.inv[+arg]; if (it && D.ITEMS[it.id].kind !== 'tool') { const j = gm.S.chest.findIndex((c) => !c || (c.id === it.id && c.n + it.n <= 99)); if (j >= 0) { if (gm.S.chest[j]) gm.S.chest[j].n += it.n; else gm.S.chest[j] = { ...it }; gm.S.inv[+arg] = null; } } refreshModal(); break; }
+    case 'cslot': case 'pslot': {
+      const toC = act === 'pslot', it = (toC ? gm.S.inv : gm.S.chest)[+arg];
+      if (it) {
+        app.ui.chestPick = it.id;
+        const tool = D.ITEMS[it.id].kind === 'tool';
+        if (!(toC ? sim.toChest : sim.fromChest)(gm.S, +arg, e.shiftKey || app.ui.move1 ? 1 : undefined)) ui.toast(toC && tool ? 'Tools stay in your pack.' : toC ? 'The chest is full.' : 'Pack is full.', 'warn');
+      }
+      refreshModal(); break;
+    }
+    case 'move1': app.ui.move1 = !app.ui.move1; refreshModal(); break;
+    case 'deposit': sim.depositMatching(gm.S); refreshModal(); break;
     case 'jtab': app.ui.jTab = arg; refreshModal(); break;
     case 'give': { const sel = sim.selected(gm.S); const r = sim.give(gm, arg, sel && sel.id); drainEvents(); if (r && r.text) { const d = { ...app.ui.data, giftText: r.text, hearts: sim.hearts(gm.S.npcs[arg].pts) }; openModal('dialog', d); } break; }
     case 'deliver': {

@@ -410,12 +410,18 @@ export function standScreen(gm) {
 }
 
 // ---------- chest ----------
-export function chestScreen(gm) {
+// W5-S1-04: Move 1 toggle (or Shift+Click) splits a stack, Deposit matching tops up what the chest already holds,
+// and the footer details the last item moved.
+export function chestScreen(gm, move1 = false, pick = null) {
   const S = gm.S;
   const cell = (it, act, i) => `<button class="slot" data-act="${act}" data-arg="${i}" aria-label="${it ? esc(D.itemName(it.id, S)) + ' ×' + it.n : 'empty'}">${it ? `${icon(D.itemIconId(it.id, S))}${it.n > 1 ? `${num(it.n, 'n')}` : ''}` : ''}</button>`;
-  show(`<div class="panel">${head('Chest')}<p class="small muted">Click an item to move it between your pack and the chest.</p>
-    <h3>Chest</h3><div class="grid">${S.chest.map((it, i) => cell(it, 'cslot', i)).join('')}</div>
-    <h3>Pack</h3><div class="grid">${S.inv.map((it, i) => cell(it, 'pslot', i)).join('')}</div></div>`);
+  const inChest = (id) => S.chest.reduce((a, c) => a + (c && c.id === id ? c.n : 0), 0);
+  const canDep = S.inv.some((it) => it && inChest(it.id));
+  const def = pick && D.ITEMS[pick], p = pick && D.sellPrice(pick, S.ch);
+  const foot = def ? `<div class="row">${icon(D.itemIconId(pick, S))}<div class="grow"><b>${esc(D.itemName(pick, S))}</b><div class="small muted">${esc(kindLabel(def.kind))}${p ? ` · sells ${money(p)} each` : ''} · pack ${sim.count(S, pick)} · chest ${inChest(pick)}</div></div></div>` : '<span class="muted">Click an item to move its stack. Shift+Click, or turn on Move 1, to move one.</span>';
+  show(`<div class="panel">${head('Chest')}<div class="row spread"><h3>Chest</h3><div class="row"><button class="tab ${move1 ? 'on' : ''}" data-act="move1" aria-pressed="${move1}">${move1 ? '✓ ' : ''}Move 1</button>${sbtn('deposit', '', 'Deposit matching', !canDep)}</div></div>
+    <div class="grid">${S.chest.map((it, i) => cell(it, 'cslot', i)).join('')}</div>
+    <h3>Pack</h3><div class="grid">${S.inv.map((it, i) => cell(it, 'pslot', i)).join('')}</div><div class="detail">${foot}</div></div>`);
 }
 
 // ---------- shop ----------

@@ -162,6 +162,24 @@ function addToChest(S, id, n = 1) {
   return n;
 }
 
+// W5-S1-04: chest moves. Up to n (default the whole stack) goes across, topping up matching stacks before empty
+// slots; whatever does not fit stays where it was. Tools stay in the pack. Each returns the count moved.
+export function toChest(S, slot, n) {
+  const it = S.inv[slot];
+  if (!it || D.ITEMS[it.id].kind === 'tool') return 0;
+  const k = Math.min(n ?? it.n, it.n), moved = k - addToChest(S, it.id, k);
+  it.n -= moved; if (!it.n) S.inv[slot] = null;
+  return moved;
+}
+export function fromChest(S, slot, n) {
+  const it = S.chest[slot];
+  if (!it) return 0;
+  const k = Math.min(n ?? it.n, it.n), moved = k - addItem(S, it.id, k);
+  it.n -= moved; if (!it.n) S.chest[slot] = null;
+  return moved;
+}
+export const depositMatching = (S) => S.inv.reduce((a, it, i) => a + (it && S.chest.some((c) => c && c.id === it.id) ? toChest(S, i) : 0), 0);
+
 function compactTools(S, tools) {
   // Put tools in the first slots in a fixed order, shifting other items right; overflow goes to chest.
   const others = S.inv.filter(Boolean);
