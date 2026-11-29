@@ -5,6 +5,8 @@
 // harvest and catch pops hop at a fixed whole-pixel size (24 art px) instead of a fractional ctx.scale().
 // W4-S3-01: rings snap out (impact_snap_out) as stepped pixel ellipses; plant, harvest, scythe, cast, catch, eat/soak,
 // craft and quest/goal each leave a restrained Three-Read mark, and reduced motion keeps one still glyph per verb.
+// W4-S3-02: one pixel dialect: a 2-band dithered campfire with 1-2 rising embers, a Bayer-dithered era-wipe curtain,
+// still dithered steam wisps under reduced motion.
 import { chapter, freeField } from './helpers.mjs';
 
 const standAbove = (t, x, y) => t.game('act', 'teleport', x, y - 1, 'down');
@@ -232,6 +234,57 @@ export const tests = [
       await t.page.evaluate(() => { window.__vovApp.gm.events.push({ type: 'sound', id: 'quest' }, { type: 'sound', id: 'swish' }); window.__game.act('render'); });
       const p = await t.page.evaluate(() => window.__vovScene.R.particles.map((q) => ({ g: q.g, vx: q.vx, vy: q.vy })));
       t.expect(p.length === 2 && p.every((q) => q.g && q.vx === 0 && q.vy === 0), `one still glyph per verb (the eat '+', the scythe crescent), no quest burst, nothing flies (${JSON.stringify(p)})`);
+    },
+  },
+  {
+    name: 'W4-S3-02 one pixel dialect: dithered campfire with rising embers, dithered era-wipe curtain',
+    viewports: ['desktop'],
+    async run(t) {
+      const fire = () => t.page.evaluate(() => ({ light: window.__vovScene.R.lastFireLight, embers: window.__vovScene.R.lastEmbers }));
+      await chapter(t, 1, { at: 'farmDoor', time: 660 });
+      await t.game('act', 'teleport', 7, 15, 'up');
+      await t.waitFrames(3);
+      let f = await fire();
+      t.expect(f.light === 'ember' && f.embers === 2, `a daytime campfire: two rising embers, no halo (${JSON.stringify(f)})`);
+      await chapter(t, 1, { at: 'farmDoor', time: 660, weather: 'rain' });
+      await t.game('act', 'teleport', 7, 15, 'up');
+      await t.waitFrames(3);
+      t.equal((await fire()).embers, 1, 'one ember in the rain');
+      await chapter(t, 1, { at: 'farmDoor', time: 1230 });
+      await t.game('act', 'teleport', 7, 15, 'up');
+      await t.waitFrames(3);
+      f = await fire();
+      t.expect(f.light === 'dither' && f.embers === 2, `at night the dithered halo and the embers (${JSON.stringify(f)})`);
+
+      // The era wipe mid-sweep: every pixel of the curtain's edge is one era's painting or the other's, never a blend.
+      await chapter(t, 1, { at: 'farmDoor', time: 600 });
+      await t.game('act', 'completeGoals');
+      await t.game('act', 'turnEra');
+      await t.game('act', 'animAt', 900);
+      const w = await t.page.evaluate(() => {
+        const W = window.__vovApp.fx.wipe, c = W.c, y = Math.round(c.height * 0.25), row = (cv) => cv.getContext('2d').getImageData(0, y, cv.width, 1).data;
+        const out = row(c), a = row(W.a), b = row(W.b), near = (d, i) => Math.abs(d[i] - out[i]) + Math.abs(d[i + 1] - out[i + 1]) + Math.abs(d[i + 2] - out[i + 2]) <= 6;
+        let blend = 0, fromA = 0, fromB = 0;
+        for (let i = 0; i < out.length; i += 4) { const ia = near(a, i), ib = near(b, i); if (!ia && !ib) blend++; else if (ia && !ib) fromA++; else if (ib && !ia) fromB++; }
+        return { blend, fromA, fromB, banner: window.__vovScene.R.lastWipeBanner };
+      });
+      t.expect(w.banner && w.banner.curtain === 'dither', `the pixel wipe uses the dithered curtain (${w.banner && w.banner.curtain})`);
+      t.expect(w.fromA > 0 && w.fromB > 0 && w.blend === 0, `mid-sweep both eras show and no pixel is a blend (${JSON.stringify({ blend: w.blend, a: w.fromA, b: w.fromB })})`);
+      await t.shot('w3b11-wipe-dither', { wait: false });
+      await t.game('act', 'endWipe');
+    },
+  },
+  {
+    name: 'W4-S3-02 reduced motion: still dithered steam wisps over the springs',
+    viewports: ['desktop'],
+    reducedMotion: true,
+    async run(t) {
+      await chapter(t, 1, { at: 'springs' });
+      await t.waitFrames(3);
+      const s = await t.page.evaluate(() => ({ wisp: window.__vovScene.R.lastSteamWisp, px: !!window.__vovScene.R.pixel }));
+      t.expect(!s.px || s.wisp === 'dither', `pixel style draws the reduced-motion steam as dithered wisps (${JSON.stringify(s)})`);
+      t.equal((await t.state()).particles, 0, 'and still no drifting particles');
+      await t.shot('w3b11-reduced-steam');
     },
   },
 ];

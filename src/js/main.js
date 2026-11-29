@@ -354,20 +354,29 @@ function drawWipe(now) {
   const p = Math.max(0, Math.min(1, t / w.dur));
   const ctx = w.c.getContext('2d');
   ctx.drawImage(w.a, 0, 0);
-  // A soft-edged sweep from one era's painting to the next (eased), feathered over a fifth of the width.
-  const e = p * p * (3 - 2 * p), band = w.c.width * 0.2, x = -band + e * (w.c.width + 2 * band);
+  // A sweep from one era's painting to the next (eased) over a fifth of the width. Pixel style (W4-S3-02): a hard-edged
+  // curtain whose edge thins through a 4x4 Bayer dither in whole art pixels; simple style: a feathered gradient.
+  const e = p * p * (3 - 2 * p), band = w.c.width * 0.2, x = -band + e * (w.c.width + 2 * band), q = Math.max(1, Math.round(2 * scene.R.dpr));
   if (!w.m) { w.m = document.createElement('canvas'); w.m.width = w.c.width; w.m.height = w.c.height; }
   const mg = w.m.getContext('2d');
   mg.globalCompositeOperation = 'source-over'; mg.clearRect(0, 0, w.m.width, w.m.height); mg.drawImage(w.b, 0, 0);
-  const gr = mg.createLinearGradient(x - band, 0, x + band, 0); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-  mg.globalCompositeOperation = 'destination-in'; mg.fillStyle = gr; mg.fillRect(0, 0, w.m.width, w.m.height);
+  if (scene.R.pixel) {
+    if (!w.d) {
+      const c = document.createElement('canvas'), g = c.getContext('2d'), n = Math.ceil(2 * band / q), B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+      c.width = w.c.width + n * q; c.height = 4 * q; g.fillRect(0, 0, w.c.width, c.height);
+      for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) if (1 - (i + 0.5) / n > (B[j * 4 + (i & 3)] + 0.5) / 16) g.fillRect(w.c.width + i * q, j * q, q, q);
+      w.d = mg.createPattern(c, 'repeat-y');
+    }
+    w.d.setTransform(new DOMMatrix([1, 0, 0, 1, Math.round((x - band) / q) * q - w.c.width, 0]));
+    mg.fillStyle = w.d;
+  } else { const gr = mg.createLinearGradient(x - band, 0, x + band, 0); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); mg.fillStyle = gr; }
+  mg.globalCompositeOperation = 'destination-in'; mg.fillRect(0, 0, w.m.width, w.m.height);
   ctx.drawImage(w.m, 0, 0);
   const yearText = `${D.CHAPTERS[w.from].year}  →  ${D.CHAPTERS[w.to].year}`;
   const titleText = `Chapter ${w.to} · ${D.CHAPTERS[w.to].title}`;
   if (scene.R.pixel) {
     // Stepped target-era pixel strip in bundled Silkscreen + Vapors Pixel (W2-S2-02 / CD-WF2-03, preserving vista-1..6).
     const th = UI_THEME[w.to] || UI_THEME[3];
-    const q = Math.max(1, Math.round(2 * scene.R.dpr));
     const bh = 40 * q;
     const bx = Math.min(20 * q, Math.round(w.c.width * 0.04));
     const bw = Math.max(40 * q, w.c.width - bx * 2);
@@ -405,7 +414,7 @@ function drawWipe(now) {
     ctx.font = subFont;
     ctx.fillText(titleText, cx, Math.round(by + 30 * q));
     ctx.textBaseline = 'alphabetic';
-    scene.R.lastWipeBanner = { mode: 'pixel', font: yearFont, subFont, from: w.from, to: w.to, yearText, titleText };
+    scene.R.lastWipeBanner = { mode: 'pixel', curtain: 'dither', font: yearFont, subFont, from: w.from, to: w.to, yearText, titleText };
   } else {
     ctx.fillStyle = 'rgba(16,14,12,0.7)'; ctx.fillRect(0, w.c.height - 70 * scene.R.dpr, w.c.width, 70 * scene.R.dpr);
     const font = `bold ${Math.round(26 * scene.R.dpr)}px Georgia, serif`;

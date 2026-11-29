@@ -744,8 +744,8 @@ export function draw(gm, ui) {
       let p0 = [Math.floor(tx / q), Math.floor(ty / q)];
       for (let i = 1; i <= 5; i++) { const s = i / 5, p1 = [Math.floor(((1 - s) * (1 - s) * tx + 2 * s * (1 - s) * (tx + bx) / 2 + s * s * bx) / q), Math.floor(((1 - s) * (1 - s) * ty + 2 * s * (1 - s) * my + s * s * by) / q)]; pxLine(ctx, p0[0], p0[1], p1[0], p1[1], q, 'rgba(255,255,255,0.85)'); p0 = p1; }
       const X = Math.floor(bx / q) * q, Y = Math.floor(by / q) * q;
-      ctx.fillStyle = '#1a1612'; ctx.fillRect(X - 2 * q, Y - 2 * q, 5 * q, 5 * q);
-      ctx.fillStyle = '#e03a3a'; ctx.fillRect(X - q, Y - q, 3 * q, 2 * q); ctx.fillStyle = '#fff'; ctx.fillRect(X - q, Y + q, 3 * q, q);
+      ctx.fillStyle = '#1a1612'; ctx.fillRect(X - 2 * q, Y - 2 * q, 6 * q, 6 * q);
+      ctx.fillStyle = '#e03a3a'; ctx.fillRect(X - q, Y - q, 4 * q, 2 * q); ctx.fillStyle = '#fff'; ctx.fillRect(X - q, Y + q, 4 * q, 2 * q);
     } else {
       ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(1, u * 0.025);
       ctx.beginPath(); ctx.moveTo(tx, ty); ctx.quadraticCurveTo((tx + bx) / 2, my, bx, by); ctx.stroke();
@@ -760,7 +760,16 @@ export function draw(gm, ui) {
   steamFor(gm, sx0, sy0, sx1, sy1, dt);
   if (R.bench && R.bench.particles) while (R.particles.length < R.bench.particles) R.particles.push({ x: cam.x + Math.random() * R.cssW / R.ts, y: cam.y + Math.random() * R.cssH / R.ts, vx: (Math.random() - 0.5) * 0.02, vy: -0.01, life: 60, max: 60, col: '#ffffff', s: 0.12, dust: true });
   drawParticles(ctx, u, dt);
-  if (R.reduced) for (const k of Object.keys(gm.world.special)) { if (gm.world.special[k] === 'cold') continue; const [x, y] = k.split(',').map(Number); ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.ellipse((x + 0.5) * u, (y - 0.1) * u, u * 0.35, u * 0.25, 0, 0, 7); ctx.fill(); }
+  // Reduced motion: still steam over the springs; pixel style, two Bayer-dithered wisps (no smooth ellipse).
+  if (R.reduced) for (const k of Object.keys(gm.world.special)) {
+    if (gm.world.special[k] === 'cold') continue;
+    const [x, y] = k.split(',').map(Number);
+    if (PX.on) {
+      ctx.globalAlpha = 0.35;
+      for (const [dx, dy, r] of [[0.5, -0.1, 0.32], [0.66, -0.5, 0.18]]) { const c = pxLight(r * u, r * u * 0.7, '#ffffff', 2); ctx.drawImage(c, Math.round((x + dx) * u - c.width / 2), Math.round((y + dy) * u - c.height / 2)); }
+      ctx.globalAlpha = 1; R.lastSteamWisp = 'dither';
+    } else { ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.ellipse((x + 0.5) * u, (y - 0.1) * u, u * 0.35, u * 0.25, 0, 0, 7); ctx.fill(); }
+  }
   R.pops = R.pops.filter((p) => (p.t += dt) < 50); // dt is 0 through a hit-stop
   for (const p of R.pops) {
     if (p.to) { const k = R.reduced ? 1 : Math.min(1, p.t / 14); p.x = p.ox + (p.to[0] - p.ox) * k; p.y = p.oy + (p.to[1] - 0.4 - p.oy) * k - Math.sin(k * Math.PI) * 1.2; }
@@ -937,23 +946,23 @@ function pxToolSwing(ctx, pl, [dx, dy, ang], u, iconId, bodyDy) {
   ctx.drawImage(ic, -Math.round(s * 0.2), -Math.round(s * 0.85));
   ctx.restore();
 }
-// Campfire light. Pixel style (W3-S2-04, CD-WF4-03): a Bayer-dithered pxLight() halo only once the light is dim
-// (darkness > 0.1: dusk, night, a dark rainy dawn); in daylight just a few warm ember pixels over the flames, never a
-// smooth 64 px additive gradient over the pixel grass. Steady under reduced motion.
+// Campfire light. Pixel style (W3-S2-04, W4-S3-02, CD-WF4-03): a 2-band Bayer-dithered pxLight() halo flickering only
+// once the light is dim (darkness > 0.1: dusk, night, a dark rainy dawn), never a smooth additive gradient over the
+// pixel grass; and always 1-2 rising 1-px embers (one in rain or snow). Steady under reduced motion.
 function fireFlicker(ctx, l, u, now, dark = 0, weather = 'clear') {
   if (PX.on) {
-    const f = R.reduced ? 0.5 : 0.5 + 0.5 * Math.sin(now / 90) * Math.sin(now / 37 + 1);
+    const f = R.reduced ? 0.5 : 0.5 + 0.5 * Math.sin(now / 90) * Math.sin(now / 37 + 1), q = Math.max(1, Math.round(u / 32)), X = Math.round(l.x * u), Y = Math.round((l.y - 0.62) * u);
+    R.lastFireLight = dark > 0.1 ? 'dither' : 'ember';
     if (dark > 0.1) {
-      const c = pxLight(0.62 * u, 0.48 * u, '#ff9a40', 3);
+      const c = pxLight(0.62 * u, 0.48 * u, '#ff9a40', 2);
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, dark / 0.5) * (0.32 + f * 0.18);
       ctx.drawImage(c, Math.round(l.x * u - c.width / 2), Math.round((l.y - 0.32) * u - c.height / 2));
       ctx.restore();
-      R.lastFireLight = 'dither';
-    } else {
-      const q = Math.max(1, Math.round(u / 32)), ph = R.reduced ? 0 : Math.floor(now / 160) % 3, X = Math.round(l.x * u), Y = Math.round((l.y - 0.62) * u);
-      const pts = weather === 'rain' || weather === 'snow' ? [[-1, 1]] : [[-3, 0], [2, -2], [0, -5]];
-      pts.forEach(([dx, dy], i) => { ctx.fillStyle = (i + ph) % 3 === 0 ? '#ffe080' : '#ff9a40'; ctx.fillRect(X + dx * q, Y + (dy - ((i + ph) % 3 === 1 ? 1 : 0)) * q, q, q); });
-      R.lastFireLight = 'ember';
+    }
+    R.lastEmbers = weather === 'rain' || weather === 'snow' ? 1 : 2;
+    for (let i = 0; i < R.lastEmbers; i++) {
+      const ph = R.reduced ? 0.3 + i * 0.3 : (now / 700 + i * 0.5) % 1;
+      ctx.fillStyle = ph < 0.5 ? '#ffe080' : '#ff9a40'; ctx.fillRect(X + (i ? 2 : -2) * q, Y - Math.floor(ph * 7) * q, q, q);
     }
     return;
   }
@@ -1751,11 +1760,11 @@ function waterFx(ctx, gm, sx0, sy0, sx1, sy1, u, now) {
         const hw = Math.max(2, rx - 2);
         // Subtle dark water-trough under-rim for contrast against bright creek pebbles.
         ctx.globalAlpha = R.reduced ? 0.65 : Math.max(0.35, (1 - ph * 0.55) * 0.7);
-        ctx.fillStyle = '#14445a';
+        ctx.fillStyle = '#1c4a5c';
         ctx.fillRect(X - hw, Y + ry + 1, hw * 2 + 1, 1);
         ctx.fillRect(X - hw, Y - ry + 1, hw * 2 + 1, 1);
         ctx.globalAlpha = R.reduced ? 0.95 : Math.max(0.55, (1 - ph * 0.45));
-        ctx.fillStyle = ph < 0.45 ? '#ffffff' : '#7fe8ff';
+        ctx.fillStyle = ph < 0.45 ? '#d8f0ff' : '#58e0ff';
         ctx.fillRect(X - hw, Y - ry, hw * 2 + 1, 1);
         ctx.fillRect(X - hw, Y + ry, hw * 2 + 1, 1);
         ctx.fillRect(X - rx, Y - (ry >> 1), 1, Math.max(1, ry));
