@@ -27,4 +27,5 @@ Batches: `batch-1.md` (1807, 1871, farm cabin and plank house), `batch-2.md` (18
 (wave 2 W2-B18: the 1807 cabins, the 1886 brick farmhouse, human-scale props and the Cold Spring basin; OpenAI image
 generation while Gemini was in its usage-limit cooldown), `batch-12.md` (wave 3 W3-B18: the pixel-native character sheets and portrait
 rows, Owner Decision 94; packed by `tools/pack-chars-px.py --native`), `batch-13.md` (wave 3 W3-B19: the street
-hydrant, Owner Decision 152).
+hydrant, Owner Decision 152), `batch-14.md` (wave 4 W4-B11: the 2-frame cow, goat and hen strips, packed by
+`tools/pack-px.py` `frames`, and the Chapter 5-6 Garden tiller icon).

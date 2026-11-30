@@ -28,6 +28,9 @@ Provenance and non-destructive guard (W3-P-N01, CD-WF3-06, CD-WF3-07):
   - 'painted'-origin assets (vista-1..6, icon-*) can be repacked individually via --only <name> directly from
     art-src/painted/*.webp without raw px-gen PNGs.
 
+Animation strips (W3-S1-05): a px-manifest record with "frames": N packs a generated sheet of N frames side by side
+(pack_frames) into one strip of N equal cells at one scale and palette; manifest.json records its "cell" and "cells".
+
 Writes assets/px/<T>/<name>.png and merges assets/px/manifest.json: { "<T>": { name: { file, w, h } } }.
 Overrides per image (colours, smoothing, outline) live in art-src/px.json: { "<name or prefix*>": {...} }.
 """
@@ -331,6 +334,57 @@ def drop_strays(rgba, keep=0.3):
             out[lab == n] = 0
     ys, xs = np.where(out[..., 3] > 0)
     return out[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
+def split_frames(rgba, n):
+    """The left-to-right column spans of the n frames on a generated sheet: runs of columns holding opaque pixels,
+    merged across the narrowest gaps until n remain (a frame's own gaps, such as between legs, are narrower than the
+    white band between frames)."""
+    cols = (rgba[..., 3] > 0).any(0)
+    runs, x, w = [], 0, len(cols)
+    while x < w:
+        if cols[x]:
+            s = x
+            while x < w and cols[x]:
+                x += 1
+            runs.append([s, x])
+        else:
+            x += 1
+    while len(runs) > n:
+        i = int(np.argmin([runs[k + 1][0] - runs[k][1] for k in range(len(runs) - 1)]))
+        runs[i] = [runs[i][0], runs[i + 1][1]]
+        del runs[i + 1]
+    if len(runs) != n:
+        raise SystemExit(f'ERROR: found {len(runs)} frame(s) on the sheet, expected {n} (no files were modified).')
+    return runs
+
+
+def pack_frames(src, args, n, tw):
+    """A strip of n animation frames from one generated sheet (W3-S1-05: the livestock idle/step strips). Every frame
+    is pixelized at one scale (frame 0's width packs to tw art px) with one shared palette, cropped to the same rows
+    (so every foot stands on the sheet's own baseline) and centred on its body's centre of mass (so the body does not
+    jitter between frames). Returns (strip, [cell w, cell h]): equal cells side by side, frame i at x = i * cell w."""
+    rgba = drop_strays(PZ.key_background(np.asarray(src.convert('RGBA')).copy(), args.key_thresh, args.key_holes), keep=0.05)
+    runs = split_frames(rgba, n)
+    a = rgba[..., 3] > 0
+    ys = np.nonzero(a.any(1))[0]
+    y0, y1 = int(ys.min()), int(ys.max()) + 1
+    cxs = [s + np.nonzero(a[:, s:e])[1].mean() for s, e in runs]
+    half = int(np.ceil(max(max(cx - s, e - cx) for (s, e), cx in zip(runs, cxs)))) + 2
+    pal = PZ.sheet_palette(Image.fromarray(rgba, 'RGBA'), args)
+    args.width = max(4, round(2 * half * tw / (runs[0][1] - runs[0][0])))
+    args.trim = False
+    cells = []
+    for (s, e), cx in zip(runs, cxs):
+        x0 = int(round(cx)) - half
+        crop = np.zeros((y1 - y0, 2 * half, 4), np.uint8)
+        c0, c1 = max(s, x0), min(e, x0 + 2 * half)  # this frame's columns only, never a neighbour's
+        crop[:, c0 - x0:c1 - x0] = rgba[y0:y1, c0:c1]
+        cells.append(PZ.run(Image.fromarray(crop, 'RGBA'), args, pal))
+    m = np.any([c[..., 3] > 0 for c in cells], 0)  # one trim for every cell, so they stay aligned
+    yy, xx = np.nonzero(m)
+    cells = [c[yy.min():yy.max() + 1, xx.min():xx.max() + 1] for c in cells]
+    return np.concatenate(cells, 1), [int(cells[0].shape[1]), int(cells[0].shape[0])]
 
 
 def overlay_on(base, ov, man, o):
@@ -755,6 +809,15 @@ def main():
                 continue
             tw = rec['target_w'] if (T == 32 and rec and 'target_w' in rec) else max(3, round(wt * T))
             args = A(width=tw, key_holes=kh, **{k: v for k, v in o.items() if k in ('colors', 'smooth', 'outline', 'key', 'line_weight')})
+            if rec and rec.get('frames'):  # an animation strip from one generated sheet (W3-S1-05)
+                if not is_gen:
+                    print(f'ERROR: {name} records {rec["frames"]} frames but has no art-src/px-gen/{name}.png sheet.', file=sys.stderr)
+                    return 1
+                out, cell = pack_frames(src, args, int(rec['frames']), tw)
+                PZ.save_png(out, os.path.join(out_dir, name + '.png'))
+                mt[name] = {'file': f'px/{T}/{name}.png', 'w': int(out.shape[1]), 'h': int(out.shape[0]), 'cell': cell, 'cells': int(rec['frames'])}
+                done += 1
+                continue
             out = PZ.run(src, args)
             if name in HOLE_FILLS:
                 out = fill_holes(out, HOLE_FILLS[name])
