@@ -81,9 +81,10 @@ export const tests = [
         t.expect(!!outlineOf(n), `${n} has a roof outline in px-manifest roof_outlines`);
       }
       // Summer sprites are byte-identical to 4dbdf6c, the commit W3-B19 started from (only the -snow files were regenerated).
+      // A remap added since (W4-B23's bld-hut-b, W6-S4-06) is a new file, not a changed one: added files are left out.
       const base = spawnSync('git', ['rev-parse', '--verify', '-q', '4dbdf6c^{commit}'], { cwd: fileURLToPath(GAME), encoding: 'utf8' }).stdout.trim();
       if (base) {
-        const changed = spawnSync('git', ['diff', '--name-only', base, '--', 'assets/px/32/'], { cwd: fileURLToPath(GAME), encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+        const changed = spawnSync('git', ['diff', '--name-only', '--diff-filter=a', base, '--', 'assets/px/32/'], { cwd: fileURLToPath(GAME), encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
         const summer = changed.filter((f) => /\/bld-[^/]+\.png$/.test(f) && !f.endsWith('-snow.png'));
         t.equal(summer.length, 0, `no summer bld-* sprite changed since 4dbdf6c (${summer.join(', ')})`);
       }
