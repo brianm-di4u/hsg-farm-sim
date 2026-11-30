@@ -515,10 +515,16 @@ export function pauseScreen(canSave, saveNotice = '', isReplay = false) {
 }
 
 // ---------- inventory and crafting ----------
+// W5-S3-04: the pack as two labelled groups, the hotbar's slots 1-8 above the rest (main.css: 4x2 + 4x4 behind a 2 px
+// rule on phones, 8x1 + 8x2 behind a dashed one on desktop), so the Pack and Chest screens match the 8-slot hotbar.
+function packGroups(S, cell) {
+  const grp = (cls, label, a, b) => `<div class="inv-grp ${cls}" role="group" aria-label="${label}"><div class="inv-l small muted" aria-hidden="true">${label}</div><div class="grid">${S.inv.slice(a, b).map((it, k) => cell(it, a + k)).join('')}</div></div>`;
+  return `<div class="packgrid">${grp('inv-hb', `Hotbar (1–${sim.HOTBAR})`, 0, sim.HOTBAR)}${grp('inv-bp', `Pack (${sim.HOTBAR + 1}–${S.inv.length})`, sim.HOTBAR, S.inv.length)}</div>`;
+}
 export function inventoryScreen(gm, tab = 'items', pick = null) {
   const S = gm.S;
-  const slots = S.inv.map((it, i) => `<button class="slot${i === S.sel ? ' sel' : ''}${i === pick ? ' pick' : ''}" data-act="slot" data-arg="${i}" aria-label="Slot ${i + 1}: ${it ? esc(D.itemName(it.id, S)) + ' ×' + it.n : 'empty'}">
-    ${i < sim.HOTBAR ? `${num(i + 1, 'k')}` : ''}${it ? `${icon(D.itemIconId(it.id, S))}${it.n > 1 ? `${num(it.n, 'n')}` : ''}` : ''}</button>`).join('');
+  const slots = packGroups(S, (it, i) => `<button class="slot${i === S.sel ? ' sel' : ''}${i === pick ? ' pick' : ''}" data-act="slot" data-arg="${i}" aria-label="Slot ${i + 1}: ${it ? esc(D.itemName(it.id, S)) + ' ×' + it.n : 'empty'}">
+    ${i < sim.HOTBAR ? `${num(i + 1, 'k')}` : ''}${it ? `${icon(D.itemIconId(it.id, S))}${it.n > 1 ? `${num(it.n, 'n')}` : ''}` : ''}</button>`);
   const it = pick != null ? S.inv[pick] : sim.selected(S);
   const det = it ? itemDetail(gm, it) : '<span class="muted">Select an item. Click two slots to swap them; slots 1–8 are the hotbar.</span>';
   const tabs = tabBar('invtab', tab, [['items', 'Pack'], ['craft', 'Crafting']]);
@@ -531,7 +537,7 @@ export function inventoryScreen(gm, tab = 'items', pick = null) {
       return `<li class="li">${icon(r.out[0])}<div class="grow"><b>${esc(D.itemName(r.out[0]))}${r.out[1] > 1 ? ' ×' + r.out[1] : ''}</b><div class="small">${r.at === 'mill' ? 'At the creek mill: ' : ''}${ins}</div><div class="small muted">${esc(useLine(S, r.out[0]))}</div></div>
         ${r.at === 'pack' ? `<button class="btn sm ${ok ? 'primary' : ''}" data-act="craft" data-arg="${id}" ${ok ? '' : 'disabled'}>Craft</button>` : ''}</li>`;
     }).join('')}</ul><p class="small muted">Recipes are game content.</p>`;
-  } else body = `<div class="grid">${slots}</div><div class="detail">${det}</div>`;
+  } else body = `${slots}<div class="detail">${det}</div>`;
   show(`<div class="panel">${head('Pack', `<span class="muted">${money(S.money)}</span>`)}${tabs}${body}</div>`);
 }
 // W5-S1-04: one functional line per recipe: what the good does, its energy, the open quest that wants it, its price.
@@ -570,7 +576,7 @@ export function binScreen(gm, keepQuest = false) {
   const total = S.bin.reduce((a, e) => a + D.sellPrice(e.id, S.ch) * e.n, 0);
   show(`<div class="panel">${head('Shipping bin')}
     <p class="small muted">Items in the bin are sold overnight. Ship sends the whole stack and Ship 1 sends one; Take back returns it.</p>
-    <div class="row spread"><h3>Your pack</h3><div class="row">${tog('keepquest', keepQuest, 'Keep delivery-quest items')}<button class="btn sm" data-act="shipall" data-focus>Ship produce</button></div></div>
+    <h3>Your pack</h3><div class="row spread bin-acts">${tog('keepquest', keepQuest, 'Keep delivery-quest items')}<button class="btn sm" data-act="shipall" data-focus>Ship produce</button></div>
     <ul class="list">${sellable.map(({ it, i }) => {
       const qTag = sim.isDeliveryQuestItem(S, it.id) ? ' <span class="tag">Quest</span>' : '';
       return li(it.id, `${esc(D.itemName(it.id))} ×${it.n}${qTag}${each(D.sellPrice(it.id, S.ch))}`, '', (it.n > 1 ? sbtn('ship1', i, 'Ship 1') : '') + sbtn('ship', i, 'Ship'));
@@ -611,7 +617,7 @@ export function chestScreen(gm, move1 = false, pick = null) {
   const foot = def ? `<div class="row">${icon(D.itemIconId(pick, S))}<div class="grow"><b>${esc(D.itemName(pick, S))}</b><div class="small muted">${esc(kindLabel(def.kind))}${p ? ` · sells ${money(p)} each` : ''} · pack ${sim.count(S, pick)} · chest ${inChest(pick)}</div></div></div>` : '<span class="muted">Click an item to move its stack. Shift+Click, or turn on Move 1, to move one.</span>';
   show(`<div class="panel">${head('Chest')}<div class="row spread"><h3>Chest</h3><div class="row">${tog('move1', move1, 'Move 1')}${sbtn('deposit', '', 'Deposit matching', !canDep)}</div></div>
     <div class="grid">${S.chest.map((it, i) => cell(it, 'cslot', i)).join('')}</div>
-    <h3>Pack</h3><div class="grid">${S.inv.map((it, i) => cell(it, 'pslot', i)).join('')}</div><div class="detail">${foot}</div></div>`);
+    <h3>Pack</h3>${packGroups(S, (it, i) => cell(it, 'pslot', i))}<div class="detail">${foot}</div></div>`);
 }
 
 // ---------- shop ----------
