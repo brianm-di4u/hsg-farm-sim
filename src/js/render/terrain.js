@@ -7,7 +7,7 @@
 import { W, H, G, FIELD } from '../sim/world.js';
 import { noise } from '../sim/rng.js';
 import { img, PX } from './assets.js';
-import { rgba, mix, shade } from './palette.js';
+import { rgba, mix, shade, MAT_LIGHT } from './palette.js';
 import { cached } from './art.js';
 
 const STEP = 1 / 3;
@@ -214,17 +214,17 @@ export function bakeTerrain(ctx, world, tx0, ty0, size, u, P, opts = {}) {
   const creek = R((x, y) => (isW(x, y) && !lakeAt(x, y) ? 1 : 0), 0.6, 23);
   if (fillTex(creek.fill, 'tex-creek', P.water, PX.on ? 0.1 : 0.25)) {
     const deep = R((x, y) => (at(x, y) === G.DEEP ? 1 : 0), 0.9, 29);
-    ctx.save(); ctx.globalAlpha = 0.38; ctx.fillStyle = shade(P.deep, -0.35); ctx.fill(deep.fill); ctx.restore();
+    const WL = MAT_LIGHT.water; // W3-S2-06: depth shading and the foam line come from the MAT_LIGHT table
+    ctx.save(); ctx.globalAlpha = WL.deep[0]; ctx.fillStyle = shade(P.deep, WL.deep[1]); ctx.fill(deep.fill); ctx.restore();
     const deeper = R((x, y) => { let k = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (at(Math.max(0, Math.min(W - 1, x + i)), Math.max(0, Math.min(H - 1, y + j))) === G.DEEP) k++; return k >= 9 ? 1 : 0; }, 1.0, 31);
-    ctx.save(); ctx.globalAlpha = 0.28; ctx.fillStyle = shade(P.deep, -0.5); ctx.fill(deeper.fill); ctx.restore();
+    ctx.save(); ctx.globalAlpha = WL.deeper[0]; ctx.fillStyle = shade(P.deep, WL.deeper[1]); ctx.fill(deeper.fill); ctx.restore();
     const jy = mouthY(world);
     if (jy) { // blend the creek bed into open lake water over the last three tiles
       ctx.save(); ctx.clip(creek.fill); ctx.fillStyle = pattern(ctx, 'tex-lake', u);
       for (let i = 0; i < 6; i++) { ctx.globalAlpha = (i + 1) / 7; ctx.fillRect(px0, (jy - 3 + i * 0.5) * u, pw, u * 0.5 + 1); }
       ctx.restore();
     }
-    stroke(water.edge, '#cfe8e0', u * 0.22, 0.22);
-    stroke(water.edge, '#ffffff', u * 0.035, 0.55);
+    for (const [col, wd, a] of WL.foam) stroke(water.edge, col, u * wd, a);
   }
 
   // 8. Snow cover on snow days: a soft blanket that leaves water, streets and paths showing through at the edges.

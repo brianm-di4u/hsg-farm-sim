@@ -145,6 +145,43 @@ export const CONTRAST_LAYERS = Object.freeze({
   }),
 });
 
+// W3-S2-06: the atmosphere and surface-lighting presets, one artist-facing table read by scene.js and terrain.js.
+// `a` is Pixel mode's alpha, `aSmooth` Simple mode's (?art=0). Nothing else holds a copy.
+export const MAT_LIGHT = Object.freeze({
+  // [colour, alpha] over the day, fading with darkness and fog
+  eraTint: Object.freeze({ 1: ['#2f5a48', 0.07], 2: ['#a07850', 0.09], 3: ['#c89040', 0.05], 4: ['#e8b878', 0.07], 5: ['#ff9060', 0.04], 6: ['#3a6a98', 0.04] }),
+  // minutes: dawn fades over `span` to `end`, golden hour ramps `from`..`to`, dusk splits at `split`; Pixel alpha in 1/steps
+  todCurve: Object.freeze({
+    dawn: Object.freeze({ end: 450, span: 90, col: '#ff9a7a', a: 0.2 }),
+    golden: Object.freeze({ from: 960, to: 1110, col: '#ffa848', a: 0.24, aSmooth: 0.38 }),
+    dusk: Object.freeze({ to: 1220, split: 1160, cols: Object.freeze(['#e8806a', '#9a5a9a']), a: 0.28, aSmooth: 0.17 }),
+    steps: 10,
+  }),
+  // fog lifts by `until` over `fade` minutes: drifting layers [speed, alpha], a veil, a clear pocket (tiles) round the player
+  weatherWash: Object.freeze({
+    rain: Object.freeze({ col: '#222e46', a: 0.32, colSmooth: '#283448', aSmooth: 0.2 }),
+    snow: Object.freeze({ col: '#d6e2f0', a: 0.12 }),
+    fog: Object.freeze({ until: 720, fade: 200, layers: Object.freeze([[0.006, 0.3], [0.011, 0.2]]), layersSmooth: Object.freeze([[0.006, 0.55], [0.011, 0.4]]), veil: '#e8eef0', a: 0.1, aSmooth: 0.22, pocket: Object.freeze([1.8, 1.5]) }),
+  }),
+  // per-era colour, Pixel ceiling (L5), darkness steps, pre-dawn (before 08:00) share
+  night: Object.freeze({ col: NIGHT, maxAlpha: CONTRAST_LAYERS.L5.nightMaxAlpha, steps: 5, preDawn: 0.55 }),
+  // lamps (colour, radius in tiles), lit windows, stall lanterns, sign floods, neon by era
+  lamp: LIGHT,
+  window: Object.freeze({ col: '#ffcf7a', a: 0.52, r: Object.freeze([0.36, 0.28]) }),
+  underEave: Object.freeze({ col: '#ffd278', a: 0.48, r: Object.freeze([0.48, 0.36]) }),
+  sign: Object.freeze({ flood: '#ffe2b0', a: Object.freeze({ neon: 0.8, A: 0.42, B: 0.16 }) }),
+  neon: Object.freeze({ 4: Object.freeze({ club: '#ff4a6a', court: '#4fd8ff', radio: '#ffb040' }), 5: Object.freeze({ motel: '#ff5a7a', drivein: '#4fe0ff', zoo: '#ff8a3a' }) }),
+  // creek flow lines, sparkles (<= L4's 0.35: fishing ripples read first), terrain depth [alpha, shade], foam [colour, width, alpha]
+  water: Object.freeze({
+    flowCol: '#e8f6f2', flowAlpha: 0.2, sparkleCol: '#ffffff', sparkleMaxAlpha: Math.min(0.32, CONTRAST_LAYERS.L4.waterSparkleMaxAlpha),
+    deep: Object.freeze([0.38, -0.35]), deeper: Object.freeze([0.28, -0.5]), foam: Object.freeze([Object.freeze(['#cfe8e0', 0.22, 0.22]), Object.freeze(['#ffffff', 0.035, 0.55])]),
+  }),
+  // sun shadows swing west to east (`swing` tiles), fall `south` (+ `southSwing`), fade under weather
+  shadow: Object.freeze({ a: 0.26, swing: 1.8, south: 0.34, southSwing: 0.12, weather: Object.freeze({ rain: 0.3, snow: 0.3, fog: 0.45 }) }),
+  // panorama edge vignette: two-circle radial (radii x short/long side, centres x height), in `steps` bands (Bayer-blended if `dither`)
+  vista: Object.freeze({ vignette: Object.freeze({ col: '#0a0806', a: 0.45, inner: 0.3, outer: 0.75, cy0: 0.45, cy1: 0.5, steps: 9, dither: false }) }),
+});
+
 export const SEMANTIC_ACCENTS = Object.freeze({
   opportunity: Object.freeze({
     col: '#F4C542', ink: '#1A1612',

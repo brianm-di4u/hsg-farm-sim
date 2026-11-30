@@ -3,7 +3,7 @@
 import { W, H, G, FIELD } from '../sim/world.js';
 import * as sim from '../sim/sim.js';
 import { PEOPLE, CHAPTERS, QUESTS, ITEMS, itemIconId, TOOL_ARCHETYPES, ERA_COHESION } from '../sim/data.js';
-import { palette, LIGHT, NIGHT, SIGN_FONT, rgba, mix, shade, CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE, STYLE_FENCE } from './palette.js';
+import { palette, MAT_LIGHT, SIGN_FONT, rgba, mix, shade, CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE, STYLE_FENCE } from './palette.js';
 export { CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE, STYLE_FENCE, TOOL_ARCHETYPES, ERA_COHESION };
 import { cached, drawGround, drawBuilding, signText, personSprite, animalSprite, treeSprite, objSprite, cropSprite, soilSprite, iconCanvas, clearArt, lruCache, artCache } from './art.js';
 import { ART, PX, img as artImg } from './assets.js';
@@ -1088,11 +1088,11 @@ function buildingLabel(ctx, b, sp, u, P, labels, S = null) {
 }
 // Sun: shadows swing from west (morning) to east (evening), always falling a little south; faint under cloud.
 function sunShadow(S) {
-  const h = S.time / 60, f = Math.max(0, Math.min(1, (h - 6) / 14));
-  const sx = (f - 0.5) * 1.8, sy = 0.34 + Math.abs(sx) * 0.12;
+  const SH = MAT_LIGHT.shadow, h = S.time / 60, f = Math.max(0, Math.min(1, (h - 6) / 14));
+  const sx = (f - 0.5) * SH.swing, sy = SH.south + Math.abs(sx) * SH.southSwing;
   const day = 1 - sim.darkness(S);
-  const wx = S.weather === 'rain' || S.weather === 'snow' ? 0.3 : S.weather === 'fog' ? 0.45 : 1;
-  return { sx, sy, a: 0.26 * day * day * wx };
+  const wx = SH.weather[S.weather] ?? 1;
+  return { sx, sy, a: SH.a * day * day * wx };
 }
 const sils = new WeakMap();
 function silhouette(c) {
@@ -1808,9 +1808,9 @@ function weather(ctx, S, now, dt) {
 
 // Sparkles on open water and slow flow lines down the creek (south), in world space.
 // Ambient sparkles stay calm (<= 0.35 alpha, W2-S1-04) so WF-1's concentric turquoise fishing ripples read instantly.
-export const WATER_SPARKLE_MAX_ALPHA = Math.min(0.32, CONTRAST_LAYERS.L4.waterSparkleMaxAlpha);
+export const WATER_SPARKLE_MAX_ALPHA = MAT_LIGHT.water.sparkleMaxAlpha; // min(0.32, L4's 0.35)
 function waterFx(ctx, gm, sx0, sy0, sx1, sy1, u, now) {
-  const g = gm.world.g, lake = gm.world.lake, ripples = gm.S.ripples;
+  const g = gm.world.g, lake = gm.world.lake, ripples = gm.S.ripples, WL = MAT_LIGHT.water;
   let sparklesDrawn = 0, ripplesDrawn = 0;
   ctx.save();
   for (let y = Math.max(0, sy0); y <= Math.min(H - 1, sy1); y++) for (let x = Math.max(0, sx0); x <= Math.min(W - 1, sx1); x++) {
@@ -1819,8 +1819,8 @@ function waterFx(ctx, gm, sx0, sy0, sx1, sy1, u, now) {
     const n = noise(x, y, 77);
     if (!lake[y * W + x] && !R.reduced) {
       const ph = (now / 1600 + n) % 1;
-      ctx.globalAlpha = 0.20 * Math.sin(ph * Math.PI);
-      ctx.fillStyle = '#e8f6f2';
+      ctx.globalAlpha = WL.flowAlpha * Math.sin(ph * Math.PI);
+      ctx.fillStyle = WL.flowCol;
       if (PX.on) ctx.fillRect(Math.round((x + 0.15 + noise(x, y, 78) * 0.6) * u), Math.round((y + ph) * u), 1, Math.round(u * 0.26));
       else ctx.fillRect((x + 0.15 + noise(x, y, 78) * 0.6) * u, (y + ph) * u, Math.max(1, u * 0.04), u * 0.26);
     }
@@ -1828,7 +1828,7 @@ function waterFx(ctx, gm, sx0, sy0, sx1, sy1, u, now) {
       const tw = R.reduced ? 0.5 : Math.max(0, Math.sin(now / 520 + n * 40));
       if (tw < 0.05) continue;
       ctx.globalAlpha = WATER_SPARKLE_MAX_ALPHA * tw * tw;
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = WL.sparkleCol;
       const gx = (x + 0.15 + noise(x, y, 79) * 0.7) * u, gy = (y + 0.15 + noise(x, y, 80) * 0.7) * u, r = u * (0.05 + 0.05 * tw);
       sparklesDrawn++;
       // a pixel glint
@@ -2106,24 +2106,26 @@ function pxLight(rx, ry, col, bands = 4) {
   pxLights.set(k, c);
   return c;
 }
-const ERA_TINT = { 1: ['#2f5a48', 0.07], 2: ['#a07850', 0.09], 3: ['#c89040', 0.05], 4: ['#e8b878', 0.07], 5: ['#ff9060', 0.04], 6: ['#3a6a98', 0.04] };
+// W3-S2-06: the era, hour, weather, night, lamp, neon, water and shadow values live in palette.js MAT_LIGHT.
+const ERA_TINT = MAT_LIGHT.eraTint, NIGHT = MAT_LIGHT.night.col, LIGHT = MAT_LIGHT.lamp, NEON = MAT_LIGHT.neon;
 function todTint(t) {
-  if (t < 450) return ['#ff9a7a', 0.2 * (450 - t) / 90];
-  if (t < 960) return null;
-  if (t < 1110) return ['#ffa848', (PX.on ? 0.24 : 0.38) * (t - 960) / 150];
+  const { dawn, golden, dusk } = MAT_LIGHT.todCurve;
+  if (t < dawn.end) return [dawn.col, dawn.a * (dawn.end - t) / dawn.span];
+  if (t < golden.from) return null;
+  if (t < golden.to) return [golden.col, (PX.on ? golden.a : golden.aSmooth) * (t - golden.from) / (golden.to - golden.from)];
   // pixel style: a dusk that reads
-  if (t < 1220) return [t < 1160 ? '#e8806a' : '#9a5a9a', PX.on ? 0.28 : 0.17];
+  if (t < dusk.to) return [t < dusk.split ? dusk.cols[0] : dusk.cols[1], PX.on ? dusk.a : dusk.aSmooth];
   return null;
 }
-const NEON = { 4: { club: '#ff4a6a', court: '#4fd8ff', radio: '#ffb040' }, 5: { motel: '#ff5a7a', drivein: '#4fe0ff', zoo: '#ff8a3a' } };
 function nightPass(gm, P, cam, now) {
   const S = gm.S;
   // Pixel style: darkness and the hour's colour change in steps (5 bands), not continuously.
-  const step = (v) => (LIGHT_MODE === 'smooth' ? v : Math.round(v * 5) / 5);
+  const NT = MAT_LIGHT.night, WW = MAT_LIGHT.weatherWash, FG = WW.fog;
+  const step = (v) => (LIGHT_MODE === 'smooth' ? v : Math.round(v * NT.steps) / NT.steps);
   // Pixel style: night never goes fully black (at most 75%), so facades keep their detail beside the lit windows.
-  const d = PX.on ? Math.min(0.75, step(sim.darkness(S))) : step(sim.darkness(S));
+  const d = PX.on ? Math.min(NT.maxAlpha, step(sim.darkness(S))) : step(sim.darkness(S));
   const el = R.nightEl;
-  const fog = S.weather === 'fog' && S.time < 720 ? Math.min(1, (720 - S.time) / 200) : 0;
+  const fog = S.weather === 'fog' && S.time < FG.until ? Math.min(1, (FG.until - S.time) / FG.fade) : 0;
   const W2 = R.canvas.width, H2 = R.canvas.height, u = R.u, NS = PX.on ? 1 : NS_PAINT;
   const w = Math.ceil(W2 / NS), h = Math.ceil(H2 / NS);
   if (el.width !== w || el.height !== h) { el.width = w; el.height = h; }
@@ -2135,23 +2137,23 @@ function nightPass(gm, P, cam, now) {
   const [ec, ea] = ERA_TINT[S.ch] || ERA_TINT[1];
   n.fillStyle = rgba(ec, ea * (1 - d) * (1 - fog)); n.fillRect(0, 0, w, h);
   const tt = todTint(S.time);
-  if (tt) { n.fillStyle = rgba(tt[0], LIGHT_MODE === 'smooth' ? tt[1] : Math.round(tt[1] * 10) / 10); n.fillRect(0, 0, w, h); }
-  if (S.weather === 'rain') { n.fillStyle = PX.on ? 'rgba(34,46,70,0.32)' : 'rgba(40,52,72,0.2)'; n.fillRect(0, 0, w, h); }
-  if (S.weather === 'snow') { n.fillStyle = 'rgba(214,226,240,0.12)'; n.fillRect(0, 0, w, h); }
+  if (tt) { const k = MAT_LIGHT.todCurve.steps; n.fillStyle = rgba(tt[0], LIGHT_MODE === 'smooth' ? tt[1] : Math.round(tt[1] * k) / k); n.fillRect(0, 0, w, h); }
+  if (S.weather === 'rain') { n.fillStyle = PX.on ? rgba(WW.rain.col, WW.rain.a) : rgba(WW.rain.colSmooth, WW.rain.aSmooth); n.fillRect(0, 0, w, h); }
+  if (S.weather === 'snow') { n.fillStyle = rgba(WW.snow.col, WW.snow.a); n.fillRect(0, 0, w, h); }
   if (fog) {
     const fs = Math.round(256 * u / 64 / NS), f = PX.on ? pxFogSprite(fs) : fogSprite();
     // Pixel style: lighter fog layers, so the gameplay layer stays readable through it.
-    for (const [sp, a, k] of PX.on ? [[0.006, 0.3, 0], [0.011, 0.2, 1]] : [[0.006, 0.55, 0], [0.011, 0.4, 1]]) {
+    for (const [k, [sp, a]] of (PX.on ? FG.layers : FG.layersSmooth).entries()) {
       n.globalAlpha = a * fog;
       const ox = -(((cam.x * u / NS) * (1 + k * 0.3) + (R.reduced ? 0 : now * sp)) % fs) - fs, oy = -(((cam.y * u / NS) * (1 + k * 0.3)) % fs) - fs;
       for (let y = oy; y < h; y += fs) for (let x = ox; x < w; x += fs) n.drawImage(f, PX.on ? Math.round(x) : x, PX.on ? Math.round(y) : y, fs, fs);
     }
     n.globalAlpha = 1;
-    n.fillStyle = `rgba(232,238,240,${(PX.on ? 0.1 : 0.22) * fog})`; n.fillRect(0, 0, w, h);
+    n.fillStyle = rgba(FG.veil, (PX.on ? FG.a : FG.aSmooth) * fog); n.fillRect(0, 0, w, h);
     // a clear pocket round the player, so the fog never hides who you are
     if (PX.on) {
       n.globalCompositeOperation = 'destination-out';
-      const c = pxLight(1.8 * u, 1.5 * u, 'hole'), sx = (S.player.x - cam.x) * u, sy = (S.player.y - 0.7 - cam.y) * u;
+      const c = pxLight(FG.pocket[0] * u, FG.pocket[1] * u, 'hole'), sx = (S.player.x - cam.x) * u, sy = (S.player.y - 0.7 - cam.y) * u;
       n.drawImage(c, Math.round(sx - c.width / 2), Math.round(sy - c.height / 2));
       n.globalCompositeOperation = 'source-over';
     }
@@ -2159,7 +2161,7 @@ function nightPass(gm, P, cam, now) {
   R.lastNightWindows = [];
   R.lastNightSigns = [];
   if (d <= 0.01) return;
-  n.fillStyle = rgba(NIGHT[S.ch], S.time < 480 ? d * 0.55 : d); n.fillRect(0, 0, w, h);
+  n.fillStyle = rgba(NIGHT[S.ch], S.time < 480 ? d * NT.preDawn : d); n.fillRect(0, 0, w, h);
   n.globalCompositeOperation = 'destination-out';
   const hole = gradSprite('hole');
   const glows = [];
@@ -2182,7 +2184,7 @@ function nightPass(gm, P, cam, now) {
   // pool never spills up a facade or across a roof; the building's lit windows and sign are cut afterwards.
   if (PX.on) {
     n.globalCompositeOperation = 'source-over';
-    n.globalAlpha = S.time < 480 ? d * 0.55 : d;
+    n.globalAlpha = S.time < 480 ? d * NT.preDawn : d;
     for (const b of gm.world.buildings) {
       const sp = PA.buildingSprite(S.ch, b, u, S.weather === 'snow'); if (!sp) continue;
       const x = Math.round(sp.x - cam.x * u), y = Math.round(sp.y - cam.y * u);
@@ -2215,7 +2217,7 @@ function nightPass(gm, P, cam, now) {
     if (meta.underEave && meta.underEave.length) {
       for (const [fx, fy] of meta.underEave) {
         const [wx, wy] = toWorld(fx, fy);
-        cut(wx, wy, 0.48, 0.36, '#ffd278', 0.48 * late);
+        cut(wx, wy, MAT_LIGHT.underEave.r[0], MAT_LIGHT.underEave.r[1], MAT_LIGHT.underEave.col, MAT_LIGHT.underEave.a * late);
         R.lastNightWindows.push({ id: b.id, art: art ? art.name : null, kind: 'underEave', fx, fy, wx: +wx.toFixed(3), wy: +wy.toFixed(3) });
       }
     }
@@ -2225,7 +2227,7 @@ function nightPass(gm, P, cam, now) {
       if (!isClubLate && cls !== 'A' && b.id !== 'farmhouse' && meta.windows.length > 3 && noise(b.x + i, b.y, 92) > 0.85) continue;
       const [fx, fy] = meta.windows[i];
       const [wx, wy] = toWorld(fx, fy);
-      cut(wx, wy, 0.36, 0.28, '#ffcf7a', 0.52 * late);
+      cut(wx, wy, MAT_LIGHT.window.r[0], MAT_LIGHT.window.r[1], MAT_LIGHT.window.col, MAT_LIGHT.window.a * late);
       R.lastNightWindows.push({ id: b.id, art: art ? art.name : null, kind: 'window', fx, fy, wx: +wx.toFixed(3), wy: +wy.toFixed(3) });
     }
   }
@@ -2249,8 +2251,8 @@ function nightPass(gm, P, cam, now) {
     const boardR = PX.on ? ((pxSmallWidth(b.label.toUpperCase()) + 10) * PX.S) / 2 / u + 0.2 : 0;
     const rx = Math.max(boardR, neon ? (PX.on ? 1.2 : 1.7) : cls === 'A' ? (PX.on ? 0.9 : 1.15) : (PX.on ? 0.65 : 0.85));
     const ry = neon ? 0.75 : cls === 'A' ? 0.52 : 0.36;
-    const ga = neon ? 0.8 : cls === 'A' ? 0.42 : 0.16;
-    cut(pos.x / u, pos.y / u, rx, ry, neon || '#ffe2b0', ga);
+    const ga = MAT_LIGHT.sign.a[neon ? 'neon' : cls === 'A' ? 'A' : 'B'];
+    cut(pos.x / u, pos.y / u, rx, ry, neon || MAT_LIGHT.sign.flood, ga);
     // keep sign board legible at night (brighter for open Class A & neon, softer for Class B heritage)
     if (PX.on) {
       const padX = cls === 'A' ? 6 : 4;
@@ -2390,6 +2392,37 @@ function benchActors(list, ctx, cam, u, now) {
 }
 
 // ---------- vista (title, era wipe) ----------
+// The vista vignette, one cell per art pixel (k screen px) on the panorama's grid (phase px, py), alpha in Bayer-
+// dithered steps (MAT_LIGHT.vista.vignette). Cached per size: the title and the era wipe redraw it every frame.
+const vignettes = lruCache(4);
+function vistaVignette(w, h, k, px, py) {
+  const key = `${w}|${h}|${k}|${px}|${py}`;
+  let v = vignettes.get(key);
+  if (v) return v;
+  const V = MAT_LIGHT.vista.vignette, x0 = px ? px - k : 0, y0 = py ? py - k : 0;
+  const cw = Math.ceil((w - x0) / k), chh = Math.ceil((h - y0) / k);
+  const c = document.createElement('canvas'); c.width = cw; c.height = chh;
+  const g = c.getContext('2d'), im = g.createImageData(cw, chh), d = im.data;
+  const [cr, cg, cb] = [1, 3, 5].map((i) => parseInt(V.col.slice(i, i + 2), 16));
+  const c0x = w / 2, c0y = h * V.cy0, r0 = Math.min(w, h) * V.inner, cdx = 0, cdy = h * (V.cy1 - V.cy0), dr = Math.max(w, h) * V.outer - r0;
+  const A = cdx * cdx + cdy * cdy - dr * dr;
+  for (let j = 0; j < chh; j++) for (let i = 0; i < cw; i++) {
+    // the gradient's t at the cell centre: the largest root of |p - c(t)| = r0 + t * dr
+    const pdx = x0 + (i + 0.5) * k - c0x, pdy = y0 + (j + 0.5) * k - c0y;
+    const B = pdx * cdx + pdy * cdy + r0 * dr, C = pdx * pdx + pdy * pdy - r0 * r0, disc = B * B - A * C;
+    let t = 0;
+    if (disc >= 0) { const q = Math.sqrt(disc); t = Math.max(...[(B + q) / A, (B - q) / A].filter((x) => r0 + x * dr >= 0), -1); }
+    const vv = Math.max(0, Math.min(1, t)) * V.steps;
+    let lv = V.dither ? Math.floor(vv) : Math.round(vv); // plain bands round, so the mean darkening matches the gradient
+    if (V.dither && vv - lv > (BAYER[(j & 3) * 4 + (i & 3)] + 0.5) / 16) lv++;
+    const o = (j * cw + i) * 4;
+    d[o] = cr; d[o + 1] = cg; d[o + 2] = cb; d[o + 3] = Math.round(Math.min(V.steps, lv) / V.steps * V.a * 255);
+  }
+  g.putImageData(im, 0, 0);
+  v = { c, x: x0, y: y0 };
+  vignettes.set(key, v);
+  return v;
+}
 export function vista(ctx, w, h, ch, sea = 'sp') {
   // The painted panorama of this era, cover-fitted with its focus a little right of centre (the town).
   const im = artImg('vista-' + ch);
@@ -2397,10 +2430,13 @@ export function vista(ctx, w, h, ch, sea = 'sp') {
     // Pixel art: a whole-number enlargement (never a fractional resample), cropped to cover.
     const k0 = Math.max(w / im.naturalWidth, h / im.naturalHeight), k = Math.max(1, Math.ceil(k0 - 0.001)), dw = im.naturalWidth * k, dh = im.naturalHeight * k;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(im, Math.round(Math.min(0, Math.max(w - dw, w / 2 - dw * 0.56))), Math.round((h - dh) / 2), dw, dh);
-    const vg = ctx.createRadialGradient(w / 2, h * 0.45, Math.min(w, h) * 0.3, w / 2, h * 0.5, Math.max(w, h) * 0.75);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(10,8,6,0.45)');
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h);
+    const ox = Math.round(Math.min(0, Math.max(w - dw, w / 2 - dw * 0.56))), oy = Math.round((h - dh) / 2);
+    ctx.drawImage(im, ox, oy, dw, dh);
+    // W3-S2-06 (CD-WF2-03): a stepped vignette in whole art pixels, not a smooth gradient; the art is untouched (CD-WF6-04)
+    const vg = vistaVignette(w, h, k, ((ox % k) + k) % k, ((oy % k) + k) % k);
+    const was = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(vg.c, vg.x, vg.y, vg.c.width * k, vg.c.height * k);
+    ctx.imageSmoothingEnabled = was;
     return;
   }
   const P = palette(ch, sea);
