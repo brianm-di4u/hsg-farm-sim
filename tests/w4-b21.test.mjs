@@ -164,4 +164,35 @@ export const tests = [
       t.log(`panel-head controls under the toast while it shows (WF-5 contract top lane): ${covered.join('; ') || 'none'}`);
     },
   },
+  {
+    name: 'W6-S2-11 panel and toast entrances move only translate and opacity; Motion: Reduced stops them with no system preference',
+    async run(t) {
+      await chapter(t, 3);
+      const kf = await t.page.evaluate(() => Object.fromEntries([...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) => /^(t-in|t-out|t-bump|scr-in|scr-out|rise8|rise10)$/.test(r.name))
+        .map((r) => [r.name, [...new Set([...r.cssRules].flatMap((k) => [...k.style]))].join(' ')])));
+      t.equal(Object.keys(kf).sort().join(' '), 'rise10 rise8 scr-in scr-out t-bump t-in t-out', 'all seven entrance and exit keyframes are present');
+      for (const [n, props] of Object.entries(kf)) t.expect(props.split(' ').every((p) => p === 'translate' || p === 'opacity'), `${n} moves only translate/opacity (${props})`);
+      let o = await entrance(t, 'inventory');
+      t.expect(o.screen.includes('scr-in') && o.panel.includes('rise8') && o.toast.includes('t-in'), `Follow system, no preference: the screen fades in, the panel settles and the toast drops in (${JSON.stringify(o)})`);
+      await setMotion(t, 'reduced');
+      t.expect(await t.page.evaluate(() => document.documentElement.classList.contains('rm')), 'Reduced sets html.rm');
+      o = await entrance(t, 'inventory');
+      t.expect(!o.screen.length && !o.panel.length && !o.toast.length, `Reduced: nothing moves on open or on a toast (${JSON.stringify(o)})`);
+      t.equal(o.top0, o.top1, 'Reduced: the panel is at its final place the moment it opens');
+      await setMotion(t, 'auto');
+    },
+  },
+  {
+    name: 'W6-S2-11 system reduce: the entrances stop under Follow system, and Motion: Full brings them back',
+    reducedMotion: true,
+    async run(t) {
+      await chapter(t, 3);
+      let o = await entrance(t, 'inventory');
+      t.expect(!o.screen.length && !o.panel.length && !o.toast.length && o.top0 === o.top1, `Follow system under reduce: nothing moves (${JSON.stringify(o)})`);
+      await setMotion(t, 'full');
+      o = await entrance(t, 'inventory');
+      t.expect(o.screen.includes('scr-in') && o.panel.includes('rise8') && o.toast.includes('t-in'), `Full: the entrances play under the system rule (${JSON.stringify(o)})`);
+      await setMotion(t, 'auto');
+    },
+  },
 ];
