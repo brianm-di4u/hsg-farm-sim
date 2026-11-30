@@ -167,7 +167,10 @@ export const tests = [
           const shots = tag === 'night' || t.vp.width < 700 ? [['down', 'IDLE', 0, null, 'idle-down']]
             : [['down', 'IDLE', 0, null, 'idle-down'], ['up', 'IDLE', 0, null, 'idle-up'], ['left', 'IDLE', 0, null, 'idle-left'], ['right', 'IDLE', 0, null, 'idle-right'],
               ['right', 'WALK', 1, null, 'walk-right'], ['down', 'FATIGUED_WALK', 1, null, 'tired-walk-down'], ['left', 'FATIGUED_WALK', 3, null, 'tired-walk-left'],
-              ['down', 'ACT_STRIKE', 1, 'hoe', 'hoe-overhead-down'], ['left', 'ACT_STRIKE', 3, 'hoe', 'hoe-impact-left'], ['up', 'ACT_STRIKE', 2, 'axe', 'axe-swing-up']];
+              // the hoe as each chapter really uses it: struck in Ch 4, pushed as the Garden tiller in Ch 5-6
+              ...(ch < 5 ? [['down', 'ACT_STRIKE', 1, 'hoe', 'hoe-overhead-down'], ['left', 'ACT_STRIKE', 3, 'hoe', 'hoe-impact-left']]
+                : [['down', 'ACT_TILLER', 3, 'hoe', 'tiller-push-down'], ['left', 'ACT_STRIKE', 3, 'pick', 'pick-impact-left']]),
+              ['down', 'ACT_STRIKE', 1, 'axe', 'axe-overhead-down'], ['up', 'ACT_STRIKE', 2, 'axe', 'axe-swing-up'], ['left', 'ACT_POUR', 2, 'jug', 'jug-pour-left']];
           const vp = t.vp.width < 700 ? 'mobile' : 'desktop';
           for (const [face, st, k, tool, name] of shots) {
             const r = await pose(face, st, k, tool);
