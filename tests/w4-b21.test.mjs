@@ -107,4 +107,61 @@ export const tests = [
       await t.game('act', 'closeAll');
     },
   },
+  {
+    name: 'W6-S6-11 storage blocked: the Title says so once, in its note, and no toast is raised at boot or after the fonts load',
+    initScript: () => {
+      const no = () => { throw new Error('storage blocked'); };
+      Object.defineProperty(window, 'localStorage', { get: no, configurable: true });
+      // Counts every node added to #toasts from the first parse on (before the game's own script runs).
+      window.__b21Toasts = 0;
+      new MutationObserver((ms) => { for (const m of ms) if (m.target.id === 'toasts') window.__b21Toasts += m.addedNodes.length; }).observe(document, { childList: true, subtree: true });
+    },
+    async run(t) {
+      await t.page.waitForFunction(() => window.__game.getState().modal === 'title' && window.__game.isIdle() && document.fonts.status === 'loaded', null, { timeout: 10000 });
+      await t.waitForStable();
+      const r = await t.page.evaluate(() => {
+        const says = (e) => /unavailable|Storage is blocked/i.test(e.textContent);
+        return {
+          notes: [...document.querySelectorAll('.title-note')].filter(says).length,
+          anywhere: [...document.querySelectorAll('#screen *')].filter((e) => !e.children.length && says(e)).length,
+          toasts: document.querySelectorAll('#toasts .toast').length, added: window.__b21Toasts, log: window.__game.getState().toasts,
+        };
+      });
+      t.equal((await t.state()).storageOK, false, 'storage detected as blocked');
+      t.equal(r.notes, 1, 'one Title note says saving is unavailable');
+      t.equal(r.anywhere, 1, 'and it is said once on the Title');
+      t.expect(r.toasts === 0 && r.added === 0 && !r.log.some((x) => /unavailable|blocked/i.test(x)), `no toast was raised at boot (${JSON.stringify(r)})`);
+      await t.shot('w4b21-storage-blocked-title');
+    },
+  },
+  {
+    name: 'W6-S6-11 over an open screen a toast is drawn above the panel in the top lane and covers no control below the panel head',
+    async run(t) {
+      await chapter(t, 1);
+      const covered = [];
+      for (const name of ['inventory', 'settings', 'shop', 'pause']) {
+        await openScreen(t, name);
+        await t.waitForAnimations();
+        await t.game('act', 'toast', 'You shipped 12 Corn for $240 tonight, the market was kind.', 'good');
+        await t.waitForAnimations();
+        const r = await t.page.evaluate(() => {
+          const z = (e) => +getComputedStyle(e).zIndex || 0;
+          const tb = document.querySelector('#toasts .toast').getBoundingClientRect(), s = document.getElementById('screen');
+          const head = s.querySelector('.panel-head'), hb = head && head.getBoundingClientRect();
+          const hit = (b) => b.width && b.top < tb.bottom && tb.top < b.bottom && b.left < tb.right && tb.left < b.right;
+          const ctl = [...s.querySelectorAll('button, [data-act], input, select')].filter((e) => hit(e.getBoundingClientRect()));
+          return { above: z(document.getElementById('toasts')) > z(s), top: Math.round(tb.top), bottom: Math.round(tb.bottom), vh: innerHeight,
+            below: ctl.filter((e) => !(head && head.contains(e))).map((e) => e.dataset.act || e.tagName), inHead: ctl.filter((e) => head && head.contains(e)).map((e) => e.dataset.act || e.tagName), headBottom: hb ? Math.round(hb.bottom) : null };
+        });
+        t.expect(r.above, `${name}: the toast lane is stacked above the screen`);
+        t.expect(r.top <= 40 && r.bottom < r.vh / 2, `${name}: the toast sits in the top lane (${r.top}-${r.bottom})`);
+        t.equal(r.below.join(','), '', `${name}: no control below the panel head is under the toast`);
+        if (r.inHead.length) covered.push(`${name}: ${r.inHead.join(',')}`);
+        await t.shot(`w4b21-toast-over-${name}`, { animations: true });
+        await t.game('act', 'closeAll');
+        await t.page.waitForFunction(() => !document.querySelector('#toasts .toast'), null, { timeout: 8000 });
+      }
+      t.log(`panel-head controls under the toast while it shows (WF-5 contract top lane): ${covered.join('; ') || 'none'}`);
+    },
+  },
 ];
