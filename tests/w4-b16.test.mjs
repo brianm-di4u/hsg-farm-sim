@@ -154,7 +154,7 @@ export const tests = [
     async run(t) {
       await chapter(t, 1);
       await t.game('scene', 'settings');
-      const groups = await t.page.$$eval('#screen .sub[role="group"]', (gs) => gs.map((g) => ({
+      const groups = await t.page.$$eval('#screen .setrow[role="group"]', (gs) => gs.map((g) => ({
         label: g.getAttribute('aria-label'), shown: g.querySelector('.sl').textContent,
         btns: [...g.querySelectorAll('.tabs button')].map((b) => `${b.dataset.act}:${b.dataset.arg}:${b.textContent}`),
         tops: [...g.querySelectorAll('.tabs button')].map((b) => Math.round(b.getBoundingClientRect().top)),
@@ -172,7 +172,7 @@ export const tests = [
       t.equal(by.Ambience, 'amb:0:Off, amb:0.5:Soft, amb:1:Full', 'Ambience: Off, Soft, Full');
       t.equal(by['Fishing window'], 'assist:on:Wider, assist:off:Normal', 'Fishing window: Wider, Normal');
       t.equal(by['HUD contrast'], 'contrast:on:High, contrast:off:Standard', 'HUD contrast: High, Standard');
-      const pressed = () => t.page.$$eval('#screen .sub[role="group"] [aria-pressed="true"]', (b) => b.map((x) => x.dataset.act + ':' + x.dataset.arg).join(' '));
+      const pressed = () => t.page.$$eval('#screen .setrow[role="group"] [aria-pressed="true"]', (b) => b.map((x) => x.dataset.act + ':' + x.dataset.arg).join(' '));
       t.equal(await pressed(), 'mute:off vol:0.5 amb:0.5 assist:off contrast:off', 'defaults: Sound on, Normal, Soft, Normal window, Standard HUD');
       await t.shot('w4b16-settings');
       await t.checkLayout();
@@ -213,7 +213,7 @@ export const tests = [
       t.expect(!(await reloadBtn()), 'no Reload to apply while the choice matches the screen');
       await t.page.click('#screen [data-act="gfx"][data-arg="simple"]');
       t.expect(await reloadBtn(), 'Simple chosen: Reload to apply appears');
-      t.expect(await t.page.evaluate(() => !!document.querySelector('#screen [data-act="gfxreload"]').closest('.sub').querySelector('[data-act="gfx"]')), 'in the Graphics row');
+      t.expect(await t.page.evaluate(() => !!document.querySelector('#screen [data-act="gfxreload"]').closest('.setrow').querySelector('[data-act="gfx"]')), 'in the Graphics row');
       t.equal(await status(), 'Simple graphics after a reload. Your game is saved first.', 'the note says what happens');
       t.expect(!(await t.state()).toasts.some((x) => /reload/i.test(x)), 'no transient toast stands in for it');
       t.equal((await t.state()).modal, 'settings', 'nothing blocks: Settings stays open');
@@ -280,6 +280,8 @@ export const tests = [
   {
     name: 'W5-S1-05 Help describes the controls, bin and chest the game has now, and follows rebinding',
     async run(t) {
+      // The Settings sub-row class never reaches the Title's "Through the Ages" line (.title-wrap .sub).
+      t.equal(await t.page.$eval('.title-wrap .sub', (e) => getComputedStyle(e).display), 'block', 'the Title subtitle keeps its block layout');
       await t.game('scene', 'help');
       let help = await t.page.textContent('#screen');
       t.expect(/Controls/.test(help) && /touch pad/i.test(help) && /game content/i.test(help), 'keeps Controls, touch pad and the game-content note');

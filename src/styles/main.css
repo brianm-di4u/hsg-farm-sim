@@ -117,10 +117,10 @@ body.modal-open :is(#hud, #hud > *, #hotbar) { pointer-events: none; }
 .btn.sm { min-height: 44px; padding: 4px 10px; font-size: 0.9rem; }
 .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
 /* W5-S1-05: a labelled Settings sub-row (the label wraps above its choices when the row is too narrow) */
-.sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 8px; }
-.sub > .tabs { margin-bottom: 0; }
-.sub > .sl { min-width: 8.5em; font-weight: 700; }
-@media (max-width: 480px) { .sub > .sl { flex-basis: 100%; } }
+.setrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 8px; }
+.setrow > .tabs { margin-bottom: 0; }
+.setrow > .sl { min-width: 8.5em; font-weight: 700; }
+@media (max-width: 480px) { .setrow > .sl { flex-basis: 100%; } }
 .tab { min-height: 44px; padding: 6px 12px; border-radius: 9px; border: 2px solid var(--ui-border); background: transparent; font-weight: 700; }
 .tab.on { background: var(--ui-accent); color: var(--ui-accent-fg); border-color: var(--ui-accent); }
 .q-badge { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--ui-accent); color: var(--ui-accent-fg); font-size: 0.8em; font-weight: 800; vertical-align: middle; }

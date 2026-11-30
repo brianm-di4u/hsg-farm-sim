@@ -917,7 +917,7 @@ export function factHtml(id) {
 export const ACTIONS = { up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', use: 'Use tool / item', talk: 'Talk / interact', eat: 'Eat selected', prev: 'Previous hotbar slot', next: 'Next hotbar slot', inv: 'Pack', journal: 'Journal', pause: 'Menu / close', mute: 'Mute / unmute sound' };
 export function keyName(code) { return code.replace(/^Key/, '').replace(/^Digit/, '').replace('Arrow', '').replace('Space', 'Space').replace('Escape', 'Esc'); }
 // W5-S1-05: one labelled sub-row per setting, so each choice reads as its own pair or trio.
-const sub = (label, btns) => `<div class="sub" role="group" aria-label="${label}"><span class="sl">${label}</span><div class="tabs">${btns}</div></div>`;
+const sub = (label, btns) => `<div class="setrow" role="group" aria-label="${label}"><span class="sl">${label}</span><div class="tabs">${btns}</div></div>`;
 // W5-S1-05: the art style is fixed when the page starts, so a Graphics choice that differs from what is on screen
 // waits for a reload; ?art=0 keeps Simple whatever the setting says.
 const artOff = () => /[?&]art=0\b/.test(location.search);
@@ -940,7 +940,7 @@ export function settingsScreen(waiting, note = '') {
     <h3>Motion</h3><div class="tabs">${opt('motion', 'auto', s.motion, 'Follow system')}${opt('motion', 'reduced', s.motion, 'Reduced')}${opt('motion', 'full', s.motion, 'Full')}</div>
     <h3>Touch controls</h3><div class="tabs">${opt('touch', 'auto', s.touch, 'Auto')}${opt('touch', 'on', s.touch, 'Always show')}${opt('touch', 'off', s.touch, 'Hide')}</div>
     <h3>Sound</h3>${sub('Mute', opt('mute', 'off', s.mute ? 'on' : 'off', 'Sound on') + opt('mute', 'on', s.mute ? 'on' : 'off', 'Muted'))}${sub('Volume', opt('vol', '0.25', String(s.volume), 'Quiet') + opt('vol', '0.5', String(s.volume), 'Normal') + opt('vol', '1', String(s.volume), 'Loud'))}${sub('Ambience', opt('amb', '0', String(s.ambVol), 'Off') + opt('amb', '0.5', String(s.ambVol), 'Soft') + opt('amb', '1', String(s.ambVol), 'Full'))}
-    <h3>Graphics</h3><div class="sub"><div class="tabs">${opt('gfx', 'pixel', s.gfx || 'pixel', 'Pixel')}${opt('gfx', 'simple', s.gfx || 'pixel', 'Simple (faster)')}</div>${gfxPending() ? (app.storageOK ? '<button class="btn sm" data-act="gfxreload">Reload to apply</button>' : '') : ''}</div>${gfxNote()}
+    <h3>Graphics</h3><div class="setrow"><div class="tabs">${opt('gfx', 'pixel', s.gfx || 'pixel', 'Pixel')}${opt('gfx', 'simple', s.gfx || 'pixel', 'Simple (faster)')}</div>${gfxPending() ? (app.storageOK ? '<button class="btn sm" data-act="gfxreload">Reload to apply</button>' : '') : ''}</div>${gfxNote()}
     <h3>Assists</h3>${sub('Fishing window', opt('assist', 'on', s.assist ? 'on' : 'off', 'Wider') + opt('assist', 'off', s.assist ? 'on' : 'off', 'Normal'))}${sub('HUD contrast', opt('contrast', 'on', s.contrast ? 'on' : 'off', 'High') + opt('contrast', 'off', s.contrast ? 'on' : 'off', 'Standard'))}
     <h3>Keys</h3>${note ? `<p class="small" role="status">${esc(note)}</p>` : ''}
     <table class="keys">${Object.entries(ACTIONS).map(([a, label]) => `<tr><td>${label}</td><td>${s.keys[a].map((k) => `<span class="kbd">${esc(keyName(k))}</span>`).join(' ')}</td><td>${waiting === a ? `<button class="btn sm" data-act="rebind" data-arg="${a}" aria-pressed="true">Press a key…</button> <button class="btn sm" data-act="rebindcancel">Cancel</button>` : `<button class="btn sm" data-act="rebind" data-arg="${a}">Change</button>`}</td></tr>`).join('')}</table>
