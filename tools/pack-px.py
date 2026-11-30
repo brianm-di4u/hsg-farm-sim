@@ -248,6 +248,9 @@ def fill_holes(rgba, mode):
 # L3 saturation caps (W3-S3-09): street furniture that must stay a backdrop is capped at pack time, one new colour per
 # old colour (HSL saturation clamped, hue and lightness kept), instead of a runtime 'saturation' composite (CD-WF3-04).
 SAT_CAPS = {'street-hydrant': 0.45}
+# Terrain tones (W6-S4-07): a packed texture recoloured at pack time, one new colour per old colour (REMAPS), after
+# pixelizing. Watered soil reads clearly darker and richer than dry tilled soil (about 3:1 in luminance, was 2.4:1).
+TEX_TONES = {'tex-soil-wet': 'soil-wet-deep'}
 
 
 def cap_saturation(rgba, smax):
@@ -454,6 +457,8 @@ REMAPS = {
     # Props: a moss-capped rock, and summer grass gone to golden seed.
     'moss': [dict(hue=(0, 360), minC=0.0, L=(0.46, 1.0), to=135, setC=0.07, dL=-0.08, top=0.6)],
     'dry': [dict(hue=(90, 180), minC=0.02, L=(0.2, 0.95), to=85, c=1.0, dL=0.05)],
+    # Watered soil (W6-S4-07, TEX_TONES): darker, a deeper umber with more colour than the dry tilled soil.
+    'soil-wet-deep': [dict(hue=(0, 360), minC=0.0, L=(0.0, 1.0), to=52, c=1.15, dL=-0.07)],
     # Ch 1 town (W6-S4-06): ezraHome's cabin beside hut2's (the same 1807 cabin, mirrored) gets logs silvered by
     # weather and a shake roof gone mossy, so the two side-by-side cabins no longer read as one copy.
     'hut-weathered': [dict(hue=(20, 110), minC=0.01, L=(0.15, 0.85), to=95, c=0.7, dL=-0.02, top=0.5),
@@ -811,6 +816,8 @@ def main():
                 pal = PZ.oklab_to_rgb(lab)
             ix = ix[:px, :px] if ix.shape[0] >= px else np.pad(ix, ((0, px - ix.shape[0]), (0, 0)), mode='wrap')
             out = PZ.to_rgba(ix, pal)
+            if name in TEX_TONES:
+                out = remap(out, REMAPS[TEX_TONES[name]])
         elif name.startswith('vista-'):
             vw = rec['target_w'] if (rec and 'target_w' in rec) else o.get('w', 480)
             ix, pal = PZ.pixelize(np.asarray(src.convert('RGBA')).copy(), vw, None, o['colors'], smooth=o['smooth'])

@@ -1443,8 +1443,8 @@ function drawSoil(ctx, S, sx0, sy0, sx1, sy1, u) {
   const has = (x, y) => S.soil[x + ',' + y] != null && !(pend && pend.has(x + ',' + y));
   const e = PX.on ? PX.S : Math.max(1, u * 0.07);
   for (const [x, y, st] of tiles) {
-    // pixel style: a solid rim colour, never a blend
-    ctx.fillStyle = PX.on ? (st === 2 ? '#3a2616' : '#4e3420') : 'rgba(30,18,8,0.35)';
+    // pixel style: a solid rim colour, never a blend (W6-S4-07: the watered rim stays darker than the deeper wet soil)
+    ctx.fillStyle = PX.on ? (st === 2 ? '#1e120a' : '#4e3420') : 'rgba(30,18,8,0.35)';
     if (!has(x, y - 1)) ctx.fillRect(x * u, y * u, u, e);
     if (!has(x, y + 1)) ctx.fillRect(x * u, (y + 1) * u - e * 1.6, u, e * 1.6);
     if (!has(x - 1, y)) ctx.fillRect(x * u, y * u, e, u);

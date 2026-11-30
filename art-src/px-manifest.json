@@ -299,7 +299,7 @@
     "tex-sand": {"origin": "px-gen", "packer": "pack-px.py", "repeat_tiles": 4, "target_w": 128, "shipped_w": 128, "shipped_h": 128, "outline": "none", "key_holes": false},
     "tex-snow": {"origin": "px-gen", "packer": "pack-px.py", "repeat_tiles": 4, "target_w": 128, "shipped_w": 128, "shipped_h": 128, "outline": "none", "key_holes": false},
     "tex-soil": {"origin": "px-gen", "packer": "pack-px.py", "repeat_tiles": 2, "target_w": 64, "shipped_w": 64, "shipped_h": 64, "outline": "none", "key_holes": false},
-    "tex-soil-wet": {"origin": "px-gen", "packer": "pack-px.py", "repeat_tiles": 2, "target_w": 64, "shipped_w": 64, "shipped_h": 64, "outline": "none", "key_holes": false},
+    "tex-soil-wet": {"origin": "px-gen", "packer": "pack-px.py", "repeat_tiles": 2, "target_w": 64, "shipped_w": 64, "shipped_h": 64, "outline": "none", "key_holes": false, "tone": "soil-wet-deep"},
     "tex-tufa": {"origin": "px-gen", "packer": "pack-px.py", "repeat_tiles": 4, "target_w": 128, "shipped_w": 128, "shipped_h": 128, "outline": "none", "key_holes": false},
     "tree-magnolia": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1.83, "target_w": 59, "shipped_w": 61, "shipped_h": 73, "outline": "selout", "key_holes": true},
     "tree-oak-fa": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 2.28, "target_w": 73, "shipped_w": 75, "shipped_h": 67, "outline": "selout", "key_holes": true},
