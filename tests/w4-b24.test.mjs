@@ -285,4 +285,53 @@ export const tests = [
       t.expect(!s.saveReadOnly, 'saving is back on');
     },
   },
+  {
+    name: 'W6-S6-07 tree variant cells live in the bounded art cache and go at an era turn; the vista vignette cache stays at 4',
+    viewports: ['desktop'],
+    async run(t) {
+      let most = 0;
+      for (const ch of [1, 2, 3, 4, 5, 6]) {
+        await chapter(t, ch, { at: 'farmDoor', time: 600 });
+        await waitArt(t);
+        for (const place of ['field', 'bridge', 'town', 'springs', 'creek', 'farmDoor']) {
+          if (!(await t.game('act', 'goto', place))) continue;
+          await t.game('step', 2);
+          most = Math.max(most, await t.page.evaluate(() => window.__vovScene.renderCaches().art.size));
+        }
+      }
+      const C = await t.page.evaluate(() => { const a = window.__vovScene.renderCaches().art; return { size: a.size, cap: a.cap, trees: a.keys().filter((k) => k.startsWith('tree|')).length }; });
+      t.log(`art cache: at most ${most}/${C.cap} over a walk of all six chapters; ${C.trees} tree variant cells in Ch 6`);
+      t.expect(most <= C.cap && C.cap === 512, `the art cache never passed its cap (${most}/${C.cap})`);
+      // Ch 1's border oaks and pines draw their variant cells from the art cache; an era turn empties them.
+      await chapter(t, 1, { at: 'farmDoor', time: 600 });
+      await waitArt(t);
+      for (const place of ['field', 'town', 'farmDoor']) { await t.game('act', 'goto', place); await t.game('step', 2); }
+      const turn = await t.page.evaluate(() => {
+        // by canvas identity: the turn draws the new era (its own tree cells) as the wipe starts
+        const a = window.__vovScene.renderCaches().art, cells = () => a.keys().filter((k) => k.startsWith('tree|')).map((k) => a.get(k));
+        const before = cells();
+        window.__game.act('completeGoals'); window.__game.act('turnEra');
+        const after = cells();
+        return { before: before.length, after: after.length, kept: after.filter((c) => before.includes(c)).length };
+      });
+      await t.game('act', 'endWipe');
+      await t.game('act', 'closeAll');
+      t.expect(turn.before > 0, `Ch 1 drew tree variant cells from the art cache (${turn.before})`);
+      t.equal(turn.kept, 0, `the era turn cleared them (${turn.after} new Ch 2 cells drawn since)`);
+      // The vignette: keyed by size and phase only, so ten sizes keep the newest four.
+      await t.game('scene', 'title');
+      await waitArt(t);
+      const v = await t.page.evaluate(() => {
+        const vc = window.__vovScene.vignetteCache(), c = document.createElement('canvas'), g = c.getContext('2d'), out = [];
+        vc.clear();
+        for (let i = 0; i < 10; i++) { const w = 640 + i * 64, h = 400 + i * 40; c.width = w; c.height = h; window.__vovScene.vista(g, w, h, 3); out.push(vc.size); }
+        const cells = vc.keys().map((k) => { const e = vc.get(k); return e.c.width * e.c.height; });
+        return { sizes: out, cap: vc.cap, cells, keys: vc.keys() };
+      });
+      t.log(`vignette cache sizes ${v.sizes.join(',')}; cells ${v.cells.join(',')} (about ${Math.round(v.cells.reduce((a, b) => a + b, 0) * 4 / 1024)} KB)`);
+      t.equal(v.cap, 4, 'the vignette cache is capped at 4');
+      t.expect(v.sizes[v.sizes.length - 1] === 4 && Math.max(...v.sizes) <= 4, `ten sizes keep four vignettes (${v.sizes.join(',')})`);
+      t.expect(v.keys.every((k) => k.split('|').length === 5), `keyed by size, scale and phase only, no chapter (${v.keys[0]})`);
+    },
+  },
 ];

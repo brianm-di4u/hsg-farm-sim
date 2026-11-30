@@ -2486,6 +2486,10 @@ function benchActors(list, ctx, cam, u, now) {
 // The vista vignette, one cell per art pixel (k screen px) on the panorama's grid (phase px, py), alpha in Bayer-
 // dithered steps (MAT_LIGHT.vista.vignette). Cached per size: the title and the era wipe redraw it every frame.
 const vignettes = lruCache(4);
+// Test hook (W6-S6-07). Unlike the caches clearRenderCaches() empties, nothing in a vignette belongs to a chapter (it is
+// keyed by size, scale and phase, its colour is MAT_LIGHT's), so it is kept across era turns: at most 4 art-pixel
+// canvases, and clearing it at the turn would only rebuild one as the era wipe starts drawing.
+export const vignetteCache = () => vignettes;
 function vistaVignette(w, h, k, px, py) {
   const key = `${w}|${h}|${k}|${px}|${py}`;
   let v = vignettes.get(key);
