@@ -352,16 +352,18 @@ export function composePx(imgs, look, skinHex, face, frame, cw, ch, perDir = 7) 
 // overhead_strike (hoe/axe/pick) through use0-4 plus its two recovery beats use5-6 (the body is back on its idle cell,
 // the fists still at use4), forward_pour_hold (jug) on use4 (lift) and use3 (tip), the scythe's low sweep and the Ch 5-6
 // Garden tiller's two-handed waist push on use2-4. `handSocket` is measured on the Wave 3 native sheets (Ch 1-3
-// stewards' packed use cells, tools/pack-chars-px.py --native; all three within about 3 art px); `fallbackSocket` on the
-// Wave 2 Blender-px cells the Ch 4-6 stewards still compose from (chars-trousers/-dress/-overlay). Angles keep every
+// stewards' packed use cells, tools/pack-chars-px.py --native; all three within about 3 art px, and the Ch 4-6 stewards'
+// W4-B27 cells sit on the same points); `fallbackSocket` on the Wave 2 Blender-px cells (chars-trousers/-dress/-overlay),
+// kept for a chapter whose sheet is missing. Angles keep every
 // held tool at least 4 art px clear of a tall hat (slouch brim, bonnet, fedora, toque) in all four facings
-// (tests/w4-b12.test.mjs). `right` mirrors `left` (hx and the angle change sign).
+// (tests/w4-b12.test.mjs; W4-B27 reran it on the Ch 4-6 sheets and moved up/use1 from [0, -42, -71] to
+// [0, -43, -60] for Ray's fedora: 1.41 -> 4.12 art px, the other hats 4.47+). `right` mirrors `left` (hx and the angle change sign).
 // Rows: [hx, hy, angleDeg, zBehind] per frame, in the order of SOCKET_FRAMES.
 const SOCKET_FRAMES = { strike: [0, 1, 2, 3, 4, 5, 6], pour: [3, 4], sweep: [2, 3, 4], tiller: [2, 3, 4] };
 const NATIVE_RIG = {
   strike: {
     down: [[-12, -27, -131, 1], [0, -33, 175, 1], [0, -13, 145, 0], [0, -5, 145, 0], [0, -12, 135, 0], [0, -12, 125, 0], [0, -12, 115, 0]],
-    up: [[-11, -28, -150, 1], [0, -42, -71, 1], [0, -15, -122, 1], [0, -6, 46, 1], [0, -14, 53, 1], [0, -14, 54, 1], [0, -14, 55, 1]],
+    up: [[-11, -28, -150, 1], [0, -43, -60, 1], [0, -15, -122, 1], [0, -6, 46, 1], [0, -14, 53, 1], [0, -14, 54, 1], [0, -14, 55, 1]],
     left: [[10, -28, 175, 1], [-3, -32, 179, 1], [-11, -17, -25, 0], [-9, -7, -90, 0], [-11, -13, -65, 0], [-11, -13, -45, 0], [-11, -13, -31, 0]],
   },
   pour: { down: [[0, -5, 32, 0], [0, -12, 8, 0]], up: [[0, -6, 28, 1], [0, -14, 8, 1]], left: [[-9, -7, -38, 0], [-11, -13, -8, 0]] },

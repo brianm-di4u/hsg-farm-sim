@@ -11,7 +11,7 @@ const waitArt = (t) => t.page.waitForFunction(() => { const s = window.__game.ge
 
 export const tests = [
   {
-    name: 'W3-S1-01 every shipped chapter's people draw whole 42x63 cells from chars-ch<N> (4-pose stride, 5 steward tool poses); an unshipped chapter falls back cleanly',
+    name: 'W3-S1-01 the people of every shipped chapter draw whole 42x63 cells from chars-ch<N> (4-pose stride, 5 steward tool poses); an unshipped chapter falls back cleanly',
     viewports: ['desktop', 'mobile'],
     async run(t) {
       const audit = async (ch, at) => {

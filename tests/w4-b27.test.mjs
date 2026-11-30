@@ -168,10 +168,17 @@ export const tests = [
             : [['down', 'IDLE', 0, null, 'idle-down'], ['up', 'IDLE', 0, null, 'idle-up'], ['left', 'IDLE', 0, null, 'idle-left'], ['right', 'IDLE', 0, null, 'idle-right'],
               ['right', 'WALK', 1, null, 'walk-right'], ['down', 'FATIGUED_WALK', 1, null, 'tired-walk-down'], ['left', 'FATIGUED_WALK', 3, null, 'tired-walk-left'],
               ['down', 'ACT_STRIKE', 1, 'hoe', 'hoe-overhead-down'], ['left', 'ACT_STRIKE', 3, 'hoe', 'hoe-impact-left'], ['up', 'ACT_STRIKE', 2, 'axe', 'axe-swing-up']];
+          const vp = t.vp.width < 700 ? 'mobile' : 'desktop';
           for (const [face, st, k, tool, name] of shots) {
             const r = await pose(face, st, k, tool);
             t.expect(r.src === 'wave3-atlas', `Ch ${ch} ${tag} ${name}: drawn from the native sheet (${JSON.stringify(r)})`);
-            await t.shot(`w4-b27-ch${ch}-${tag}-${name}`, { wait: false });
+            const full = await t.shot(`w4-b27-ch${ch}-${tag}-${name}-${vp}`, { wait: false });
+            // and the steward up close: 3 x 3.5 tiles around the feet, from the same frame
+            const clip = await t.page.evaluate(() => {
+              const sc = window.__vovScene, pl = window.__vovApp.gm.S.player, p = sc.tileToScreen(pl.x, pl.y), b = sc.R.canvas.getBoundingClientRect(), ts = sc.R.ts;
+              return { x: Math.max(0, b.left + p.x - 1.5 * ts), y: Math.max(0, b.top + p.y - 2.6 * ts), width: 3 * ts, height: 3.5 * ts };
+            });
+            await t.page.screenshot({ path: full.file.replace(/\.png$/, '-zoom.png'), clip });
           }
           await t.game('act', 'clock', null);
         }
