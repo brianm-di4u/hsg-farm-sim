@@ -197,6 +197,9 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   ambient mood and transition chime (no music tracks per `CD-WF6-02`). Money carries over at 100% (it's
   the family farm), as do the Almanac, commemorative `S.chronicle` chapter ledger (zero passive stat-buff
   stacking per `CD-WF1-03`), collection log, whetstone and placed farm objects (huts and stands retire, placed or stored in the pack or chest).
+  Each era turn adds one Chronicle entry: steward, year, days, money earned, that chapter's harvests and catches,
+  and a commemorative family heirloom (`HEIRLOOMS`, e.g. Ada's flatboat pole). The Journal's Goals tab lists the
+  entries so far under the goals, and the finale shows them with each steward. Heirlooms grant nothing.
   Finishing Chapter 6 displays the **Vale Family Chronicle** finale and enters `!S.finished`-guarded Free
   Play.
 - **Framing:** each chapter is a new generation of the fictional Vale family on the same creek-bottom farm.

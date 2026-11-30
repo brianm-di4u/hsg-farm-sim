@@ -737,6 +737,14 @@ function drawValleyMap(canvas, gm) {
   ctx.fillStyle = '#e03a3a';
   ctx.fillRect(px - 2, py - 2, 4, 4);
 }
+// W1-S1-14: the Vale Family Chronicle so far, under the chapter's goals: each finished chapter's steward, record and
+// heirloom (nothing until Chapter 1 is finished).
+function chronLedger(S) {
+  const recs = (S.chronicle || []).slice().sort((a, b) => a.ch - b.ch);
+  if (!recs.length) return '';
+  const rows = recs.map((r) => `<li class="li chron-rec"><div class="grow"><b>${esc(String(r.year))} · ${esc(r.who)}</b> <span class="small muted">${esc(r.title)}</span><div class="small">${esc(chronMeta(r))}</div><div class="small muted">Heirloom: ${esc(heirloomOf(r))}</div></div></li>`).join('');
+  return `<details class="alm-group chron-ledger" open><summary><span>Vale Family Chronicle</span><span class="small muted">${recs.length} of 6 stewards</span></summary><ul class="list">${rows}</ul></details>`;
+}
 export function journalScreen(gm, tab = 'goals') {
   const S = gm.S, C = D.CHAPTERS[S.ch];
   const openSide = D.QUESTS.filter((q) => q.ch === S.ch && !q.goal && S.quests[q.id] && !S.quests[q.id].done).length;
@@ -763,7 +771,7 @@ export function journalScreen(gm, tab = 'goals') {
           : 'Finish all five goals to turn the era.';
     body = `<p><b>Chapter ${S.ch}: ${esc(C.title)}</b> <span class="muted">(${C.year}, ${esc(C.who)})</span></p>
       <ul class="list">${goals.map(qli).join('')}</ul>
-      <p class="small">${footer}</p>`;
+      <p class="small">${footer}</p>${chronLedger(S)}`;
   } else if (tab === 'quests') {
     body = `<ul class="list">${D.QUESTS.filter((q) => q.ch === S.ch && !q.goal).map(qli).join('')}</ul>`;
   } else if (tab === 'people') {
@@ -1027,6 +1035,12 @@ export function signScreen(kind, gm) {
       <p class="small">Fill empty jugs here for hot spring water. The soak pool is just down the slope.</p></div>`);
   }
 }
+// W1-S1-14: one Chronicle record in words: days, earnings, harvests and catches (entries saved before W4-B05 have no
+// harvest or catch counts, so those parts are left out), and the steward's commemorative heirloom.
+export function chronMeta(rec) {
+  return [`${rec.days}d`, money(rec.earned), rec.harvests != null && `${rec.harvests.toLocaleString('en-US')} harvested`, rec.catches != null && `${rec.catches.toLocaleString('en-US')} caught`].filter(Boolean).join(' · ');
+}
+export const heirloomOf = (rec) => rec.heirloom || D.HEIRLOOMS[rec.ch] || '';
 export function cardScreen(card) {
   let chronHtml = '';
   if (card.chronicle) {
@@ -1044,8 +1058,8 @@ export function cardScreen(card) {
     ];
     const eraRows = D.CHAPTERS.slice(1).map((C) => {
       const rec = byCh.get(C.n);
-      const meta = rec ? `${rec.days}d · ${money(rec.earned)}` : C.title;
-      return `<li class="chron-era"><b>${C.year} · ${esc(C.who)}</b><span class="small muted">${esc(meta)}</span></li>`;
+      const meta = rec ? chronMeta(rec) : C.title;
+      return `<li class="chron-era"><b>${C.year} · ${esc(C.who)}</b><span class="small muted">${esc(meta)}</span>${rec ? `<span class="small chron-heir">Heirloom: ${esc(heirloomOf(rec))}</span>` : ''}</li>`;
     }).join('');
     chronHtml = `<div class="chronicle">
       <div class="chron-stats">${stats.map(([k, v]) => `<div class="chron-stat"><span class="small muted">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>

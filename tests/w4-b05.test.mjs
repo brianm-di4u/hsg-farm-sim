@@ -4,7 +4,7 @@
 // Every check here is deterministic: fixed run seeds, a paused clock, and only the state under test is counted (the
 // ripple sets come from the day's own seeded stream, and nothing ambient feeds them).
 import * as D from '../src/js/sim/data.js';
-import { chapter, click } from './helpers.mjs';
+import { chapter, click, freeField } from './helpers.mjs';
 
 const S = (t, f, a) => t.page.evaluate(f, a);
 
@@ -200,6 +200,89 @@ export const tests = [
       const c2 = await t.game('act', 'placeOf', 'ezraHome');
       const pl2 = (await t.state()).places, town2 = pl2.ezraHome || pl2.street;
       t.equal(`${c2.x},${c2.y}`, `${town2.x},${town2.y}`, 'outside Chapter 1 ezraHome is the world place');
+    },
+  },
+  {
+    name: 'W1-S1-14 Chronicle: each era turn records harvests, catches and an heirloom, shown in the Journal, with no stat buff',
+    async run(t) {
+      await chapter(t, 1, { time: 600, setup: { inv: [{ id: 'hoe' }] } });
+      const fs = await freeField(t, 4, 18, 2);
+      t.equal(fs.length, 2, 'two free field tiles');
+      await t.game('setState', { crops: fs.map((f) => ({ x: f.x, y: f.y, id: 'radish', age: 3, watered: true })) });
+      for (const f of fs) {
+        await t.game('act', 'teleport', f.x, f.y - 1, 'down');
+        await t.game('act', 'select', 7); // an empty hand harvests
+        await t.game('act', 'use');
+      }
+      let s = await t.state();
+      const harvested = s.stats.harvested;
+      t.expect(harvested >= 2 && harvested <= 4, `two ripe radishes harvested (${harvested})`);
+      await S(t, () => { window.__vovApp.gm.S.cstats.caught = { bream: 2, catfish: 1 }; });
+      const before = { maxEnergy: s.maxEnergy, flags: JSON.stringify(s.flags) };
+      await t.game('act', 'completeGoals');
+      await t.game('act', 'turnEra');
+      await t.game('act', 'endWipe');
+      await t.game('act', 'closeAll');
+      s = await t.state();
+      t.equal(s.ch, 2, 'turned to Chapter 2');
+      const rec = s.chronicle.find((c) => c.ch === 1);
+      t.expect(rec && rec.who === 'Ada Vale' && rec.year === 1807, 'Chapter 1 entry recorded for Ada Vale, 1807');
+      t.equal(rec && rec.harvests, harvested, 'the entry counts the chapter\'s harvests');
+      t.equal(rec && rec.catches, 3, 'and its catches (2 bream + 1 catfish)');
+      t.equal(rec && rec.heirloom, 'Ada\'s flatboat pole', 'and Ada\'s commemorative heirloom');
+      // Commemorative only (CD-WF1-03): no energy, flag or price change rides on the entry.
+      t.equal(s.maxEnergy, before.maxEnergy, 'no +maxEnergy');
+      t.equal(JSON.stringify(Object.keys(s.flags).filter((k) => /heir|chron/i.test(k))), '[]', 'no heirloom or chronicle flag');
+      t.equal(s.chapterEarned, 0, 'the new chapter starts its own count');
+
+      // The Journal's Goals tab shows the Chronicle so far.
+      await t.game('scene', 'journal');
+      const txt = await t.page.textContent('#screen');
+      t.expect(/Vale Family Chronicle/.test(txt) && /1 of 6 stewards/.test(txt), `the Goals tab shows the Chronicle (${(txt.match(/Vale Family Chronicle.{0,40}/) || [''])[0]})`);
+      t.expect(txt.includes('1807 · Ada Vale') && txt.includes(`${harvested} harvested · 3 caught`) && txt.includes('Heirloom: Ada\'s flatboat pole'), 'with Ada\'s record and heirloom');
+      t.expect(txt.indexOf('Vale Family Chronicle') > txt.indexOf('to turn the era'), 'below the chapter\'s goals');
+      await t.shot('w4b05-journal-chronicle');
+      await t.checkLayout();
+      await t.game('act', 'closeAll');
+
+      // Chapter 1 before any turn has no Chronicle block.
+      await chapter(t, 1);
+      await t.game('scene', 'journal');
+      t.expect(!/Vale Family Chronicle/.test(await t.page.textContent('#screen')), 'no Chronicle block before the first era turn');
+      await t.game('act', 'closeAll');
+    },
+  },
+  {
+    name: 'W1-S1-14 finale: each steward shows harvests, catches and heirloom; an entry saved before this batch still reads',
+    async run(t) {
+      await chapter(t, 6);
+      await t.game('setState', {
+        totalDays: 100,
+        chronicle: [
+          { ch: 1, year: 1807, who: 'Ada Vale', title: 'Steam Valley', days: 17, earned: 1240 }, // an older save's entry
+          { ch: 2, year: 1871, who: 'Caleb Vale', title: 'The Reservation', days: 18, earned: 3120, harvests: 140, catches: 9, heirloom: 'Caleb\'s shingle froe' },
+          { ch: 3, year: 1886, who: 'Nora Vale', title: 'Golden Age of the Row', days: 19, earned: 2980, harvests: 150, catches: 4, heirloom: 'Nora\'s hotel-kitchen ledger' },
+          { ch: 4, year: 1931, who: 'Ray Vale', title: 'The Open Town', days: 18, earned: 3410, harvests: 120, catches: 12, heirloom: 'Ray\'s goat bell' },
+          { ch: 5, year: 1955, who: 'June Vale', title: 'Mid-Century', days: 17, earned: 3820, harvests: 1234, catches: 7, heirloom: 'June\'s hand-painted stand sign' },
+        ],
+      });
+      await S(t, () => { window.__vovApp.gm.S.cstats.harvested = 31; window.__vovApp.gm.S.cstats.caught = { bass: 5 }; });
+      await t.game('act', 'completeGoals');
+      await t.game('act', 'turnEra');
+      const s = await t.state();
+      t.expect(s.finished && s.chronicle.length === 6, 'the story is finished with six entries');
+      const sam = s.chronicle.find((c) => c.ch === 6);
+      t.expect(sam && sam.harvests === 31 && sam.catches === 5 && sam.heirloom === 'Sam\'s market-day apron', `Sam's entry (${JSON.stringify(sam)})`);
+      const rows = await t.page.$$eval('#screen .chron-era', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+      t.equal(rows.length, 6, 'six stewards in the finale');
+      t.expect(rows[0].includes('17d · $1,240') && !/harvested/.test(rows[0]) && rows[0].includes('Heirloom: Ada\'s flatboat pole'), `an older entry shows its days and earnings and Ada's heirloom (${rows[0]})`);
+      t.expect(rows[4].includes('1,234 harvested · 7 caught') && rows[4].includes('Heirloom: June\'s hand-painted stand sign'), `June's row (${rows[4]})`);
+      t.expect(rows[5].includes('31 harvested · 5 caught') && rows[5].includes('Heirloom: Sam\'s market-day apron'), `Sam's row (${rows[5]})`);
+      const heir = await t.page.$$eval('#screen .chron-heir', (els) => els.map((e) => { const r = e.getBoundingClientRect(), p = e.parentElement.getBoundingClientRect(); return r.left - p.left; }));
+      t.expect(heir.length === 6 && heir.every((d) => d < 16), `each heirloom sits on its own line under its steward (${heir.map((d) => d.toFixed(0)).join(',')})`);
+      await t.shot('w4b05-finale-chronicle');
+      await t.checkLayout();
+      t.equal(await t.page.$eval('[data-act="cardnext"]', (b) => b.textContent), 'Keep farming', 'the finale still ends with Keep farming');
     },
   },
 ];

@@ -78,6 +78,18 @@ export const CHAPTERS = [null,
     closing: ['f-majestic-fire', 'f-47-springs', 'f-4400-years', 'f-great-american-spa'] },
 ];
 
+// W1-S1-14: each steward's commemorative family heirloom for the Vale Family Chronicle (game content: invented
+// family keepsakes drawn from each chapter's own work, not historical claims). Commemorative only: no stat buff
+// of any kind (CD-WF1-03).
+export const HEIRLOOMS = [null,
+  'Ada\'s flatboat pole',
+  'Caleb\'s shingle froe',
+  'Nora\'s hotel-kitchen ledger',
+  'Ray\'s goat bell',
+  'June\'s hand-painted stand sign',
+  'Sam\'s market-day apron',
+];
+
 // ---------- crops (all numbers are game numbers) ----------
 // ic: icon shape + colors. seasons: when it grows. days: to ripe. regrow: days to ripe again.
 export const CROPS = {

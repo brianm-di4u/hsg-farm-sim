@@ -87,7 +87,7 @@ export function rebuildWorld(gm) {
   gm.navVersion++;
 }
 
-const emptyCstats = () => ({ planted: 0, shipped: {}, shippedKind: {}, crafted: {}, placed: {}, collected: {}, caught: {}, donated: 0, visited: {}, midpoint: false, homestretch: false, goalsNotified: false, fundStage: 0 });
+const emptyCstats = () => ({ planted: 0, harvested: 0, shipped: {}, shippedKind: {}, crafted: {}, placed: {}, collected: {}, caught: {}, donated: 0, visited: {}, midpoint: false, homestretch: false, goalsNotified: false, fundStage: 0 });
 
 export function enterChapter(gm, ch, opts = {}) {
   const S = gm.S;
@@ -831,6 +831,7 @@ function harvest(gm, x, y) {
   if (!canFit(S, [[c.id, n]])) { S.rs = savedRs; return packFull(gm); }
   addItem(S, c.id, n);
   S.stats.harvested += n;
+  S.cstats.harvested = (S.cstats.harvested || 0) + n; // this chapter's harvests, for its Chronicle entry (W1-S1-14)
   if (def.regrow) { c.age = def.days - def.regrow; c.h++; }
   else { delete S.crops[k]; S.soil[k] = 1; }
   sound(gm, 'pickup');
@@ -1839,7 +1840,10 @@ export function turnEra(gm) {
   for (const f of closing) if (!S.almanac.includes(f)) S.almanac.push(f);
   S.chronicle = Array.isArray(S.chronicle) ? S.chronicle : [];
   if (!S.chronicle.some((c) => c.ch === from)) {
-    S.chronicle.push({ ch: from, year: C.year, who: C.who, title: C.title, days: S.day, earned: Math.round(S.chapterEarned) });
+    // W1-S1-14: the steward's harvests, catches and commemorative heirloom too; a ledger only, it grants nothing.
+    const cs = S.cstats || {};
+    const catches = Object.values(cs.caught || {}).reduce((a, n) => a + n, 0);
+    S.chronicle.push({ ch: from, year: C.year, who: C.who, title: C.title, days: S.day, earned: Math.round(S.chapterEarned), harvests: cs.harvested || 0, catches, heirloom: D.HEIRLOOMS[from] });
   }
   if (from === 6) { S.finished = true; emit(gm, 'finale'); return { from, to: null, closing }; }
   enterChapter(gm, from + 1);
