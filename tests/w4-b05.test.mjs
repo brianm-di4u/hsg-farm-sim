@@ -168,6 +168,7 @@ export const tests = [
       t.expect(reach, 'the hut\'s front tile is reachable from the farm door');
 
       // At 18:30 he heads home: he walks to the hut, and the Journal map names it.
+      await t.game('act', 'closeAll'); // the goal card the hut opened would stop the clock
       await t.game('setState', { time: 1109 });
       let ez = null;
       for (let i = 0; i < 40; i++) {
@@ -175,6 +176,8 @@ export const tests = [
         ez = (await t.state()).npcs.find((n) => n.id === 'ezra');
         if (ez.place === 'ezraHome' && ez.tx === 18 && ez.ty === 11) break;
       }
+      const now = await t.state();
+      t.expect(now.time > 1110 && now.time < 1320, `the clock ran past 18:30 (${now.clock})`);
       t.expect(ez.place === 'ezraHome' && ez.tx === 18 && ez.ty === 11, `Ezra walks home to the hut's front tile (${ez.tx},${ez.ty}, ${ez.place})`);
       await t.game('scene', 'journal');
       await click(t, 'jtab', 'map');
