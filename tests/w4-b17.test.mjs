@@ -113,4 +113,32 @@ export const tests = [
       }
     },
   },
+  {
+    name: 'W5-S2-05 Help names the ring-and-star ripe badge; the About credit matches the character art that ships',
+    async run(t) {
+      await chapter(t, 4, { time: 700 });
+      await waitArt(t);
+      // Which characters draw from the generated sheets and which from the Blender-px atlases, Ch 1 and Ch 4.
+      const sources = await t.page.evaluate(() => {
+        const sc = window.__vovScene, roster = sc.CHARACTER_ICONIC_TRAITS, look = { shirt: '#808080', pants: '#404040', hat: 'none', skin: 1 };
+        const out = {};
+        for (const id of Object.keys(roster)) { const sp = sc.PA.personSprite(id, look, 'down', 'idle', 32); if (sp) out[id] = { ch: roster[id].ch, src: sp.source }; }
+        return out;
+      });
+      const ch4Blender = Object.values(sources).some((s) => s.ch === 4 && s.src === 'blender-px');
+      await t.game('scene', 'help');
+      const help = await t.page.textContent('#screen');
+      t.expect(/Ripe crops wear a gold ring with a star\./.test(help), 'Help describes the ripe badge as drawn: a gold ring with a star');
+      t.expect(!/wear a ring badge/.test(help), 'the old "ring badge" line is gone');
+      await t.shot('w4-b17-help');
+      await t.game('act', 'closeAll');
+      await t.game('scene', 'about');
+      const about = await t.page.textContent('#screen');
+      t.expect(/made for this game with AI image tools/.test(about), 'About credits AI image tools (CD-WF0-04, decision 4)');
+      t.equal(/Blender renders/.test(about), ch4Blender, `About names Blender renders exactly while characters still draw from the Blender-px atlases (Ch 4 Blender-px: ${ch4Blender})`);
+      t.expect(!/finished by hand|Painted art/i.test(about), 'no "finished by hand" and no retired painted-art credit');
+      t.expect(!/research\/|\.md\)|\(game\)/.test(about.replace(/SAMPLES\.md/g, '')), 'no repo paths or (game) tags in About');
+      await t.shot('w4-b17-about');
+    },
+  },
 ];

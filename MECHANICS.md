@@ -110,7 +110,7 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   Each morning: watered crops grow one day; tilled soil without a crop has a 20% chance to revert;
   `watered` resets to `tilled` unless it rained or a sprinkler covers the tile.
 - **Crop data** (`data.js`): `{ id, era: [chapters], seasons, days, regrow, seed, sell, energy? }`.
-  Stages are drawn from `days` (seed, sprout, young, mature, ripe). Ripe crops show a ring badge.
+  Stages are drawn from `days` (seed, sprout, young, mature, ripe). Ripe crops show a gold ring-and-star badge.
   Out-of-season crops wilt at the season change (they become a dead stalk you clear with the scythe).
 - **Harvest:** Use with empty hands or the scythe on a ripe crop. Yield 1 (+1 at 10% chance); regrowing
   crops return to their regrow stage.

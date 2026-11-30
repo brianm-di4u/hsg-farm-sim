@@ -476,7 +476,7 @@ export function helpScreen() {
       <tr><td>Skip the era wipe</td><td><span class="kbd">Space</span> · <span class="kbd">Enter</span> · click or tap</td></tr>
     </table>
     <h3>How to farm</h3>
-    <p>Hoe the soil in your field, plant seeds that grow in the current season, and water them with the jug every day (rain does it for you). Ripe crops wear a ring badge. Sleep to end the day; staying up past 2:00 costs money.</p>
+    <p>Hoe the soil in your field, plant seeds that grow in the current season, and water them with the jug every day (rain does it for you). Ripe crops wear a gold ring with a star. Sleep to end the day; staying up past 2:00 costs money.</p>
     <p>Energy drops as you work. Eat food, soak in a hot pool once a day, or sleep. A whetstone made from ridge novaculite makes your tools cheaper to use.</p>
     <h3>Selling and storing</h3>
     <p>The shipping bin by your house pays overnight. <b>Ship</b> sends a whole stack and <b>Ship 1</b> sends one. <b>Ship produce</b> sends your crops, fish and forage, but keeps what an open delivery quest needs while <b>Keep delivery-quest items</b> is on. In a chest, click a stack to move it all; Shift+Click, or turn on <b>Move 1</b>, to move one.</p>

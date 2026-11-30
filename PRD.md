@@ -171,8 +171,8 @@ Procedural Canvas art, palettes pasted from `shared/design/tokens.css` (`ERA_PAL
 motifs from `research/visual-style-guide.md` (log cabin, plank bathhouse, cream brick and red tile,
 Deco chevrons and neon, motor-hotel slab and starbursts, restored brick and lake blues). Tufa, steam and
 algae colors from the thermal-water palette. People are chunky 1 × 1.5-tile figures with era clothing
-colors, a dark outline and a name tag when near, readable at 34 px tiles. Ripe crops carry a ring
-badge; watered soil a droplet; quest-givers a "!" bubble — shape and label, never color alone.
+colors, a dark outline and a name tag when near, readable at 34 px tiles. Ripe crops carry a gold
+ring-and-star badge; watered soil a droplet; quest-givers a "!" bubble — shape and label, never color alone.
 
 **Character art contract (`W1-S5-09`, WF-1 → WF-3).** The people are drawn in the same 16-bit pixel craft as
 Bathhouse Row's buildings and the item icons, and they keep the chibi scale. WF-3 owns the art and its lift
