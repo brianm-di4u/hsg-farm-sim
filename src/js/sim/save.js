@@ -1,6 +1,7 @@
 // Versioned saves. localStorage access is wrapped by the caller (main.js); this module only
 // serializes, migrates and validates.
 import { VERSION } from './sim.js';
+import { DAY_START } from './data.js';
 
 export const SAVE_KEY = 'vov-farm-save';
 export const REPLAY_KEY = 'vov-farm-replay';
@@ -77,6 +78,9 @@ export function validate(s) {
   for (const k of need) if (s[k] == null) throw new Error('save is missing ' + k);
   if (!(s.ch >= 1 && s.ch <= 6)) throw new Error('bad chapter');
   if (!Array.isArray(s.inv)) throw new Error('bad inventory');
+  // W6-S6-15: the shipped build (before wave 1 added fishing ripples) stored the soak against S.day and never cleared it
+  // at an era turn; since 4da7617 it holds S.totalDays and resets each chapter. Read before the fill below adds ripples.
+  const oldSoak = s.ripples == null;
   // Fill fields added after a save was written.
   s.cstats = s.cstats || { planted: 0, shipped: {}, shippedKind: {}, crafted: {}, placed: {}, collected: {}, caught: {}, donated: 0, visited: {} };
   s.chest = s.chest || new Array(24).fill(null);
@@ -84,5 +88,12 @@ export function validate(s) {
   s.flags = s.flags || {}; s.stats = s.stats || { shipped: 0, earned: 0, caught: 0, harvested: 0 };
   s.almanac = s.almanac || []; s.chronicle = Array.isArray(s.chronicle) ? s.chronicle : []; s.chaptersReached = s.chaptersReached || [s.ch];
   s.totalDays = s.totalDays ?? s.day;
+  // A save marked soakClock 'total' is already right. In an old save soakDay === day means today's soak unless it was
+  // written at wake-up (06:00: every save the old build made by itself, at a sleep or an era turn), when nothing can
+  // have been done yet and it is a leak from an earlier chapter's day of that number.
+  if (s.soakClock !== 'total') {
+    if (oldSoak) s.soakDay = s.soakDay != null && s.soakDay >= 0 && s.soakDay === s.day && s.time > DAY_START ? s.totalDays : -1;
+    s.soakClock = 'total';
+  }
   return s;
 }

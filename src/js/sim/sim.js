@@ -24,7 +24,7 @@ export function newGame(opts = {}) {
     player: { x: 4.5, y: 13.9, face: 'down', moving: false, walk: 0 }, sel: 0, inv: new Array(INV_SIZE).fill(null), jug: 0,
     soil: {}, crops: {}, objs: {}, forage: {}, ripples: {}, ripplePeriod: 0, animals: [], trough: 0, penOut: {}, chest: new Array(INV_SIZE).fill(null),
     npcs: {}, quests: {}, chapterEarned: 0, bin: [], standStock: [], lastEstate: null, cstats: null, stats: { shipped: 0, earned: 0, caught: 0, harvested: 0 },
-    almanac: [], chronicle: [], flags: {}, houseStyle: null, soakDay: -1, springDraws: { hot: 0, cold: 0 }, fishing: null, autoPath: null, summary: null,
+    almanac: [], chronicle: [], flags: {}, houseStyle: null, soakDay: -1, soakClock: 'total', springDraws: { hot: 0, cold: 0 }, fishing: null, autoPath: null, summary: null,
     passOut: false, finished: false, chaptersReached: [1], log: [],
   };
   const gm = { S, world: null, nav: makeNav(), navVersion: 0, events: [], anim: { tick: 0 } };
