@@ -1,6 +1,6 @@
 // Inline the vendored OFL pixel fonts (vendor/fonts/*.woff2: google/fonts subsets and the game's own Vapors Pixel) into assets/fonts.css as
 // data URIs. Chrome blocks @font-face url() loads from file://, so the fonts travel inside the stylesheet,
-// which the build inlines into index.html.  Run: node tools/build-fonts.mjs
+// which index.html links (src/index.html: data-linked).  Run: node tools/build-fonts.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

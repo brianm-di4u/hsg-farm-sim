@@ -76,9 +76,40 @@ export const tests = [
         t.expect(body(shipped) === body(fresh), 'index.html matches a fresh build of src/ (banner aside)');
         const bytes = fs.statSync(path.join(GAME, 'index.html')).size, kb = (n) => (n / 1024).toFixed(1);
         t.log(`index.html ${bytes} bytes (${kb(bytes)} KB); untrimmed build ${Buffer.byteLength(full)} bytes (${kb(Buffer.byteLength(full))} KB); budget ${BUDGET} bytes, ${BUDGET - bytes} to spare`);
+        t.expect(bytes <= BUDGET, `index.html is ${kb(bytes)} KB (<= 750 KB)`);
         // (Multi-line template literals keep their indentation: they are copied byte for byte.)
         t.expect(Buffer.byteLength(bundle(fresh)) < Buffer.byteLength(bundle(full)) - 100 * 1024, 'the build trims the bundled script (by more than 100 KB)');
       } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    },
+  },
+  {
+    name: 'W4-OD163-01 the pixel fonts load from assets/fonts.css; the page links nothing outside assets/ and vendor/',
+    node: true,
+    async run(t) {
+      const html = fs.readFileSync(path.join(GAME, 'index.html'), 'utf8'), css = fs.readFileSync(path.join(GAME, 'assets', 'fonts.css'), 'utf8');
+      // The page's own markup (inlined script and style bodies left out: the game builds its art URLs at run time).
+      const markup = html.replace(/(<script>)[\s\S]*?(<\/script>)/g, '$1$2').replace(/(<style>)[\s\S]*?(<\/style>)/g, '$1$2');
+      const links = [...markup.matchAll(/<(?:link|script|img)\b[^>]*\s(?:href|src)=["']([^"']+)["']/gi)].map((m) => m[1]);
+      t.equal(links, ['assets/fonts.css'], 'the page links only assets/fonts.css');
+      t.expect(/<link rel="stylesheet" href="assets\/fonts\.css">/.test(html.slice(0, html.indexOf('</head>'))), 'fonts.css is linked in the head, before the inlined styles and scripts');
+      t.expect(!/@font-face/.test(html) && !/data:font\//.test(html), 'no font data is left inline in index.html');
+      const faces = (css.match(/@font-face\s*\{/g) || []).length, uris = (css.match(/url\(data:font\/woff2;base64,/g) || []).length;
+      t.log(`assets/fonts.css ${fs.statSync(path.join(GAME, 'assets', 'fonts.css')).size} bytes, ${faces} faces`);
+      t.expect(faces >= 6 && uris === faces && !/url\((?!data:)/.test(css), `assets/fonts.css carries its ${faces} faces as data URIs (no file url(), which Chrome blocks from file://)`);
+    },
+  },
+  {
+    name: 'W4-OD163-01 the linked pixel fonts are in place before the game starts',
+    async run(t) {
+      const r = await t.page.evaluate(async () => {
+        const sheet = [...document.styleSheets].find((s) => s.href && /\/assets\/fonts\.css$/.test(s.href));
+        const families = sheet ? [...new Set([...sheet.cssRules].filter((x) => x instanceof CSSFontFaceRule).map((x) => x.style.getPropertyValue('font-family').replace(/["']/g, '')))] : [];
+        await document.fonts.ready;
+        return { linked: !!sheet, families: families.sort(), ok: families.filter((f) => document.fonts.check(`400 16px "${f}"`)).sort() };
+      });
+      t.expect(r.linked, 'assets/fonts.css is one of the page\'s style sheets');
+      t.equal(r.families, ['DotGothic16', 'Jersey 10', 'Pixelify Sans', 'Silkscreen', 'Vapors Pixel'], 'it declares the five pixel families');
+      t.equal(r.ok, r.families, 'each family is available to the page');
     },
   },
 ];

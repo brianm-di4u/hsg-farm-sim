@@ -209,8 +209,8 @@ The table below is kept as history.
 
 Seven font families, latin subsets only, from npm `@fontsource/*` **5.2.5** (`npm pack`), each under the
 SIL Open Font License 1.1 (license text copied beside each file as `vendor/fonts/LICENSE-<family>.txt`).
-`tools/build-fonts.mjs` inlines them as base64 into `assets/fonts.css`, which the build inlines into
-`index.html` (Chrome blocks `@font-face url()` from file://).
+`tools/build-fonts.mjs` inlines them as base64 into `assets/fonts.css`, which `index.html` links (since W4-B26;
+it was inlined before). Chrome blocks `@font-face url()` from file://, but not data URIs inside a linked sheet.
 
 | Family | Weight(s) | npm package | Used for |
 |---|---|---|---|

@@ -2,8 +2,8 @@
 
 Farming and life sim across the town's eras, in 16-bit-style pixel art. Part of **Hot Springs Games**, an
 open-source (MIT) collection of browser games set in Hot Springs, Arkansas. The game ships as a self-contained
-`index.html`: pixel art is packed into `assets/`, sound is synthesized with WebAudio, and nothing loads from the
-network.
+`index.html`: pixel art and the pixel fonts (`assets/fonts.css`) are packed into `assets/`, sound is synthesized with
+WebAudio, and nothing loads from the network.
 
 The collection's other sim, Woodland Gardens Keeper, lives in
 [hsg-garden-sim](https://github.com/brianm-di4u/hsg-garden-sim). It began as this game, so both repositories
@@ -105,7 +105,8 @@ This repo was split out of the original Hot Springs Games monorepo (kept offline
 corpus, `LESSONS.md` and the session brief. Copies kept here so the game builds and tests on its own:
 
 - `shared/test-harness/`: the Playwright screenshot test runner (`run.mjs`, `art-pack.mjs`, `sheets.mjs`, `gallery.mjs`).
-- `shared/tools/inline.mjs`: bundles `src/` into the single-file `index.html`.
+- `shared/tools/inline.mjs`: bundles `src/` into the single-file `index.html`, trimming the bundled script's comments and
+  whitespace (W4-B26; `--no-trim` builds it untrimmed) and linking `assets/fonts.css` rather than inlining it.
 - `shared/data/trivia-questions.json`: snapshot of the audited trivia bank (`data/questions.json` in [hsg-trivia](https://github.com/brianm-di4u/hsg-trivia)), read by the fact-check tools.
 - `research/`: `history-timeline.md` comes from the collection's shared research corpus.
 

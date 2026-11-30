@@ -5,6 +5,7 @@
 //
 // Input: games/<slug>/src/index.html, a normal HTML page that references local files:
 //   <link rel="stylesheet" href="styles/main.css">   → inlined as <style>
+//   <link rel="stylesheet" href="../assets/x.css" data-linked> → stays a link (to a file in assets/ or vendor/)
 //   <script src="js/engine.js"></script>             → inlined as <script>
 //   <script type="module" src="js/main.js"></script> → ES modules are bundled: each local `import ... from './x.js'`
 //                                                       is resolved, wrapped in a function scope and ordered by dependency.
@@ -380,7 +381,15 @@ function build() {
     const href = (tag.match(/href=["']([^"']+)["']/i) || [])[1];
     if (!href) return tag;
     if (isRemote(href)) throw new Error('remote stylesheet not allowed: ' + href);
-    return `<style>\n${safeStyle(inlineCss(path.resolve(srcDir, href)))}\n</style>`;
+    const file = path.resolve(srcDir, href);
+    // data-linked: the stylesheet stays a file beside the page (it must sit in the game's assets/ or vendor/, the
+    // folders the portal ships with index.html) and is linked relative to the game folder, where index.html lives.
+    if (/\sdata-linked\b/i.test(tag)) {
+      const rel = path.relative(gameDir, file).split(path.sep);
+      if (!['assets', 'vendor'].includes(rel[0]) || !fs.existsSync(file)) throw new Error(`a data-linked stylesheet must be a file in assets/ or vendor/: ${href}`);
+      return `<link rel="stylesheet" href="${rel.join('/')}">`;
+    }
+    return `<style>\n${safeStyle(inlineCss(file))}\n</style>`;
   });
   html = html.replace(/<script\s+([^>]*)src=["']([^"']+)["']([^>]*)><\/script>/gi, (tag, pre, src, post) => {
     if (isRemote(src)) throw new Error('remote script not allowed: ' + src);
