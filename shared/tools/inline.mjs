@@ -14,13 +14,16 @@
 // never a `let` you reassign later.
 // Output is written to games/<slug>/index.html with a generated-file banner.
 // Remote URLs (http:, https:, //) are a build error: games must not load anything from the network.
+// The bundled module script is trimmed (trimJs below): comments, indentation and the spaces between tokens go, every
+// string, template and regex literal is copied byte for byte, and a line break stays wherever a semicolon could be
+// inserted. The build re-reads the result and stops if a single token differs. --no-trim writes the untrimmed bundle.
 
 import fs from 'node:fs';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
 const target = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--out');
-if (!target) { console.error('usage: node shared/tools/inline.mjs games/<slug> [--watch] [--out file.html]'); process.exit(2); }
+if (!target) { console.error('usage: node shared/tools/inline.mjs games/<slug> [--watch] [--out file.html] [--no-trim]'); process.exit(2); }
 const gameDir = path.resolve(target);
 const srcDir = path.join(gameDir, 'src');
 const entry = path.join(srcDir, 'index.html');
@@ -130,6 +133,132 @@ function stripLineComments(code) {
     if (end < 0) { out += c; i++; continue; }
     out += code.slice(i, end); i = end;
   }
+  return out;
+}
+
+// ── Whitespace trimming of the bundled script ──────────────────────────────────────────────────────────────────────
+// lexJs() splits code into tokens: ws (spaces), nl (a line break), com (a comment), str, tpl (a whole template literal,
+// its ${…} parts included), re (a regex literal), word (identifier or keyword), num, p (punctuator).
+// A `/` starts a regex unless it follows a value (a name that is not an operator keyword, a number, a literal, or a
+// closing ) ] }); a regex, string or template that does not close on its own line is a build error.
+const WORD_CH = /[\w$\\\u0080-￿]/;
+const BEFORE_REGEX = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await']);
+const PUNCT = ['>>>=', '...', '===', '!==', '**=', '<<=', '>>=', '>>>', '&&=', '||=', '??=', '=>', '==', '!=', '<=', '>=', '&&', '||', '??', '?.',
+  '++', '--', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<', '>>', '**'];
+const isGap = (k) => k.t === 'ws' || k.t === 'nl' || k.t === 'com';
+
+function lexJs(code) {
+  const fail = (what, at) => { throw new Error(`trim: ${what} at bundle offset ${at}: ${JSON.stringify(code.slice(at, at + 60))}`); };
+  // Tokens from code[start]; with inTemplate, stops after the } that closes a template's ${ and returns that index.
+  function run(start, inTemplate) {
+    const toks = [];
+    let depth = 0, j = start;
+    const regexOk = () => {
+      for (let k = toks.length - 1; k >= 0; k--) {
+        const p = toks[k];
+        if (isGap(p)) continue;
+        if (p.t === 'word') return BEFORE_REGEX.has(p.s);
+        if (p.t === 'p') return !(p.s === ')' || p.s === ']' || p.s === '}');
+        return false;
+      }
+      return true;
+    };
+    while (j < code.length) {
+      const c = code[j], at = j;
+      let t, end;
+      if (c === '}' && inTemplate && depth === 0) return j + 1;
+      if (c === '\n') { t = 'nl'; end = j + 1; }
+      else if (c === ' ' || c === '\t' || c === '\r' || c === '\f' || c === '\v' || c === ' ' || c === '﻿') {
+        end = j + 1;
+        while (end < code.length && /[ \t\r\f\v ﻿]/.test(code[end])) end++;
+        t = 'ws';
+      } else if (c === '/' && code[j + 1] === '/') { end = code.indexOf('\n', j); if (end < 0) end = code.length; t = 'com'; }
+      else if (c === '/' && code[j + 1] === '*') { end = code.indexOf('*/', j + 2); if (end < 0) fail('unclosed comment', at); end += 2; t = 'com'; }
+      else if (c === '"' || c === "'") {
+        for (end = j + 1; end < code.length && code[end] !== c; end++) {
+          if (code[end] === '\\') end++;
+          else if (code[end] === '\n') fail('line break in a string', at);
+        }
+        if (end >= code.length) fail('unclosed string', at);
+        end++; t = 'str';
+      } else if (c === '`') {
+        for (end = j + 1; end < code.length && code[end] !== '`'; end++) {
+          if (code[end] === '\\') end++;
+          else if (code[end] === '$' && code[end + 1] === '{') end = run(end + 2, true) - 1;
+        }
+        if (end >= code.length) fail('unclosed template', at);
+        end++; t = 'tpl';
+      } else if (c === '/' && regexOk()) {
+        let cls = false;
+        for (end = j + 1; end < code.length; end++) {
+          const d = code[end];
+          if (d === '\n') fail('line break in a regex', at);
+          if (d === '\\') end++;
+          else if (d === '[') cls = true;
+          else if (d === ']') cls = false;
+          else if (d === '/' && !cls) break;
+        }
+        if (end >= code.length) fail('unclosed regex', at);
+        end++;
+        while (end < code.length && /[a-z]/i.test(code[end])) end++;
+        t = 're';
+      } else if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(code[j + 1]))) {
+        const m = /^(?:0[xX][\da-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|(?:\d[\d_]*\.?[\d_]*|\.\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?)n?/.exec(code.slice(j, j + 80));
+        end = j + m[0].length; t = 'num';
+      } else if (WORD_CH.test(c)) {
+        end = j + 1;
+        while (end < code.length && WORD_CH.test(code[end])) end++;
+        t = 'word';
+      } else {
+        const p = PUNCT.find((q) => code.startsWith(q, j) && !(q === '?.' && /[0-9]/.test(code[j + 2]))) || c;
+        end = j + p.length; t = 'p';
+        if (p === '{') depth++;
+        else if (p === '}') depth--;
+      }
+      toks.push({ t, s: code.slice(j, end) });
+      j = end;
+    }
+    if (inTemplate) fail('unclosed ${ in a template', start);
+    return toks;
+  }
+  return run(0, false);
+}
+
+// Two tokens that were apart in the source keep one space only where joining them would read differently: two names
+// or numbers, a regex before a name (its flags), a number before `.`, + + and - -, / before / or * (a comment), and
+// <! -> </ (HTML comment and end-tag look-alikes).
+const KEEP_SPACE = (a, b) => {
+  const x = a.s[a.s.length - 1], y = b.s[0];
+  return (WORD_CH.test(x) && WORD_CH.test(y)) || (a.t === 're' && WORD_CH.test(y)) || (a.t === 'num' && y === '.')
+    || (x === '+' && y === '+') || (x === '-' && y === '-') || (x === '/' && (y === '/' || y === '*'))
+    || (x === '<' && (y === '!' || y === '/')) || (x === '-' && y === '>');
+};
+// A line break can go only where no semicolon could be inserted for it: after these punctuators, or before these
+// (never after a word, so `return`, `throw`, `break`, `continue`, `yield` and `async` keep theirs, and never before
+// ++ -- ( [ ` / + - or a name, where the break ends a statement).
+const JOIN_AFTER = new Set([';', '{', ',', '(', '[', '=', ':', '?', '&&', '||', '??']);
+const JOIN_BEFORE = new Set(['}', ')', ']', ',', ';', '.', '?.', '?', ':', '&&', '||', '??']);
+
+function trimJs(code) {
+  const toks = lexJs(code);
+  let out = '', prev = null, nl = false, gap = false;
+  for (const k of toks) {
+    if (k.t === 'nl') { nl = true; continue; }
+    if (k.t === 'ws') { gap = true; continue; }
+    if (k.t === 'com') { if (k.s.includes('\n')) nl = true; else gap = true; continue; }
+    if (prev) {
+      const join = nl && ((prev.t === 'p' && JOIN_AFTER.has(prev.s)) || (k.t === 'p' && JOIN_BEFORE.has(k.s)));
+      if (nl && !join) out += '\n';
+      else if ((gap || nl) && KEEP_SPACE(prev, k)) out += ' ';
+    }
+    out += k.s;
+    prev = k; nl = false; gap = false;
+  }
+  // Proof: the trimmed code holds exactly the same tokens in the same order.
+  const sig = (ts) => ts.filter((k) => !isGap(k));
+  const a = sig(toks), b = sig(lexJs(out));
+  const bad = a.length !== b.length ? Math.min(a.length, b.length) : a.findIndex((k, i) => k.t !== b[i].t || k.s !== b[i].s);
+  if (bad >= 0) throw new Error(`trim: token ${bad} differs after trimming (${JSON.stringify(a[bad])} vs ${JSON.stringify(b[bad])})`);
   return out;
 }
 
@@ -256,7 +385,10 @@ function build() {
   html = html.replace(/<script\s+([^>]*)src=["']([^"']+)["']([^>]*)><\/script>/gi, (tag, pre, src, post) => {
     if (isRemote(src)) throw new Error('remote script not allowed: ' + src);
     const file = path.resolve(srcDir, src);
-    if (/type=["']module["']/i.test(pre + post)) return `<script>\n"use strict";\n${safeScript(bundleModules(file))}\n</script>`;
+    if (/type=["']module["']/i.test(pre + post)) {
+      const js = `"use strict";\n${bundleModules(file)}`;
+      return `<script>\n${safeScript(args.includes('--no-trim') ? js : trimJs(js))}\n</script>`;
+    }
     return `<script>\n${safeScript(read(file))}\n</script>`;
   });
   html = html.replace(/<!--\s*@inline\s+(\S+)\s+as\s+(\w+)\s*-->/g, (m, rel, name) => {
