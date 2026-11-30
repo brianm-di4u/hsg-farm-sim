@@ -518,8 +518,9 @@ export const tests = [
       await t.page.evaluate(() => {
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
         document.dispatchEvent(new Event('visibilitychange'));
-        // Trigger a UI action synchronously while ac.resume() is still in flight.
-        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2', bubbles: true }));
+        // Trigger a UI action synchronously while ac.resume() is still in flight. W4-S4-06: the digit of a slot other
+        // than the selected one (here the jug's, slot 2), since the selected slot's own digit is silent.
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: window.__vovApp.gm.S.sel === 1 ? 'Digit1' : 'Digit2', bubbles: true }));
       });
       await t.page.waitForFunction((n) => window.__game.getState().audioPlayed > n, beforeWake, { timeout: 4000 });
       const afterWake = (await t.state()).audioPlayed;

@@ -13,12 +13,13 @@ import * as PA from './render/painted.js';
 import { terrainReady } from './render/terrain.js';
 
 const T0 = performance.now();
+const WHEEL_MS = 60;
 const DEFAULT_KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], use: ['Space', 'KeyJ'], talk: ['KeyE', 'KeyK'], eat: ['KeyF'], prev: ['KeyQ'], next: ['KeyR'], inv: ['KeyI', 'KeyB'], journal: ['KeyL'], pause: ['Escape'], mute: ['KeyM'] };
 const app = {
   gm: null, settings: null, storageOK: true, saveMode: 'story', saveReadOnly: false, saveReadOnlyReason: null, newerSaveVersion: null, lastWrittenSave: null,
   paused: false, hidden: false, seed: null, toastLog: [], held: new Set(), queue: [], modalQueue: [], sfx: [], hold: null,
   ui: { scene: 'title', modal: null, data: null, invTab: 'items', invPick: null, shopTab: 'buy', jTab: 'goals', keepQuest: true, move1: false, chestPick: null, rebinding: null, parentModal: null },
-  fx: { wipe: null, animAt: null }, pad: { x: 0, y: 0 }, loadMs: 0, lastRenderTitle: false, dirty: true,
+  fx: { wipe: null, animAt: null }, pad: { x: 0, y: 0 }, loadMs: 0, lastRenderTitle: false, dirty: true, wheelAt: -1e9,
 };
 window.__vovApp = app;
 window.__vovScene = scene;
@@ -139,7 +140,8 @@ function layoutVisibility() {
 function theme(ch) { ui.applyTheme(ch); setEra(ch); }
 // W4-S5-02: one hotbar selection path for digits, Q/R, the wheel and hotbar clicks; the voice climbs with the slot.
 // W5-S5-02: announced
-function selectSlot(i) { const S = app.gm.S, it = S.inv[i]; S.sel = i; play('ui_hotbar', i); ui.say(`Slot ${i + 1}: ${it ? D.itemName(it.id, S) : 'empty'}`); }
+// W4-S4-06: one tick per actual change; the selected slot's own digit or click stays silent (still announced)
+function selectSlot(i) { const S = app.gm.S, it = S.inv[i]; if (S.sel !== i) play('ui_hotbar', i); S.sel = i; ui.say(`Slot ${i + 1}: ${it ? D.itemName(it.id, S) : 'empty'}`); }
 // W5-S1-03: one-tap mute (M, or Menu > Mute sound); Settings keeps its own Sound on / Muted / volume controls.
 function toggleMute() {
   app.settings.mute = !app.settings.mute; saveSettings(); applySettings();
@@ -1224,7 +1226,8 @@ function boot() {
   });
   document.getElementById('view').addEventListener('pointerdown', canvasPointer);
   document.getElementById('wipe').addEventListener('pointerdown', (e) => { e.preventDefault(); skipWipe(); });
-  document.getElementById('view').addEventListener('wheel', (e) => { if (app.gm && !app.ui.modal && !app.fx.wipe && app.ui.scene === 'game') { selectSlot((app.gm.S.sel + (e.deltaY > 0 ? 1 : sim.HOTBAR - 1)) % sim.HOTBAR); e.preventDefault(); } }, { passive: false });
+  // W4-S4-06: the wheel steps at most one slot per WHEEL_MS, so a fast spin ticks at a steady rate, never a buzz
+  document.getElementById('view').addEventListener('wheel', (e) => { if (app.gm && !app.ui.modal && !app.fx.wipe && app.ui.scene === 'game') { e.preventDefault(); if (e.timeStamp - app.wheelAt < WHEEL_MS) return; app.wheelAt = e.timeStamp; selectSlot((app.gm.S.sel + (e.deltaY > 0 ? 1 : sim.HOTBAR - 1)) % sim.HOTBAR); } }, { passive: false });
   document.getElementById('app').addEventListener('click', onClick);
   document.getElementById('screen').addEventListener('pointerdown', (e) => { app.backdropDown = e.target === e.currentTarget; });
   window.addEventListener('resize', () => { scene.resize(); app.lastRenderTitle = false; app.dirty = true; layoutVisibility(); });
