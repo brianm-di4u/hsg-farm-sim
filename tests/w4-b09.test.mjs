@@ -112,4 +112,66 @@ export const tests = [
       t.expect(r.lights < 128, `the light cache stays under its cap (${r.lights})`);
     },
   },
+  {
+    // W3-S5-12: the painted style's runtime branches are gone. This fingerprints every sprite the trimmed functions
+    // return (buildings with and without snow, trees, props, crops at every stage, animals, lamps, decor, icons, seed
+    // packets, named people and muted passers-by, sunk stumps, the vistas): the batch report compares it before and
+    // after the removal. Here it checks that every family still draws.
+    name: 'W3-S5-12 the pixel sprite families all draw after the painted branches went (fingerprint logged)',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 1);
+      await t.page.waitForFunction(() => { const s = window.__game.getState(); return s.artPending === 0 && s.artLoaded >= s.artTotal; }, null, { timeout: 30000 });
+      const r = await t.page.evaluate(() => {
+        const sc = window.__vovScene, PA = sc.PA, man = ART_MANIFEST_PX['32'], u = sc.R.u;
+        const fnv = (h, n) => Math.imul(h ^ n, 16777619) >>> 0;
+        const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+        const hashOf = (c) => {
+          const w = c.width || c.naturalWidth, h = c.height || c.naturalHeight;
+          cv.width = w; cv.height = h; g.clearRect(0, 0, w, h); g.drawImage(c, 0, 0);
+          let x = fnv(fnv(2166136261, w), h);
+          const d = g.getImageData(0, 0, w, h).data;
+          for (let i = 0; i < d.length; i++) x = fnv(x, d[i]);
+          return x;
+        };
+        const fam = {}, add = (k, sp, ...extra) => {
+          const f = fam[k] || (fam[k] = { n: 0, nulls: 0, h: 2166136261 });
+          if (!sp) { f.nulls++; f.h = fnv(f.h, 0); return; }
+          f.n++; f.h = fnv(f.h, hashOf(sp.c || sp));
+          for (const v of [sp.ox, sp.oy, sp.x, sp.y, sp.w, sp.h, ...extra]) f.h = fnv(f.h, Math.round((v || 0) * 100) | 0);
+        };
+        const names = Object.keys(man), crops = names.filter((n) => n.startsWith('crop-')).map((n) => n.slice(5));
+        for (let ch = 1; ch <= 6; ch++) {
+          window.__game.scene({ era: ch, at: 'farmDoor' });
+          for (const b of window.__vovApp.gm.world.buildings) { add('buildings', PA.buildingSprite(ch, b, u, false)); add('buildings-snow', PA.buildingSprite(ch, b, u, true)); }
+          const v = document.createElement('canvas'); v.width = 390; v.height = 844; sc.vista(v.getContext('2d'), 390, 844, ch); add('vistas', v);
+        }
+        for (const kind of ['oak', 'pine', 'magnolia']) for (const sea of ['sp', 'su', 'fa', 'wi']) for (const snow of [false, true]) for (const [x, y] of [[3, 4], [4, 4], [5, 7]]) add('trees', PA.treeSprite(kind, sea, u, x, y, snow));
+        for (const p of ['hut', 'stand', 'chest', 'sprinkler', 'drip', 'fence', 'fund', 'rock', 'outcrop', 'crystal', 'tuft', 'bin', 'trough', 'sign', 'campfire', 'bush']) for (const snow of [false, true]) for (const [x, y] of [[2, 3], [3, 3], [4, 6]]) add('props', PA.propSprite(p, u, x, y, snow));
+        for (const id of crops) for (const st of [-1, 0, 1, 2, 3, 4]) add('crops', PA.cropSprite(id, st, u));
+        for (const k of ['cow', 'goat', 'hen']) for (const f of ['left', 'right']) add('animals', PA.animalSprite(k, f, u));
+        for (const k of ['door', 'lantern', 'gas', 'neon', 'sodium', 'led', 'fire']) add('lamps', PA.lampSprite(k, u));
+        for (const n of names.filter((n) => /^(deco|street)-/.test(n))) add('decor', PA.decoSprite(n, 1.2, u));
+        for (const n of names.filter((n) => n.startsWith('deco-stump') || n.startsWith('deco-logs'))) add('sunk', PA.sunkSprite(n, 7));
+        for (const n of names.filter((n) => n.startsWith('icon-'))) add('icons', PA.iconSprite(n.slice(5), 24));
+        for (const id of crops) add('seeds', PA.iconSprite('seed:' + id, 24));
+        for (const k of ['cow', 'goat', 'hen']) add('icons-animal', PA.iconSprite(k, 24));
+        const looks = [
+          { shirt: '#6a5a3a', pants: '#4a3a2a', hat: 'cap-fur', hair: '#6a6a6a', skin: 1, beard: true },
+          { shirt: '#3c9a4a', pants: '#4a5675', hat: 'none', hair: '#c8a060', dress: true, apron: '#efe7d2', skin: 0 },
+          { shirt: '#7d8a90', pants: '#4a5058', hat: 'bonnet', hair: '#5a3a22', skin: 2, dress: true, muted: true },
+          { shirt: '#8a7a6a', pants: '#3a3a3a', hat: 'fedora', hair: '#2a1c14', skin: 3, muted: true, glasses: true },
+        ];
+        const ids = [...Object.keys(sc.CHARACTER_ICONIC_TRAITS), 'folk3-0', 'folk3-1', 'folk5-2', 'nobody'];
+        for (const id of ids) for (const [i, look] of looks.entries()) for (const face of ['down', 'up', 'left', 'right']) for (const fr of ['idle', 'walk0', 'walk3', 'use0', 'use4']) {
+          if (i > 1 && sc.CHARACTER_ICONIC_TRAITS[id]) continue;
+          add('people', PA.personSprite(id, look, face, fr, u));
+        }
+        const total = Object.values(fam).reduce((h, f) => fnv(fnv(h, f.h), f.n), 2166136261);
+        return { total: total.toString(16), fam: Object.fromEntries(Object.entries(fam).map(([k, f]) => [k, `${f.n}/${f.n + f.nulls} ${f.h.toString(16)}`])) };
+      });
+      t.log(`fingerprint ${r.total}: ${Object.entries(r.fam).map(([k, v]) => `${k} ${v}`).join('; ')}`);
+      for (const [k, v] of Object.entries(r.fam)) t.expect(+v.split('/')[0] > 0, `${k}: sprites drawn (${v})`);
+    },
+  },
 ];

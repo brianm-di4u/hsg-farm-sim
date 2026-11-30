@@ -3,7 +3,7 @@
 // and the caller falls back to the vector art in art.js.
 import { img, hasArt, ART, manifest, isPx } from './assets.js';
 import { cached } from './art.js';
-import { composeCell, composePx, nativeCharCrop, portraitCrop, CELL_W, CELL_H } from './sprites.js';
+import { composePx, nativeCharCrop, portraitCrop } from './sprites.js';
 import { SKINS } from '../sim/data.js';
 
 // ---------- buildings ----------
@@ -109,32 +109,18 @@ export function buildingNames(ch) {
 // Size survey for packing pixel art at the size each sprite is drawn (`?sizelog`): every request is recorded in
 // tiles (w / SIZES.u) and read back through the `sizeLog` hook.
 export const SIZES = typeof location !== 'undefined' && /[?&]sizelog\b/.test(location.search) ? { u: 1, log: {} } : null;
-// A loaded image scaled once to w × h device pixels (optionally mirrored).
-export function scaled(name, w, h, flip = false, tint = null) {
+// A loaded image, optionally mirrored. Pixel art is packed at the size it is drawn (tools/pack-px.py), so it is always
+// drawn at its own size, never resampled or tinted (CD-WF3-04); `w` only feeds the `?sizelog` survey. Only the T=32
+// pixel set loads (assets.js), so every loaded image is pixel art: the painted style's multi-step downscale and colour
+// tint were removed in W3-S5-12.
+export function scaled(name, w, h, flip = false) {
   const im = img(name);
   if (!im) return null;
   if (SIZES) { const k = (w / SIZES.u).toFixed(2); (SIZES.log[name] || (SIZES.log[name] = {}))[k] = 1; }
-  // Pixel art is packed at the size it is drawn: always its own size, never resampled or tinted.
-  if (isPx(name)) return flip ? cached(`px|${name}|f`, im.naturalWidth, im.naturalHeight, (g) => { g.translate(im.naturalWidth, 0); g.scale(-1, 1); g.drawImage(im, 0, 0); }) : im;
-  w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
-  return cached(`img|${name}|${w}|${h}|${flip ? 1 : 0}|${tint ? tint.join() : ''}`, w, h, (g) => {
-    let src = im, sw = im.naturalWidth, sh = im.naturalHeight;
-    while (sw / 2 >= w && sh / 2 >= h) {
-      const c = document.createElement('canvas'); c.width = Math.ceil(sw / 2); c.height = Math.ceil(sh / 2);
-      const cg = c.getContext('2d'); cg.imageSmoothingQuality = 'high'; cg.drawImage(src, 0, 0, c.width, c.height); src = c; sw = c.width; sh = c.height;
-    }
-    g.imageSmoothingQuality = 'high';
-    if (flip) { g.translate(w, 0); g.scale(-1, 1); }
-    g.drawImage(src, 0, 0, w, h);
-    if (tint) { // [colour, strength]: a 'color' blend kept inside the sprite's own alpha
-      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'color'; g.globalAlpha = tint[1]; g.fillStyle = tint[0]; g.fillRect(0, 0, w, h);
-      g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; if (flip) { g.translate(w, 0); g.scale(-1, 1); } g.drawImage(src, 0, 0, w, h);
-    }
-  });
+  return flip ? cached(`px|${name}|f`, im.naturalWidth, im.naturalHeight, (g) => { g.translate(im.naturalWidth, 0); g.scale(-1, 1); g.drawImage(im, 0, 0); }) : im;
 }
-const aspect = (name) => { const im = img(name); return im ? im.naturalHeight / im.naturalWidth : 1; };
-// Drawn size [w, h] of an image requested w px wide: pixel art keeps its own (packed) size.
-const size = (name, w) => { const im = img(name); return im && isPx(name) ? [im.naturalWidth, im.naturalHeight] : [w, w * aspect(name)]; };
+// Drawn size [w, h] of a loaded image: pixel art keeps its own (packed) size, whatever width the caller asks for.
+const size = (name) => { const im = img(name); return [im.naturalWidth, im.naturalHeight]; };
 
 // Placement of a building's painted sprite in device pixels (world space): the image spans the footprint's
 // width and its base sits on the footprint's south edge, so roofs and chimneys may rise above the footprint.
@@ -142,22 +128,8 @@ export function buildingSprite(ch, b, u, snow = false) {
   const a = buildingArt(ch, b);
   if (!a || !img(a.name)) return null;
   const [w, h] = size(a.name, b.w * u);
-  const c = snow && isPx(a.name + '-snow') && img(a.name + '-snow') ? scaled(a.name + '-snow', w, h, a.flip) : snow && !isPx(a.name) ? snowy(a.name, w, h, a.flip) : scaled(a.name, w, h, a.flip);
+  const c = snow && img(a.name + '-snow') ? scaled(a.name + '-snow', w, h, a.flip) : scaled(a.name, w, h, a.flip);
   return { c, x: Math.round(b.x * u + (b.w * u - w) / 2), y: (b.y + b.h) * u - h, w, h };
-}
-// Snow lying on the roof: the roof fills the top of each painting (the three-quarter view), so a white wash that
-// fades out down the image, kept inside the building's own outline, reads as a snow-covered roof.
-function snowy(name, w, h, flip) {
-  const base = scaled(name, w, h, flip);
-  return cached(`snow|${name}|${Math.round(w)}|${flip ? 1 : 0}`, base.width, base.height, (g) => {
-    g.drawImage(base, 0, 0);
-    // Screen keeps the shingles' texture showing through, like a dusting; only the roof band at the top.
-    g.globalCompositeOperation = 'screen';
-    const gr = g.createLinearGradient(0, 0, 0, base.height * 0.42);
-    gr.addColorStop(0, 'rgba(235,240,248,0.85)'); gr.addColorStop(0.7, 'rgba(225,232,242,0.55)'); gr.addColorStop(1, 'rgba(225,232,242,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, base.width, base.height);
-    g.globalCompositeOperation = 'destination-in'; g.drawImage(base, 0, 0);
-  });
 }
 
 // ---------- trees and props ----------
@@ -183,9 +155,7 @@ export function treeSprite(kind, sea, u, x = 0, y = 0, snow = false) {
   const vary = 0.88 + ((x * 7 + y * 13) % 9) / 36; // a little size variety
   const [w, h] = size(name, (TREE[kind] || TREE.oak).w * u * vary);
   const flip = (x * 5 + y * 3) % 2 === 1;
-  // The painted summer oak leans yellow; pull it toward the valley's deep summer green.
-  const tint = name === 'tree-oak-su' ? ['#3f7a2a', 0.38] : name === 'tree-oak-sp' ? ['#7cc048', 0.45] : null;
-  return { c: scaled(name, w, h, flip, tint), ox: -Math.floor(w / 2), oy: -h, name };
+  return { c: scaled(name, w, h, flip), ox: -Math.floor(w / 2), oy: -h, name };
 }
 // Placed world props use their own prop-* sprites, packed at world size (tools/pack-px.py, W3-S3-12): never a 5-tile
 // bld-* building or a 32 px UI icon-* (CD-WF3-05). Without one the vector art in art.js is drawn instead.
@@ -279,18 +249,10 @@ export function cropSprite(id, stage, u) {
   const name = 'crop-' + id, im = img(name);
   if (!im) return null;
   const cell = Math.max(0, Math.min(4, stage < 0 ? 3 : stage)), cw = im.naturalWidth / 5, ch = im.naturalHeight;
-  const px = isPx(name), w = px ? cw : Math.round(u * 1.08), h = px ? ch : Math.round(w * ch / cw);
+  // Pixel art: each stage's cell drawn at its own size (the painted style's resampled cells went in W3-S5-12).
+  const w = cw, h = ch;
   const c = cached(`crop2|${id}|${stage}|${w}`, w, h, (g) => {
-    if (stage < 0) {
-      if (px) { drawWiltedPx(g, w, h); return; }
-      const sc = Math.max(1, Math.round(w / 28));
-      g.save();
-      g.scale(sc, sc);
-      drawWiltedPx(g, Math.floor(w / sc), Math.floor(h / sc));
-      g.restore();
-      return;
-    }
-    g.imageSmoothingQuality = 'high';
+    if (stage < 0) { drawWiltedPx(g, w, h); return; }
     g.drawImage(im, cell * cw, 0, cw, ch, 0, 0, w, h);
   });
   return { c, ox: -Math.floor(w / 2), oy: -h };
@@ -393,7 +355,7 @@ export function iconSprite(id, px) {
   }
   if (img('icon-' + id)) return scaled('icon-' + id, px, px);
   if (id === 'tiller' && ART.on) return tillerIconImg();
-  return img('animal-' + id) ? scaled('animal-' + id, px, px * aspect('animal-' + id)) : null;
+  return img('animal-' + id) ? scaled('animal-' + id, px, px) : null;
 }
 // DOM markup for an icon from the packed files (no canvas readback, so file:// works); null when not painted.
 export function iconHtml(id, cls = '') {
@@ -427,24 +389,14 @@ export function personSprite(id, look, face, frame, u) {
   // The fallback composes from the Blender-px atlases, so it needs those three loaded (a decoded Wave 3 sheet alone
   // makes peopleReady() true, e.g. a Ch 2-6 passer-by while chars-ch1 is the only sheet in).
   if (!(img('chars-trousers') && img('chars-dress') && img('chars-overlay'))) return null;
-  if (isPx('chars-trousers')) { // pixel style: the native-size cell, outlined
-    const { cell: [cw, ch], perDir } = manifest()['chars-trousers'];
-    const c = cached(`ppx|${id}|${face}|${frame}${look.muted ? '|m' : ''}${look.rearAnchor ? '|r' : ''}${look.ribbonColor ? '|rb' : ''}${look.hatStyle ? '|hs' + look.hatStyle : ''}${look.neckerchief ? '|nk' : ''}`, cw + 2, ch + 2, (g) => {
-      // Drawn whole: the 62% waist slice (WALK_BOB) is retired now the Wave 3 sheets ship (CD-WF3-01, CD-WF4-03).
-      g.drawImage(composePx({ trousers: img('chars-trousers'), dress: img('chars-dress'), overlay: img('chars-overlay') },
-        face === 'up' ? { ...look, glasses: false } : look, SKINS[look.skin ?? 1], face, frame, cw, ch, perDir), 0, 0);
-    });
-    return { c, ox: -Math.floor(c.width / 2), oy: -(Math.round(ch * FEET) + 1), source: 'blender-px' };
-  }
-  const w = Math.round(u * 1.3), h = Math.round(w * CELL_H / CELL_W);
-  const c = cached(`pp|${id}|${face}|${frame}|${w}`, w, h, (g) => {
-    const cell = composeCell({ trousers: img('chars-trousers'), dress: img('chars-dress'), overlay: img('chars-overlay') },
-      face === 'up' ? { ...look, glasses: false } : look, SKINS[look.skin ?? 1], face, frame);
-    let src = cell, sw = CELL_W;
-    while (sw / 2 >= w) { const t = document.createElement('canvas'); t.width = Math.ceil(src.width / 2); t.height = Math.ceil(src.height / 2); const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(src, 0, 0, t.width, t.height); src = t; sw = t.width; }
-    g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, h);
+  // pixel style: the native-size cell, outlined (the painted style's 128x192 composeCell went in W3-S5-12)
+  const { cell: [cw, ch], perDir } = manifest()['chars-trousers'];
+  const c = cached(`ppx|${id}|${face}|${frame}${look.muted ? '|m' : ''}${look.rearAnchor ? '|r' : ''}${look.ribbonColor ? '|rb' : ''}${look.hatStyle ? '|hs' + look.hatStyle : ''}${look.neckerchief ? '|nk' : ''}`, cw + 2, ch + 2, (g) => {
+    // Drawn whole: the 62% waist slice (WALK_BOB) is retired now the Wave 3 sheets ship (CD-WF3-01, CD-WF4-03).
+    g.drawImage(composePx({ trousers: img('chars-trousers'), dress: img('chars-dress'), overlay: img('chars-overlay') },
+      face === 'up' ? { ...look, glasses: false } : look, SKINS[look.skin ?? 1], face, frame, cw, ch, perDir), 0, 0);
   });
-  return { c, ox: -w / 2, oy: -h * FEET };
+  return { c, ox: -Math.floor(c.width / 2), oy: -(Math.round(ch * FEET) + 1), source: 'blender-px' };
 }
 // A 48x64 (3:4) bust from the packed portrait atlas (assets/px/32/portraits.png, W3-S1-02), drawn whole at 1x; null
 // until it has decoded, for a person without a portrait, or with the art off (the caller then crops the map sprite).

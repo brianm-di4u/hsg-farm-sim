@@ -33,6 +33,11 @@ python -I tools/pack-px.py --tile 32 --only vista-1   # safely repacks one paint
 
 - **Single-asset repacking:** `painted`-origin sprites (`vista-1..6`, `icon-*`) can be repacked individually from
   committed `art-src/painted/*.webp` with `python -I tools/pack-px.py --tile 32 --only <name>`.
+- **`art-src/painted/` is a read-only archive:** the retired painted style's pictures, kept only as pack sources for
+  those `painted`-origin sprites. Nothing at runtime reads them, and the game has no painted style any more: the
+  painted-only drawing paths (`composeCell`, the downscale and tint in `scaled()`, `snowy()`, the 45% see-through) were
+  removed in W3-S5-12. Pixel art (`assets/px/32/`) and the Simple vector art (`?art=0`, `src/js/render/art.js`) are the
+  two styles. Don't edit or add files there.
 - **Non-destructive guard:** `tools/pack-px.py` refuses to overwrite any `px-gen` asset from retired
   `art-src/painted/*.webp` or drop pixel-only `EXTRA` props when `art-src/px-gen/<name>.png` is missing. To force a
   single-asset painted fallback intentionally, pass `--only <name> --allow-painted-fallback`.

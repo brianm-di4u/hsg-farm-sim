@@ -6,7 +6,7 @@ import { PEOPLE, CHAPTERS, QUESTS, ITEMS, itemIconId, TOOL_ARCHETYPES, ERA_COHES
 import { palette, LIGHT, NIGHT, SIGN_FONT, rgba, mix, shade, CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE, STYLE_FENCE } from './palette.js';
 export { CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE, STYLE_FENCE, TOOL_ARCHETYPES, ERA_COHESION };
 import { cached, drawGround, drawBuilding, signText, personSprite, animalSprite, treeSprite, objSprite, cropSprite, soilSprite, iconCanvas, clearArt, lruCache, artCache } from './art.js';
-import { ART, PX, isPx, img as artImg } from './assets.js';
+import { ART, PX, img as artImg } from './assets.js';
 import { bakeTerrain, terrainReady, drawPool, drawTufaPx, pattern } from './terrain.js';
 import * as PA from './painted.js';
 import { muteColor, sameHueFamily, outlineOf, colorHsl, HAT_COL, EYE_INK, CHARACTER_ICONIC_TRAITS, WAVE3_CHAR_SPEC, CHAR_RIG } from './sprites.js';
@@ -465,10 +465,9 @@ export function draw(gm, ui) {
     }
     if (!(l.post || l.k === 'fire') || !inView(Math.floor(l.x), Math.floor(l.y))) continue;
     const sp = PA.lampSprite(l.k, u);
-    // A lamp post standing in front of the player turns see-through, like trees, so it never hides them. Pixel style:
-    // a post is thin, so it simply stands in front (a checker over the face read as a mesh).
-    const lampFront = l.post && l.y + 0.05 > pl.y && l.y - pl.y < 1.8 && Math.abs(l.x - pl.x) < 0.7;
-    if (sp) list.push({ y: l.y + 0.05, sil: l.k === 'fire' ? null : { c: sp.c, bx: l.x * u, by: (l.y + 0.05) * u, ox: sp.ox, oy: sp.oy }, d: () => { if (lampFront && !PX.on) seeThrough(ctx, sp.c, l.x * u + sp.ox, (l.y + 0.05) * u + sp.oy); else ctx.drawImage(sp.c, l.x * u + sp.ox, (l.y + 0.05) * u + sp.oy); if (l.k === 'fire') fireFlicker(ctx, l, u, now, sim.darkness(S), S.weather); } });
+    // A lamp post is thin, so it simply stands in front of the player (a see-through checker over the face read as a
+    // mesh); the painted style's 45% see-through post went with that style (W3-S5-12).
+    if (sp) list.push({ y: l.y + 0.05, sil: l.k === 'fire' ? null : { c: sp.c, bx: l.x * u, by: (l.y + 0.05) * u, ox: sp.ox, oy: sp.oy }, d: () => { ctx.drawImage(sp.c, l.x * u + sp.ox, (l.y + 0.05) * u + sp.oy); if (l.k === 'fire') fireFlicker(ctx, l, u, now, sim.darkness(S), S.weather); } });
     else if (l.post) list.push({ y: l.y, d: () => ctx.drawImage(objSprite({ t: 'lamp' }, P, u), (l.x - 0.5) * u, (l.y - 1.5) * u) });
   }
   // Pixel style, 1886 on: the springs as drawn props (stone spring boxes, the open display spring, the built soaking
@@ -1121,11 +1120,9 @@ function ditherHalf(c) {
   }
   return d;
 }
-// Draw a sprite see-through: dithered in the pixel style, at 45% alpha in the painted one.
-function seeThrough(ctx, c, x, y) {
-  if (PX.on) { ctx.drawImage(ditherHalf(c), x, y); return; }
-  ctx.globalAlpha = 0.45; ctx.drawImage(c, x, y); ctx.globalAlpha = 1;
-}
+// Draw a sprite see-through: half its pixels in a checkerboard (ditherHalf). Every caller draws a loaded pixel sprite,
+// so the painted style's 45% alpha branch went in W3-S5-12.
+function seeThrough(ctx, c, x, y) { ctx.drawImage(ditherHalf(c), x, y); }
 function silShadow(ctx, it, u, sun) {
   const m = ctx.getTransform();
   ctx.setTransform(1, 0, -sun.sx * 0.85, -sun.sy * 0.85, m.e + it.bx, m.f + it.by);
@@ -2033,6 +2030,8 @@ function drawPxParticle(ctx, p, u, dt) {
 // the darkness with soft holes for each light: lamps pool their light on the ground, lit windows glow on
 // building fronts after dusk, and the player carries a light only when it is truly dark.
 // Overlay resolution: a quarter of the canvas; the pixel style's canvas is already small, so full size there.
+// (Simple mode, ?art=0, draws its overlay at a quarter size: NS_PAINT. It is the vector fallback's path, not a painted-
+// art leftover, so W3-S5-12 kept it.)
 const NS_PAINT = 4;
 const gradSprites = new Map();
 function gradSprite(col) {
@@ -2396,7 +2395,7 @@ export function vista(ctx, w, h, ch, sea = 'sp') {
   const im = artImg('vista-' + ch);
   if (im) {
     // Pixel art: a whole-number enlargement (never a fractional resample), cropped to cover.
-    const k0 = Math.max(w / im.naturalWidth, h / im.naturalHeight), k = isPx('vista-' + ch) ? Math.max(1, Math.ceil(k0 - 0.001)) : k0, dw = im.naturalWidth * k, dh = im.naturalHeight * k;
+    const k0 = Math.max(w / im.naturalWidth, h / im.naturalHeight), k = Math.max(1, Math.ceil(k0 - 0.001)), dw = im.naturalWidth * k, dh = im.naturalHeight * k;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(im, Math.round(Math.min(0, Math.max(w - dw, w / 2 - dw * 0.56))), Math.round((h - dh) / 2), dw, dh);
     const vg = ctx.createRadialGradient(w / 2, h * 0.45, Math.min(w, h) * 0.3, w / 2, h * 0.5, Math.max(w, h) * 0.75);

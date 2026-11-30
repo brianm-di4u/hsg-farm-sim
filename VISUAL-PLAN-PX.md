@@ -94,6 +94,9 @@ Readback of loaded images is impossible under file://, so all pixel processing h
 The campaign stopped after loop 8 under the stop rule (best 50.5/80 at loop 6; loops 7 and 8 scored 50.0 and
 49.5). Pixel art is now the only art style. The painted set moved to `art-src/painted/` as pack sources, and the
 Simple vector fallback stays. Results, gaps and process notes: `VISUAL-REPORT.md`, pixel-art campaign section.
+Since W3-S5-12 (wave 4) `art-src/painted/` is a read-only archive and the runtime has no painted branches left: the
+128x192 `composeCell` people, the multi-step downscale and colour tint in `scaled()`, `snowy()` roofs and the 45%
+see-through are gone, since only the T=32 pixel set ever loads (W3-S4-02). The Simple vector art (`?art=0`) is untouched.
 
 ---
 
