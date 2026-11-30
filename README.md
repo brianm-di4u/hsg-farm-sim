@@ -70,6 +70,9 @@ python -I tools/pack-px.py --tile 32 --only vista-1   # safely repacks one paint
   `tree-oak-wi-snow-v`, `tree-pine-v` and `tree-pine-snow-v` (the approved sprite first, then `REMAPS` recolours of it:
   other greens or autumn colours, grey bark; same silhouette and size) and `bld-hut-b`, the weathered remap of the Ch 1
   cabin that Ezra's home wears beside hut2's. `painted.treeSprite` draws cell `(2x + y) % cells` per tile.
+- **Terrain tones (W6-S4-07):** `TEX_TONES` in `pack-px.py` recolours a packed texture after pixelizing, one new colour
+  per old colour: `tex-soil-wet` takes `soil-wet-deep`, so watered soil reads about 3:1 darker than dry tilled soil (its
+  `art-src/px-manifest.json` record carries `"tone"`).
 - **Snow-day buildings (Owner Decision 150):** every `bld-*` sprite has a roof outline under `roof_outlines` in
   `art-src/px-manifest.json` ("in" polygons minus "out" polygons for chimneys, gable faces, dormer fronts, towers and
   signs; the `-b`/`-c` remaps use their parent's). `python -I tools/pack-px.py --snow [--only <names>]` rewrites the
