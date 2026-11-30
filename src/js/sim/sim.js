@@ -650,10 +650,13 @@ function soak(gm) {
   const fee = soakFee(S);
   if (S.money < fee) { toast(gm, `A soak costs $${fee}.`); return { done: true }; }
   S.money -= fee; S.soakDay = S.totalDays;
-  S.energy = Math.min(S.maxEnergy, S.energy + 30);
+  // W1-S4-08: on a steam-fog day the soak restores D.SOAK_FOG_BONUS more (+40 in all).
+  const fog = S.weather === 'fog';
+  const gain = D.SOAK_ENERGY + (fog ? D.SOAK_FOG_BONUS : 0);
+  S.energy = Math.min(S.maxEnergy, S.energy + gain);
   sound(gm, 'soak');
-  const line = D.SOAK_LINE[S.ch] || 'A long hot soak';
-  toast(gm, fee ? `${line}. $${fee}, +30 energy.` : `${line}. +30 energy.`, 'good');
+  const line = (D.SOAK_LINE[S.ch] || 'A long hot soak') + (fog ? '. The fog keeps the steam close' : '');
+  toast(gm, fee ? `${line}. $${fee}, +${gain} energy.` : `${line}. +${gain} energy.`, 'good');
   return { done: true };
 }
 
@@ -686,10 +689,11 @@ function trough(gm) {
   S.penOut = remain;
   if (full) { toast(gm, 'Pack is full.', 'warn'); if (!did) sound(gm, 'nope'); }
   if (S.animals.length) { S.animals.forEach((a) => { a.petDay = S.day; }); if (!did && !full) toast(gm, 'You scratch the animals behind the ears. They look happy.'); did = true; }
-  if (sel && (sel.id === 'hay' || sel.id === 'feed')) {
+  // W1-S4-08: hay, bought feed and foraged acorns all fill the trough, 1 for 1.
+  if (sel && D.TROUGH_FEED.includes(sel.id)) {
     const room = 20 - S.trough;
     const k = Math.min(room, sel.n);
-    if (k > 0) { removeItem(S, sel.id, k); S.trough += k; toast(gm, `Put ${k} ${sel.id === 'hay' ? 'hay' : 'feed'} in the trough (${S.trough}/20).`); did = fed = true; }
+    if (k > 0) { removeItem(S, sel.id, k); S.trough += k; toast(gm, `Put ${k} ${{ hay: 'hay', feed: 'feed', acorn: k === 1 ? 'acorn' : 'acorns' }[sel.id]} in the trough (${S.trough}/20).`); did = fed = true; }
   }
   if (!did && !full) toast(gm, S.ch === 1 ? 'An empty spot for a pen.' : `The trough has ${S.trough} feed. Animals: ${S.animals.length}/${D.PEN_MAX}. Buy animals at the store.`);
   // W4-S5-04: collecting is a pickup, filling the trough a hay rustle, petting a soft chirp; an empty pen is silent.
@@ -951,7 +955,8 @@ export function spawnRipples(gm, period = 0) {
       const j = Math.floor(rnd(r) * (i + 1));
       const tmp = cands[i]; cands[i] = cands[j]; cands[j] = tmp;
     }
-    const want = Math.min(cands.length, ri(r, 2, 4));
+    // W1-S4-08: a steam-fog day brings D.FOG_RIPPLES more ripples to each water (the draw itself is unchanged).
+    const want = Math.min(cands.length, ri(r, 2, 4) + (S.weather === 'fog' ? D.FOG_RIPPLES : 0));
     const minDist = zone === 'lake' ? 4 : 3;
     const chosen = [];
     for (const pt of cands) {

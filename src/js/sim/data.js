@@ -311,6 +311,12 @@ export const ENERGY = { hoe: 2, jug: 1, brassJug: 2, axe: 3, pick: 3, scythe: 1,
 export const SPRING_DRAW_CAP = 6;
 export const JUG_CAP = [0, 12, 20, 20, 20];
 export const SOAK_FEE = [0, 0, 0, 5, 10, 15, 35];
+// W1-S4-08: a soak restores SOAK_ENERGY, and SOAK_FOG_BONUS more on a steam-fog day (game numbers). A fog day also
+// brings FOG_RIPPLES extra fishing ripples to each water, and acorns go in the trough as feed, 1 for 1.
+export const SOAK_ENERGY = 30;
+export const SOAK_FOG_BONUS = 10;
+export const FOG_RIPPLES = 2;
+export const TROUGH_FEED = ['hay', 'feed', 'acorn'];
 // W1-S1-18: the soak toast in each era's own setting (game flavor; the places come from the chapter intros and the
 // pool the renderer draws: an open hillside pool in Chapters 1-2, a stone basin below the Row from 1886).
 export const SOAK_LINE = [null,

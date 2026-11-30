@@ -528,7 +528,11 @@ export function inventoryScreen(gm, tab = 'items', pick = null) {
   show(`<div class="panel">${head('Pack', `<span class="muted">${money(S.money)}</span>`)}${tabs}${body}</div>`);
 }
 // W5-S1-04: one functional line per recipe: what the good does, its energy, the open quest that wants it, its price.
-const RUSE = { fence: 'Place to edge a field or pen', chest: 'Place on your land: 24 storage slots, shared by every chest', hut: 'Place for Ezra: $8 rent a day', sprinkler: 'Place: waters the 4 soil tiles beside it each morning', drip: 'Place: waters the 8 soil tiles around it each morning', stand: 'Place: sells stocked goods overnight at +25%' };
+// W1-S4-08: the wood goods and the race tub say what they are for too, so every D.RECIPES row has an effect.
+const RUSE = {
+  fence: 'Place to edge a field or pen', chest: 'Place on your land: 24 storage slots, shared by every chest', hut: 'Place for Ezra: $8 rent a day', sprinkler: 'Place: waters the 4 soil tiles beside it each morning', drip: 'Place: waters the 8 soil tiles around it each morning', stand: 'Place: sells stocked goods overnight at +25%',
+  shingles: 'Split from wood: worth more than the wood it takes', staves: 'Split from wood: worth more than the wood it takes', charcoal: 'Burned from wood: worth more than the wood it takes', tub: 'Race it in the Running of the Tubs',
+};
 function useLine(S, id) {
   const d = D.ITEMS[id], p = D.sellPrice(id, S.ch);
   const q = D.QUESTS.find((x) => x.ch === S.ch && x.items && x.items[id] && S.quests[x.id] && !S.quests[x.id].done);
@@ -1064,7 +1068,7 @@ export function summaryScreen(gm, sum) {
   show(`<div class="panel cer" style="max-width:30rem" role="dialog" aria-label="Morning summary">
     <div class="card-era">Good morning</div><h2>${esc(sim.dateLabel(S))}</h2>
     ${sum.passOut ? `<p><b>You collapsed after 2:00.</b> ${sum.carrier ? `${esc(sum.carrier)}, your neighbor, found you and carried you home.` : 'Someone carried you home.'} You lost ${money(sum.lost)} and woke tired (60% energy). A hot soak at the springs restores +30 energy${sim.soakFee(S) ? ` (${money(sim.soakFee(S))})` : ''}.</p>` : ''}
-    ${sum.unfed ? `<p><span class="tag">Hungry pen</span> ${sum.unfed} ${esc(String(sum.animal || 'animal').toLowerCase())}${sum.unfed > 1 ? 's' : ''} went unfed overnight and gave nothing. Put hay or feed in the trough.</p>` : ''}
+    ${sum.unfed ? `<p><span class="tag">Hungry pen</span> ${sum.unfed} ${esc(String(sum.animal || 'animal').toLowerCase())}${sum.unfed > 1 ? 's' : ''} went unfed overnight and gave nothing. Put hay, feed or acorns in the trough.</p>` : ''}
     <h3>Shipped yesterday (${esc(sum.date)})</h3>
     <ul class="list">${sum.shipped.map((e) => `<li class="li">${icon(e.id)}<div class="grow">${esc(D.itemName(e.id))} ×${e.n}</div><span class="price">${money(e.total)}</span></li>`).join('') || '<li class="muted">Nothing shipped.</li>'}</ul>
     ${sum.rent ? `<p>Rent and stand cash box: <b>${money(sum.rent)}</b></p>` : ''}

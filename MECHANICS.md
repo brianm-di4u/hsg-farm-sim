@@ -41,7 +41,8 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
 - **Calendar:** 4 seasons × 7 days = a 28-day year. Spring, Summer, Fall, Winter. Each chapter starts on
   Spring 1 of its story year; the year label advances every 28 days.
 - **Weather** is rolled each morning from the day's RNG stream: rain (crops watered automatically), clear,
-  steam-fog morning (visual only), snow (winter, rare, nothing grows outdoors). Chances in
+  steam fog (spring and fall: a soak restores +10 more energy and each fishing water gets 2 more ripples),
+  snow (winter, rare, nothing grows outdoors). Chances in
   `research/town-content.md` › Climate.
 - **Day/night:** light level from the clock: dawn 06–07, day, dusk 18–20, night after 20:00. Night is a
   dark overlay with light holes cut around lamps (era light sources: campfire, lantern, gas lamp, neon,
@@ -97,7 +98,8 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   blocks may be placed on that tile afterwards: Dr. Ambry visits the stand on that tile each evening.
 - **Energy:** 100 max. Shown as a bar with a number. At 15 or less the player walks slower; at 0 tools
   stop working. Food items restore energy (eat from the inventory). A **hot-spring soak** (interact with a
-  bath spot: free in Chapters 1–2, a game fee later) restores 30 energy once a day; its toast is set in the
+  bath spot: free in Chapters 1–2, a game fee later) restores 30 energy once a day (40 on a steam-fog day:
+  `SOAK_ENERGY` + `SOAK_FOG_BONUS`); its toast is set in the
   era (`SOAK_LINE`: a hillside pool in 1807 through the restored springs of 2026).
 
 ## 5. Soil and crops
@@ -118,13 +120,15 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   chapter (hickory nuts and acorns in fall, wild greens in spring, pine knots any season, quartz in
   ridge nodes). Trees regrow from stumps after 7 days; rocks respawn on the ridge weekly.
 - **Fishing:** Use the rod facing water → a cast (4 energy). Each day/period spawns 2–4 visible water-ripple
-  hotspot tiles per water zone (creek, and lake from Ch. 4): ripple casts guarantee 0% empty casts, faster
+  hotspot tiles per water zone (creek, and lake from Ch. 4; 4–6 on a steam-fog day, `FOG_RIPPLES`): ripple
+  casts guarantee 0% empty casts, faster
   bites (0.75–2.0 s), and boosted rare-species odds. Calm open water has a 1.0–3.5 s bite window and a 15%
   empty-cast rate that refunds 2 energy on a dry cast. On a bite a "!" appears and the player has 0.6 s
   (0.9 s with the timing assist) to press Use. Success picks a fish from the water's table (creek, lake) by
   chapter and season, weighted (morning before 11:00 and creek-bridge proximity boost channel catfish). Miss = nothing.
 - **Livestock (lite):** Chapters 2–6 add one animal type (cow, cow, goat, hen, hen). A pen holds up to 4.
-  Each morning an animal that was fed (feed in the trough: hay from the scythe or bought feed) produces its
+  Each morning an animal that was fed (feed in the trough, 1 for 1: hay from the scythe, bought feed or foraged
+  acorns, `TROUGH_FEED`) produces its
   product (milk, goat milk, egg) next to the trough; petting (Use) once a day grants a 50% double-yield chance.
   Animals that went unfed are counted on the morning summary with a reminder to fill the trough.
   On an era turn, retiring livestock pass to a neighbor with a 75% estate settlement payout. Animals are bought
@@ -139,6 +143,8 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   ingredient sets (`r.alt`, e.g. preserves in Chapters 3, 4 and 6 from strawberries, tomatoes or blueberries),
   whetstone (2 novaculite + 1 stone), fence, chest, sprinkler, drip line, rental hut, cornmeal (at the mill),
   staves/shingles, spring-water tea, goat cheese, picnic lunch ($280 / +85 energy), roadside stand, race tub.
+  Every recipe row in the Crafting tab carries a one-line effect (what it does or is for, its energy, the open
+  quest that wants it, its price).
 - **Roadside stand (Chapter 5):** earns a $40/day base cash-box floor plus lets the player stock up to 3 produce
   or artisan stacks to sell overnight at +25% tourist markup.
 - **Shops:** each chapter has a general store counter (open 08:00–19:00 in Chapter 1 and 08:00–17:00 in
