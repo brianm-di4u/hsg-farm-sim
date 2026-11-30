@@ -128,4 +128,70 @@ export const tests = [
       await t.shot('w4-b18-nameplate');
     },
   },
+  {
+    name: 'W5-P-N06 touch: long Help, Journal and Settings panels scroll by a touch drag; the game view, pad, buttons, HUD and hotbar never pan or pinch the page, nor does a screen backdrop',
+    viewports: ['mobile'],
+    async run(t) {
+      await chapter(t, 1);
+      t.expect((await t.state()).touch, 'touch controls show on a touch phone');
+      const ta = () => t.page.evaluate(() => {
+        const of = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e).touchAction : 'missing'; };
+        return { body: of('body'), view: of('#view'), touch: of('#touch'), pad: of('.pad'), tbtn: of('.tbtn'), hud: of('#hud'), hotbar: of('#hotbar'), screen: of('#screen'), panel: of('#screen .panel') };
+      });
+      const play = await ta();
+      t.equal({ body: play.body, view: play.view, touch: play.touch, pad: play.pad, tbtn: play.tbtn, hud: play.hud, hotbar: play.hotbar },
+        { body: 'auto', view: 'none', touch: 'none', pad: 'none', tbtn: 'none', hud: 'none', hotbar: 'none' }, 'in play: body sets nothing, the view, pad, buttons, HUD and hotbar block pan and pinch');
+      const box = (sel) => t.page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, l: r.left, t: r.top, r: r.right, b: r.bottom }; });
+
+      // A pinch that may zoom (a bare touch-action:auto probe) does zoom here, so a pinch that does not is a real block.
+      await probe(t, true);
+      await pinch(t, [195, 380]);
+      const zoomed = await t.page.waitForFunction(() => visualViewport.scale > 1.05, null, { timeout: 3000 }).then(() => true, () => false);
+      t.expect(zoomed, `control: a pinch on a touch-action:auto element zooms the page in this browser (${JSON.stringify(await pageView(t))})`);
+      await resetZoom(t);
+
+      // Steering: drags and a pinch on the game view, the pad and the hotbar leave the page where it is.
+      const view = { x: 195, y: 300 };
+      await t.touchDrag([view.x, view.y], [view.x, view.y - 220], { steps: 10 });
+      await t.touchDrag([view.x, view.y], [view.x + 120, view.y + 160], { steps: 10 });
+      await still(t, 'drags on the game view leave the page unscrolled');
+      await pinch(t, [view.x, view.y]);
+      await still(t, 'a pinch on the game view does not zoom the page');
+      const hb = await box('#hotbar'), pad = await box('#pad');
+      await pinch(t, [hb.x, hb.y]);
+      await still(t, 'a pinch on the hotbar does not zoom the page');
+      await pinch(t, [pad.x, pad.y]);
+      await still(t, 'a pinch on the touch pad does not zoom the page');
+      const hud = await box('#hud .h-btns');
+      await pinch(t, [hud.x, hud.y]);
+      await still(t, 'a pinch on the HUD buttons does not zoom the page');
+      await t.game('step', 2);
+
+      for (const name of ['help', 'journal', 'settings']) {
+        await t.game('scene', name);
+        await t.page.waitForSelector('#screen:not([hidden]) .panel');
+        await t.waitForAnimations();
+        const s = await ta();
+        t.equal({ screen: s.screen, panel: s.panel }, { screen: 'pan-y', panel: 'pan-y' }, `${name}: the screen and its panel take vertical pans only`);
+        const pan = await t.page.$eval('#screen .panel', (p) => { p.scrollTop = 0; return { can: p.scrollHeight > p.clientHeight + 40, h: p.scrollHeight, c: p.clientHeight }; });
+        t.expect(pan.can, `${name}: the panel is long at 390x844 (${pan.h} > ${pan.c})`);
+        const pb = await box('#screen .panel');
+        await t.touchDrag([pb.x, pb.b - 60], [pb.x, pb.t + 60], { steps: 12 });
+        const moved = await t.page.waitForFunction(() => document.querySelector('#screen .panel').scrollTop > 40, null, { timeout: 3000 }).then(() => true, () => false);
+        const top = await t.page.$eval('#screen .panel', (p) => p.scrollTop);
+        t.expect(moved, `${name}: a touch drag up scrolls the panel (scrollTop ${top})`);
+        await still(t, `${name}: the page itself does not scroll or zoom`);
+        await t.game('scene', 'game');
+      }
+
+      // A short screen (the pause menu) leaves a wide backdrop: a pinch on it does not zoom the page.
+      await t.game('scene', 'pause');
+      await t.page.waitForSelector('#screen:not([hidden]) .panel');
+      await t.waitForAnimations();
+      const pb = await box('#screen .panel');
+      t.expect(pb.t > 120, `the pause panel leaves backdrop above it (${pb.t})`);
+      await pinch(t, [195, Math.round(pb.t / 2)]);
+      await still(t, 'a pinch on a screen backdrop does not zoom the page');
+    },
+  },
 ];

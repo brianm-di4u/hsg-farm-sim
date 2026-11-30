@@ -38,7 +38,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #app :focus-visible { outline: 2px solid var(--ui-fg); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ui-accent); }
 
 /* HUD */
-#hud { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 8px; align-items: flex-start; padding: calc(8px + var(--safe-t)) calc(8px + var(--safe-r)) 8px calc(8px + var(--safe-l)); pointer-events: none; z-index: 5; font-family: var(--ui-font); }
+/* W5-P-N06: body sets no touch-action; the game view, touch pad and buttons, the HUD and the hotbar block page pan and
+   pinch (none), and every screen and panel takes vertical pans only (pan-y), so long panels scroll by touch. */
+#hud { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 8px; align-items: flex-start; padding: calc(8px + var(--safe-t)) calc(8px + var(--safe-r)) 8px calc(8px + var(--safe-l)); pointer-events: none; z-index: 5; font-family: var(--ui-font); touch-action: none; }
 #hud > * { pointer-events: auto; }
 .panel-s { background: var(--ui-bg); color: var(--ui-fg); border: 2px solid var(--ui-border); border-radius: var(--r); padding: 6px 10px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
 .hud-l { min-width: 9.5rem; }
@@ -69,7 +71,7 @@ body.modal-open :is(#hud, #hud > *, #hotbar) { pointer-events: none; }
 .hbtn { width: 46px; height: 46px; border-radius: var(--r); border: 2px solid var(--ui-border); background: var(--ui-bg); font-size: 1.3rem; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
 
 /* Hotbar */
-.hotbar { position: absolute; left: 50%; bottom: calc(10px + var(--safe-b)); transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; background: var(--ui-bg); border: 2px solid var(--ui-border); border-radius: var(--r); z-index: 5; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+.hotbar { position: absolute; left: 50%; bottom: calc(10px + var(--safe-b)); transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; background: var(--ui-bg); border: 2px solid var(--ui-border); border-radius: var(--r); z-index: 5; box-shadow: 0 2px 10px rgba(0,0,0,.4); touch-action: none; }
 .slot { position: relative; width: 52px; height: 52px; border-radius: 8px; border: 2px solid transparent; background: rgba(0,0,0,.12); padding: 0; display: grid; place-items: center; }
 .slot img { width: 40px; height: 40px; pointer-events: none; object-fit: contain; } /* never squash or slice a non-square icon (W3-P-N02) */
 .slot .n { position: absolute; right: 1px; bottom: 1px; font-size: 0.72rem; font-weight: 700; color: #fff; background: rgba(16,14,12,.88); border-radius: 4px; padding: 0 3px; line-height: 1.25; font-family: var(--font-sans); }
@@ -100,7 +102,7 @@ body.modal-open :is(#hud, #hud > *, #hotbar) { pointer-events: none; }
 .tb-a { width: 72px; height: 72px; background: rgba(244,197,66,.95); margin-bottom: 18px; }
 
 /* Screens and panels */
-.screen { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(10,8,6,.55); padding: calc(12px + var(--safe-t)) calc(12px + var(--safe-r)) calc(12px + var(--safe-b)) calc(12px + var(--safe-l)); font-family: var(--ui-font); }
+.screen { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(10,8,6,.55); padding: calc(12px + var(--safe-t)) calc(12px + var(--safe-r)) calc(12px + var(--safe-b)) calc(12px + var(--safe-l)); font-family: var(--ui-font); touch-action: pan-y; }
 .screen.title { background: transparent; display: flex; flex-direction: column; align-items: center; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; }
 .screen.title > .title-wrap { margin: auto 0; }
 .panel { background: var(--ui-bg); color: var(--ui-fg); border: 3px solid var(--ui-border); border-radius: 14px; width: min(46rem, 100%); max-height: calc(100vh - 24px - var(--safe-t) - var(--safe-b)); max-height: calc(100dvh - 24px - var(--safe-t) - var(--safe-b)); overflow: auto; touch-action: pan-y; padding: 16px 18px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
