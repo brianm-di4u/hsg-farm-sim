@@ -51,6 +51,17 @@ python -I tools/pack-px.py --tile 32 --only vista-1   # safely repacks one paint
   sources in `art-src/px-gen/chars/` (git-ignored; prompts in `art-src/px-prompts/batch-12.md`), per their
   `wave3-atlas` records in `art-src/px-manifest.json`. It refuses, writing nothing, when a recorded source is missing.
   Records under `pending` are sheets whose sources are not all made yet; they ship once packed and moved into `assets`.
+- **Chapter-batched cast atlases (W3-S1-13):** the cast ships as 8 atlases, never loose per-actor PNGs: `chars-ch1..6`
+  (4 actors each: the Vale steward in slot 0, the chapter's three people in slots 1-3), `chars-folk` (the muted L3
+  commuters, packed with `muted: true`: -14% saturation, <= 42% S, 22-78% L, the runtime `muteColor()` rule) and
+  `portraits` (48x64 busts, a column per chapter). Each packs on its own with `--native --only <name>` as soon as its
+  chapter's sources exist, so an image-quota stop leaves whole chapters done. `python -I tools/pack-chars-px.py
+  --status` lists each batch, its sources and the budgets (read-only); `node tools/check-pipeline.mjs --only
+  atlas_batches` checks the records against the roster and the WF-3 budgets (overworld sheets <= 240 KB together,
+  portraits <= 65 KB, the cast <= 305 KB). Chapters 1-3 ship (Owner Decision 160); Chapters 4-6, `chars-folk` and
+  `portraits` are generated in W4-B27/W4-B28 (Decision 164). The runtime loads only the current chapter's sheet first
+  (`wantChapter`). Bridges, docks, rails, pools and quarry pits are code-drawn pixel kits baked into the terrain chunks
+  (W3-S3-12, W3-S2-04), so they cost no file request and need no overlay atlas.
 - **Strip parents (Owner Decision 153):** `deco-rocks` and `deco-bush` are packed but never drawn at runtime; they are
   only cells of the derived `rock-v`, `bush-v` and `bush-v-snow` strips. Their packed PNGs live in `art-src/px-parents/`
   (committed, not shipped; records under `strip_parents` in `art-src/px-manifest.json`), and `pack-px.py` reads them

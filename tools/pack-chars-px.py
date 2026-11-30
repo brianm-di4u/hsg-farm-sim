@@ -279,6 +279,15 @@ NAT_DIRS = ('down', 'up', 'left')
 NAT_SCALE = 0.17  # the generator draws each figure ~280-305 px tall on a ~6-7 px pseudo-pixel grid: 48-52 art px
 WALK_MAP = (1, 1, 2, 3, 3, 4)  # walk0..5 -> walk-sheet column
 PORTRAIT_CELL = (48, 64)
+# Chapter-batched atlases (W3-S1-13, WF-3 CONTRACT.md 1 and 4): the cast ships as these 8 files, never as loose
+# per-actor PNGs, and each is packed on its own (--only) as soon as its chapter's sources exist (ruling 12: an image
+# quota stop leaves whole chapters finished). Budgets from the contract; tools/check-pipeline.mjs (atlas_batches)
+# enforces them on what ships.
+NAT_SHEETS = ('chars-ch1', 'chars-ch2', 'chars-ch3', 'chars-ch4', 'chars-ch5', 'chars-ch6', 'chars-folk', 'portraits')
+NAT_BUDGET = {'overworld': 240 * 1024, 'portraits': 65 * 1024, 'cast': 305 * 1024}
+# The muted L3 commuter sheet (chars-folk, `muted: true`): every colour loses 14% saturation, capped at 42% S, with
+# lightness held to 22-78% (outlines ~22% L), the same rule src/js/render/sprites.js muteColor() applies at runtime.
+MUTE = {'sat_drop': 0.14, 'max_sat': 0.42, 'min_l': 0.22, 'max_l': 0.78}
 
 
 def _segments(profile, min_gap, min_len):
@@ -428,6 +437,32 @@ def portrait_cells(path, n, pal_colors=32):
     return out
 
 
+def mute_l3(rgba):
+    """The L3 townsfolk treatment (MUTE) on every opaque pixel, in HSL like muteColor(): returns a new array."""
+    out = rgba.copy()
+    m = out[..., 3] > 0
+    rgb = out[m][:, :3].astype(np.float64) / 255
+    mx, mn = rgb.max(1), rgb.min(1)
+    l = (mx + mn) / 2
+    d = mx - mn
+    s = np.where(d > 0, d / np.maximum(1e-9, 1 - np.abs(2 * l - 1)), 0)
+    r, g, b = rgb[:, 0], rgb[:, 1], rgb[:, 2]
+    h = np.where(d == 0, 0, np.where(mx == r, ((g - b) / np.maximum(d, 1e-9)) % 6,
+                 np.where(mx == g, (b - r) / np.maximum(d, 1e-9) + 2, (r - g) / np.maximum(d, 1e-9) + 4))) * 60
+    s = np.clip(np.minimum(MUTE['max_sat'], s - MUTE['sat_drop']), 0, 1)
+    l = np.clip(l, MUTE['min_l'], MUTE['max_l'])
+    c = (1 - np.abs(2 * l - 1)) * s
+    x = c * (1 - np.abs((h / 60) % 2 - 1))
+    k = l - c / 2
+    seg = (h // 60).astype(int) % 6
+    z = np.zeros_like(c)
+    rr = np.choose(seg, [c, x, z, z, x, c])
+    gg = np.choose(seg, [x, c, c, x, z, z])
+    bb = np.choose(seg, [z, z, x, c, c, x])
+    out[m, :3] = np.clip(np.round(np.stack([rr + k, gg + k, bb + k], 1) * 255), 0, 255).astype(np.uint8)
+    return out
+
+
 def limit_colors(rgba, n=255):
     """Requantize an atlas to <= n colours (OKLab nearest to a k-means palette) so it saves as an indexed PNG."""
     m = rgba[..., 3] > 0
@@ -448,6 +483,10 @@ def pack_native(only=None):
     pool = {**{k: v for k, v in pxm.get('pending', {}).items() if only and k in only}, **pxm['assets']}  # pending: by name only
     sheets = {k: v for k, v in pool.items() if v.get('origin') == 'wave3-atlas' and v.get('packer') == 'pack-chars-px.py'
               and (not only or k in only)}
+    unset = [n for n, r in sheets.items() if not (r.get('actors') or r.get('sources'))]
+    if unset:
+        print('ERROR: refusing to pack: no actors or sources recorded yet for ' + ', '.join(unset) + ' (nothing written)', file=sys.stderr)
+        return 1
     need = []
     for name, rec in sheets.items():
         for act in rec.get('actors', []):
@@ -482,7 +521,10 @@ def pack_native(only=None):
             strip, rep = native_actor(act, gen)
             rows.append(strip)
             print(name, rep)
-        sheet = limit_colors(np.concatenate(rows, 0))
+        sheet = np.concatenate(rows, 0)
+        if rec.get('muted'):  # the L3 commuter sheet: muted at pack time, so the runtime blits it as is
+            sheet = mute_l3(sheet)
+        sheet = limit_colors(sheet)
         PZ.save_png(sheet, os.path.join(out_dir, name + '.png'))
         mt[name] = {'file': f'px/32/{name}.png', 'w': int(sheet.shape[1]), 'h': int(sheet.shape[0]), 'cell': [cw, chh], 'perDir': 13, 'rows': len(rows)}
         print(name, sheet.shape[1], sheet.shape[0], os.path.getsize(os.path.join(out_dir, name + '.png')), 'bytes')
@@ -491,6 +533,39 @@ def pack_native(only=None):
            if (v.get('shipped_w'), v.get('shipped_h')) != (mt[k]['w'], mt[k]['h'])]
     if bad:
         print('NOTE: update shipped_w/shipped_h in art-src/px-manifest.json: ' + '; '.join(bad))
+    over = [f'{k} {v / 1024:.1f} KB > {NAT_BUDGET[k] / 1024:.0f} KB' for k, v in atlas_bytes(out_dir).items() if v > NAT_BUDGET[k]]
+    if over:
+        print('WARNING: over the WF-3 cast budget (tools/check-pipeline.mjs atlas_batches will fail): ' + '; '.join(over), file=sys.stderr)
+    return 0
+
+
+def atlas_bytes(out_dir):
+    """Bytes of the packed Wave 3 atlases on disk, by budget: overworld sheets, portraits and the whole cast."""
+    size = lambda n: os.path.getsize(os.path.join(out_dir, n + '.png')) if os.path.exists(os.path.join(out_dir, n + '.png')) else 0
+    ow = sum(size(n) for n in NAT_SHEETS if n != 'portraits')
+    return {'overworld': ow, 'portraits': size('portraits'), 'cast': ow + size('portraits')}
+
+
+def native_status():
+    """Read-only: each chapter batch's state (shipped / pending / unrecorded), its generated sources present or
+    missing in art-src/px-gen/chars/, and the bytes left in each budget. Writes nothing."""
+    pxm = json.load(open(os.path.join(GAME, 'art-src', 'px-manifest.json'), encoding='utf-8'))
+    gen = os.path.join(GAME, 'art-src', 'px-gen', 'chars')
+    out_dir = os.path.join(GAME, 'assets', 'px', '32')
+    for name in NAT_SHEETS:
+        rec = pxm['assets'].get(name) or pxm.get('pending', {}).get(name)
+        state = 'unrecorded' if rec is None else 'shipped' if name in pxm['assets'] else 'pending'
+        files = []
+        for act in (rec or {}).get('actors', []):
+            files += [act['walk']] + ([act['tool']] if act.get('tool') else [])
+        files += (rec or {}).get('sources', [])
+        have = [f for f in files if os.path.exists(os.path.join(gen, f))]
+        png = os.path.join(out_dir, name + '.png')
+        kb = f'{os.path.getsize(png) / 1024:.1f} KB' if os.path.exists(png) else '-'
+        who = ', '.join(a['id'] for a in (rec or {}).get('actors', [])) or ('%d rows' % len(files) if files else 'not specified yet')
+        print(f'{name:10} {state:10} {kb:>9}  sources {len(have)}/{len(files)}  {who}{"  (muted)" if (rec or {}).get("muted") else ""}')
+    used = atlas_bytes(out_dir)
+    print('budgets: ' + ', '.join(f'{k} {used[k] / 1024:.1f}/{NAT_BUDGET[k] / 1024:.0f} KB' for k in NAT_BUDGET))
     return 0
 
 
@@ -500,7 +575,10 @@ def main():
     ap.add_argument('--cell', type=float, default=1.3, help='cell width in tiles (the painted style draws people 1.3 tiles wide)')
     ap.add_argument('--native', action='store_true', help='pack the Wave 3 chapter sheets and portraits from art-src/px-gen/chars (Decision 94)')
     ap.add_argument('--only', nargs='*', help='with --native: only these sheets (e.g. chars-ch2 portraits)')
+    ap.add_argument('--status', action='store_true', help='list the 8 chapter-batched Wave 3 atlases, their sources and budgets (read-only)')
     a = ap.parse_args()
+    if a.status:
+        return native_status()
     if a.native:
         return pack_native(a.only)
     global PREFIX, COLS

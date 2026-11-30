@@ -3,10 +3,19 @@
 // pixel ellipse cache (pxEllipses, cap 64) are bounded LRU maps; steam puffs grow in 2 art-px radius steps, so they
 // share a few cached lights; and a start or an era turn empties all three (main.js startGame/doTurn), so a 6-chapter
 // session can't pile up the last chapter's canvases.
+// W3-S5-12: the retired painted style's runtime branches are gone; the pixel sprites come out the same (fingerprint).
+// W3-S1-13: the Wave 3 cast ships as 8 chapter-batched atlases (chars-ch1..6, chars-folk, portraits), each recorded in
+// art-src/px-manifest.json, packed on its own and inside the WF-3 budgets (check-pipeline.mjs atlas_batches).
 // (W3-P-N03 was built by W3-B15 and W2-B14; its checks live in w3-b15.test.mjs and art.test.mjs.)
 // Every check here is deterministic: a fixed run seed, a paused clock, and Math.random pinned to a seeded generator
 // while steam is drawn.
+import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { chapter } from './helpers.mjs';
+
+const GAME = new URL('../', import.meta.url);
+const readJson = (p) => JSON.parse(fs.readFileSync(new URL(p, GAME), 'utf8'));
 
 const waitArt = (t) => t.page.waitForFunction(() => { const s = window.__game.getState(); return s.artPending === 0 && s.artLoaded > 0; }, null, { timeout: 15000 });
 const sizes = (t) => t.page.evaluate(() => { const c = window.__vovScene.renderCaches(); return { art: c.art.size, lights: c.lights.size, ellipses: c.ellipses.size }; });
@@ -172,6 +181,31 @@ export const tests = [
       });
       t.log(`fingerprint ${r.total}: ${Object.entries(r.fam).map(([k, v]) => `${k} ${v}`).join('; ')}`);
       for (const [k, v] of Object.entries(r.fam)) t.expect(+v.split('/')[0] > 0, `${k}: sprites drawn (${v})`);
+    },
+  },
+  {
+    name: 'W3-S1-13 the cast ships as 8 chapter-batched atlases, recorded per batch and inside the WF-3 budgets',
+    node: true,
+    async run(t) {
+      const r = spawnSync(process.execPath, ['tools/check-pipeline.mjs', '--only', 'atlas_batches', '--json'], { cwd: fileURLToPath(GAME), encoding: 'utf8' });
+      const gate = JSON.parse(r.stdout).gates[0];
+      t.log(gate.notes.join(' | '));
+      t.expect(gate.id === 'atlas_batches' && gate.passed, `check-pipeline atlas_batches passes (${gate.failures.join('; ')})`);
+      const want = ['chars-ch1=shipped', 'chars-ch2=shipped', 'chars-ch3=shipped', 'chars-ch4=pending', 'chars-ch5=pending', 'chars-ch6=pending', 'chars-folk=pending', 'portraits=pending'];
+      t.equal(gate.notes[0], want.join(', '), 'all 8 batches are recorded: Chapters 1-3 ship (Decision 160), the rest wait for W4-B27/W4-B28 (Decision 164)');
+      const pxm = readJson('art-src/px-manifest.json'), man = readJson('assets/px/manifest.json')['32'];
+      t.expect(pxm.pending['chars-folk'] && pxm.pending['chars-folk'].muted === true, 'the commuter sheet is recorded to pack muted');
+      // no loose per-actor PNG ships: every character file in assets/px/32/ is one of the batches or the Blender-px layer atlases
+      const chars = Object.keys(man).filter((n) => n.startsWith('chars') || n.startsWith('portrait') || /-(walk|tool)$/.test(n));
+      t.expect(chars.every((n) => /^chars-(ch[1-6]|folk|trousers|dress|overlay)$/.test(n) || n === 'portraits'), `only batch atlases ship (${chars.join(', ')})`);
+      // the packer lists the batches read-only and refuses a batch whose sources are not specified or missing
+      const py = process.platform === 'win32' ? 'python' : 'python3';
+      const st = spawnSync(py, ['-I', 'tools/pack-chars-px.py', '--status'], { cwd: fileURLToPath(GAME), encoding: 'utf8' });
+      if (st.error) { t.log(`python not available here (${st.error.code}); the packer checks are in the batch report`); return; }
+      t.equal(st.status, 0, `pack-chars-px.py --status exits 0 (${st.stderr.trim()})`);
+      t.expect(want.every((w) => new RegExp('^' + w.split('=')[0] + '\\s+' + w.split('=')[1], 'm').test(st.stdout)), `--status lists each batch and its state (${st.stdout.trim().split('\n').length} lines)`);
+      const folk = spawnSync(py, ['-I', 'tools/pack-chars-px.py', '--native', '--only', 'chars-folk'], { cwd: fileURLToPath(GAME), encoding: 'utf8' });
+      t.expect(folk.status === 1 && /no actors or sources recorded yet for chars-folk/.test(folk.stderr), 'packing chars-folk before its actors are chosen refuses and writes nothing');
     },
   },
 ];
