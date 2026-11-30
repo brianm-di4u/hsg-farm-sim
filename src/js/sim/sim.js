@@ -255,8 +255,11 @@ export function count(S, id) {
   return n;
 }
 export function matches(itemId, want) {
-  if (want.startsWith('kind:')) return D.ITEMS[itemId] && D.ITEMS[itemId].kind === want.slice(5);
-  return itemId === want;
+  if (!want.startsWith('kind:')) return itemId === want;
+  const def = D.ITEMS[itemId], kd = want.slice(5), g = D.KIND_GROUPS[kd];
+  if (!def) return false;
+  // W1-S4-07: a group ('kind:produce') takes its kinds plus its listed items; any other kind:x is the item kind x.
+  return g ? g.kinds.includes(def.kind) || g.ids.includes(itemId) : def.kind === kd;
 }
 export function canFit(S, addList, removeList = []) {
   const slots = S.inv.map((it) => (it ? { id: it.id, n: it.n } : null));
@@ -1167,7 +1170,7 @@ export function isDeliveryQuestItem(S, itemId) {
   if (!def) return false;
   const need = binQuestNeeds(S);
   if (need.named[itemId] > 0) return true;
-  if (need.kinds[def.kind] > 0) return true;
+  if (Object.keys(need.kinds).some((kd) => need.kinds[kd] > 0 && matches(itemId, 'kind:' + kd))) return true;
   if (need.variety > 0 && def.kind === 'crop') return true;
   return false;
 }
@@ -1213,11 +1216,15 @@ export function shipProduce(gm, keepQuest = false) {
       }
     });
   }
-  // 3. Reserve wildcard kind:* counts from remaining produce.
+  // 3. Reserve wildcard kind:* counts from remaining produce. W1-S4-07: goods this never ships that a group
+  // takes (the market's preserves, cheese, picnics and tea) already count toward it, so fewer crops are held back.
+  for (const kd of Object.keys(remKinds)) {
+    for (const it of S.inv) if (it && !['crop', 'fish', 'forage'].includes(D.ITEMS[it.id].kind) && matches(it.id, 'kind:' + kd)) remKinds[kd] -= it.n;
+  }
   S.inv.forEach((it, i) => {
     if (!it || !['crop', 'fish', 'forage'].includes(D.ITEMS[it.id].kind)) return;
-    const kd = D.ITEMS[it.id].kind;
-    const want = remKinds[kd] || 0;
+    const kd = Object.keys(remKinds).find((k) => remKinds[k] > 0 && matches(it.id, 'kind:' + k));
+    const want = kd ? remKinds[kd] : 0;
     const avail = it.n - keepSlot[i];
     if (want > 0 && avail > 0) {
       const k = Math.min(want, avail);

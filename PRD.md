@@ -123,9 +123,11 @@ Fact ids refer to `data/facts.json` (audited bank). Characters are fictional; al
 ### Chapter 6 — Today (2026) · `lake-life`
 - **Map:** the restored Row (brewery, spa, cultural center, hotel), a farmers' market, Bridge Street,
   lake docks, mountain-bike trailhead.
-- **Crops:** heirloom tomatoes, hops, wheat, blueberries, tulips. **Livestock:** hens. **Tool:** drip line.
+- **Crops:** heirloom tomatoes, hops, wheat, blueberries, tulips. **Livestock:** hens. **Tool:** drip line (one in Sam's
+  starter kit).
 - **Cast:** Priya Natarajan (brewer), Marcus Bell (market manager), Jo Tanaka (tub-race captain).
-- **Goals:** Thermal brew (10 hops + 10 wheat); Market day (20 produce to Marcus); Running of the Tubs
+- **Goals:** Thermal brew (10 hops + 10 wheat); Market day (20 crops or homemade goods to Marcus:
+  preserves, goat cheese, picnic lunches and tea count 1:1 alongside crops); Running of the Tubs
   (craft the race tub for Jo); Restoration fund (donate $22,000); Good neighbors (3 hearts with two people).
 - **Closing card (finale):** hs-0051, hs-0148, hs-0145, hs-0512; then credits and free play.
 

@@ -89,7 +89,7 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   A crafted **whetstone** makes axe, hoe and pick cost 1 less (minimum 1) for the rest of the save. Era tools:
   Chapter 5 upgrades slot 1 into the **Garden tiller** (dedicated icon/label, tills up to 3 tiles in a row with
   staggered multi-tile dirt FX: 2 energy for 1 tile, 3 for 2–3 tiles; 1 / 2 with a whetstone), Chapter 6 adds the
-  drip line (a better sprinkler). Pre-Art per-tool motion archetypes (`TOOL_ARCHETYPES` in `data.js`:
+  drip line (a better sprinkler; Sam's starter kit holds one). Pre-Art per-tool motion archetypes (`TOOL_ARCHETYPES` in `data.js`:
   `<= 300 ms` downward strike for hoe/axe/pick, forward pour/cast for jug/rod without behind-head flips,
   horizontal sweep/push for scythe/tiller) hand off to WF-4 (`W6-S5-05`).
 - **Seeds and items** are placed on the target tile (seed on tilled soil; sprinkler/chest/fence on free
@@ -171,7 +171,8 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
 
 ## 9. Quests and era progression
 
-- **Quest types:** deliver (items to an NPC), ship (n items of a kind, shipped from the bin or sold at a shop), build (place a crafted object),
+- **Quest types:** deliver (items to an NPC; a delivery can ask for any item of a kind, such as 5 fish, or for
+  Chapter 6's market produce: any crop or homemade good, preserves, goat cheese, picnic lunches and tea, 1:1), ship (n items of a kind, shipped from the bin or sold at a shop), build (place a crafted object),
   earn (chapter cash total), befriend (hearts with an NPC), visit (stand at a place / read a sign), catch
   (fish species). Visit quests are checked once a game minute. Talking to a quest-giver shows their own
   line first and the open request after it; delivery is automatic when the items are in the pack.

@@ -226,9 +226,9 @@ function playDay(gm, strat, stats) {
   if (strat === 'steady') {
     for (const id of Object.keys(S.npcs)) {
       sim.talk(gm, id); spend(gm, MIN.talk);
-      const g = D.PEOPLE[id].gifts.love.concat(D.PEOPLE[id].gifts.like).find((x) => !x.startsWith('kind:') && sim.count(S, x) && !need[x] && !((need.variety || need['kind:crop']) && D.CROPS[x]));
+      const g = D.PEOPLE[id].gifts.love.concat(D.PEOPLE[id].gifts.like).find((x) => !x.startsWith('kind:') && sim.count(S, x) && !need[x] && !((need.variety || need['kind:produce']) && D.CROPS[x]));
       if (g) sim.give(gm, id, g);
-      else if (!need.variety && !need['kind:crop']) { const anyCrop = S.inv.find((it) => it && D.ITEMS[it.id].kind === 'crop' && !need[it.id] && sim.giftReaction(id, it.id) !== 'dislike'); if (anyCrop) sim.give(gm, id, anyCrop.id); }
+      else if (!need.variety && !need['kind:produce']) { const anyCrop = S.inv.find((it) => it && D.ITEMS[it.id].kind === 'crop' && !need[it.id] && sim.giftReaction(id, it.id) !== 'dislike'); if (anyCrop) sim.give(gm, id, anyCrop.id); }
     }
     spend(gm, MIN.town);
   }
@@ -280,7 +280,7 @@ function playDay(gm, strat, stats) {
     const def = D.ITEMS[it.id];
     let keep = need[it.id] || 0;
     if (def.kind === 'fish' && need['kind:fish']) keep = Math.max(keep, need['kind:fish']);
-    if (def.kind === 'crop' && (need['kind:crop'] || need.variety)) keep = Math.max(keep, need['kind:crop'] ? 20 : 1);
+    if (def.kind === 'crop' && (need['kind:produce'] || need.variety)) keep = Math.max(keep, need['kind:produce'] ? 20 : 1);
     return keep;
   };
   // Owner Decision 151: with the Ch 5 roadside stand placed, the spare stacks worth the most go on its 3 slots and

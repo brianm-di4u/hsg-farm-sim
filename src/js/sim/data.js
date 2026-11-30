@@ -67,7 +67,8 @@ export const CHAPTERS = [null,
     closing: ['f-fordyce-1962', 'f-rail-1964', 'f-desegregated', 'f-1967', 'f-register-1974', 'f-baths-1979', 'f-visitor-center'] },
   { n: 6, title: 'Today', year: 2026, corpus: 'modern', pal: 'lake-life',
     house: 'restored', animal: 'hen', lake: true, light: 'led', tier: 4, street: 'brick',
-    startMoney: 1200, kit: [['seed:hops', 4], ['seed:wheat', 10]],
+    // W1-S4-07: the kit carries the drip line Sam's intro promises.
+    startMoney: 1200, kit: [['seed:hops', 4], ['seed:wheat', 10], ['drip', 1]],
     who: 'Sam Vale', look: { shirt: '#f2a541', pants: '#1e4e79', hat: 'cap', hair: '#2a2420', skin: 2 },
     intro: [
       'Spring, 2026. The bathhouses that closed one by one have found new lives: a brewery, a spa, a hotel, a cultural center. Downtown has a farmers\' market and a bathtub race.',
@@ -669,7 +670,7 @@ export const PEOPLE = {
     mid: 'The downtown crowd can\'t stop talking about your harvest, Sam. We\'re on the home stretch of a landmark season.',
     lines: [
       { h: 0, t: 'Saturday mornings this lot fills with tables. People want to meet the person who grew it.' },
-      { h: 0, t: 'Bring me twenty crops for the market stand and I\'ll put your farm\'s name on the banner.' },
+      { h: 0, t: 'Bring me twenty crops or homemade goods for the market stand and I\'ll put your farm\'s name on the banner.' },
       { h: 1, t: 'The Maurice restoration is a big one. We\'re passing the hat for the stained glass.', fact: 'f-maurice' },
       { h: 2, t: 'A Bell has lived on this valley for a long time, my grandma says. Maybe we\'re related to someone you know.' },
       { h: 3, t: 'You\'re the backbone of this market, Sam.' },
@@ -697,6 +698,9 @@ export const PEOPLE = {
 };
 
 // ---------- quests ----------
+// W1-S4-07: wildcard groups a delivery quest can ask for ('kind:<group>'); any other 'kind:x' is the item kind x.
+// 'kind:produce' (Chapter 6's market day) takes any crop plus the farm's artisan goods, each counting 1:1.
+export const KIND_GROUPS = { produce: { kinds: ['crop'], ids: ['preserves', 'cheese', 'picnic', 'tea'] } };
 // type: plant | ship | craft | place | deliver | collect | catch | species | earn | hearts | visit | variety | donate | buyhouse
 // goal: counts toward the chapter's era turn. at: optional minimum time for delivery.
 export const QUESTS = [
@@ -739,7 +743,7 @@ export const QUESTS = [
   { id: 'c5-garden', ch: 5, title: 'A garden on the lake', desc: 'Visit the lake shore.', type: 'visit', place: 'lake', reward: { money: 30 }, facts: ['f-garvan-1956', 'f-quartz'] },
   // Chapter 6
   { id: 'c6-brew', ch: 6, goal: true, giver: 'priya', title: 'Thermal brew', desc: 'Bring Priya 10 hops and 10 wheat.', type: 'deliver', items: { hops: 10, wheat: 10 }, reward: { money: 1200, pts: 15 }, facts: ['f-140'] },
-  { id: 'c6-market', ch: 6, goal: true, giver: 'marcus', title: 'Market day', desc: 'Bring Marcus 20 crops of any kind for the market stand.', type: 'deliver', items: { 'kind:crop': 20 }, reward: { money: 900, pts: 15 } },
+  { id: 'c6-market', ch: 6, goal: true, giver: 'marcus', title: 'Market day', desc: 'Bring Marcus 20 crops or homemade goods (preserves, goat cheese, picnic lunches, tea) for the market stand.', type: 'deliver', items: { 'kind:produce': 20 }, reward: { money: 900, pts: 15 } },
   { id: 'c6-tub', ch: 6, goal: true, giver: 'jo', title: 'Running of the Tubs', desc: 'Craft a race tub (30 wood + 4 hardware) and bring it to Jo.', type: 'deliver', items: { tub: 1 }, reward: { money: 400, pts: 15 }, facts: ['f-tubs', 'f-tubs-2006'] },
   { id: 'c6-fund', ch: 6, goal: true, title: 'Restoration fund', desc: 'Donate $22,000 at the fund box on the Row.', type: 'donate', n: 22000, reward: { money: 0 }, facts: ['f-maurice'] },
   { id: 'c6-friends', ch: 6, goal: true, title: 'Good neighbors', desc: 'Reach 3 hearts with any two people.', type: 'hearts', npc: '*', count: 2, n: 3, reward: { money: 200 } },
