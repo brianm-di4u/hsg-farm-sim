@@ -20,6 +20,31 @@ const walk = (t, code, n) => t.page.evaluate(([code, n]) => {
   window.__game.step(1);
   return out;
 }, [code, n]);
+// W4-T-S505-01: the first look at the ambience after `start` (run in the page), timed on the audio clock. The game
+// applies the change in its next frame; this look comes after that frame, once the audio thread has rendered past it.
+// A look more than LOOK_S of audio time after the change (age(look) in seconds) can't tell a ramp from a step, so
+// `undo` puts the change back and it is tried again. Returns the look with t0 (the audio time before start) and tries.
+const LOOK_S = 0.05;
+const firstLook = async (t, start, age, undo) => {
+  let look = null;
+  for (let tries = 1; tries <= 20; tries++) {
+    look = await t.page.evaluate((src) => new Promise((res) => {
+      const amb = () => window.__game.getState().amb, t0 = amb().now;
+      (0, eval)(src)();
+      requestAnimationFrame(() => { // queued after the game's own next frame, which applies the change
+        const t1 = amb().now;
+        const poll = () => { const a = amb(); if (a.now > t1) res({ ...a, t0 }); else setTimeout(poll, 0); };
+        poll();
+      });
+    }), start.toString());
+    look.tries = tries;
+    if (age(look) <= LOOK_S) return look;
+    t.log(`try ${tries}: first look ${Math.round(age(look) * 1000)} ms of audio time in, too late to tell a ramp from a step`);
+    await undo();
+  }
+  t.expect(false, `a first look within ${LOOK_S * 1000} ms of audio time (20 tries, last ${Math.round(age(look) * 1000)} ms)`);
+  return look;
+};
 // The cue ids an action requested.
 const cuesAfter = async (t, fn) => {
   const q = (await t.state()).audioSeq;
@@ -149,9 +174,14 @@ export const tests = [
       await chapter(t, 1, { time: 600 });
       await t.page.mouse.click(5, 300);
       await t.page.waitForFunction(() => { const s = window.__game.getState(); return s.audioContextState === 'running' && s.amb.bed === 'ch1-farm-day' && s.amb.layer === 'day' && s.amb.sources === 2; }, null, { timeout: 5000 });
-      // A modal ducks smoothly (never a step) and lets go when it closes.
-      const first = await t.page.evaluate(() => { window.__game.scene('inventory'); return new Promise((r) => requestAnimationFrame(() => r(window.__game.getState().amb))); });
-      t.expect(first.duck && first.duckGain > 0.6, `the duck ramps rather than steps (first frame ${first.duckGain})`);
+      // A modal ducks smoothly (never a step) and lets go when it closes. The first look is timed on the audio clock,
+      // not by frames (W4-T-S505-01): a look that comes later than LOOK_S of audio time after the modal opened (a busy
+      // machine can spend that long in one frame) cannot tell a ramp from a step, so the modal is closed and opened again.
+      const first = await firstLook(t, () => window.__game.scene('inventory'), (a) => a.now - a.t0, async () => {
+        await t.page.keyboard.press('Escape');
+        await t.page.waitForFunction(() => { const a = window.__game.getState().amb; return !a.duck && a.duckGain > 0.97 && a.duckHz > 15000; }, null, { timeout: 3000 });
+      });
+      t.expect(first.duck && first.duckGain > 0.6, `the duck ramps rather than steps (first look ${first.duckGain}, ${Math.round((first.now - first.t0) * 1000)} ms of audio time after the modal opened, try ${first.tries})`);
       await t.page.waitForFunction(() => { const a = window.__game.getState().amb; return a.duckGain < 0.43 && a.duckHz <= 950; }, null, { timeout: 3000 });
       let a = (await t.state()).amb;
       t.expect(a.duckGain >= 0.39 && a.duckGain < 0.43 && a.duckHz <= 950, `modal: ambience at ${a.duckGain} (-7.5 dB) under a ${a.duckHz} Hz low-pass`);
@@ -160,7 +190,10 @@ export const tests = [
       // 'closing the modal restores the bed'
 
       // Morning rain: channel B morphs over 1.0 s, from the clear-day layer, without a jump.
-      const r0 = await t.page.evaluate(() => { window.__vovApp.gm.S.weather = 'rain'; return new Promise((r) => requestAnimationFrame(() => r(window.__game.getState().amb))); });
+      const r0 = await firstLook(t, () => { window.__vovApp.gm.S.weather = 'rain'; }, (a) => a.now - a.xfAt, async () => {
+        await t.page.evaluate(() => { window.__vovApp.gm.S.weather = 'clear'; });
+        await t.page.waitForFunction(() => { const a = window.__game.getState().amb; return a.layer === 'day' && a.now - a.xfAt > 1.05; }, null, { timeout: 4000 });
+      });
       t.equal(r0.layer, 'rain', 'the bed follows the weather');
       t.expect(r0.bFreq < 600 && r0.xf >= 0.8 && r0.xf <= 1.2, `channel B starts from the day layer (${r0.bFreq} Hz) and crossfades over ${r0.xf} s`);
       await t.page.waitForFunction(() => window.__game.getState().amb.bFreq > 1105, null, { timeout: 4000 });
