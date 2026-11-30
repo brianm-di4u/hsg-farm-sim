@@ -236,7 +236,11 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   `chaptersReached` stay untouched per `CD-WF0-07` & `CD-WF1-07`), and `vov-farm-settings`. `save.js`
   migrates older versions step by step (`migrations[v] = (s) => s'`), validates shape, and locks saves
   written by a newer version (`v > VERSION`, `CD-WF0-01`) read-only with an explicit player notice so
-  newer saves are never overwritten. Autosave each morning; manual save from the pause menu. All storage
+  newer saves are never overwritten. Two tabs never clobber each other: a Story save this tab didn't write
+  and that is newer (`savedAt`) than the one it loaded or wrote, or another tab's `storage` event, pauses
+  autosave and asks "Saved in another tab" (Reload plays on from the newer save, Overwrite saves this game
+  over it; Escape decides later and the next autosave asks again). A save without `savedAt` (older builds)
+  loads and saves as before. Autosave each morning; manual save from the pause menu. All storage
   calls are wrapped in try/catch; the game runs without storage.
 
 ## 11. Test hooks

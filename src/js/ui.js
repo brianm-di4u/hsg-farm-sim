@@ -479,6 +479,18 @@ export function confirmNewGameScreen(s) {
     </div></div>`);
 }
 
+// W6-S6-05: another tab saved newer progress; autosave waits here until the player picks one.
+export function tabConflictScreen() {
+  show(`<div class="panel" style="max-width:28rem" role="dialog" aria-label="Saved in another tab">
+    <h2>Saved in another tab</h2>
+    <p>This game was saved in another tab with newer progress. Autosave is paused here, so nothing is lost.</p>
+    <p class="small muted">Reload plays on from the newer save. Overwrite keeps this game and saves over the other tab's progress.</p>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn primary" data-act="tabreload" data-focus>Reload</button>
+      <button class="btn" data-act="taboverwrite">Overwrite</button>
+    </div></div>`);
+}
+
 export function chaptersScreen(reached) {
   show(`<div class="panel">${head('Chapter select')}
     <p class="muted small">Replay any chapter you have reached in a separate replay slot. Your story save stays untouched.</p>

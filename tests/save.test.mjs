@@ -160,7 +160,8 @@ export const tests = [
       s = await t.state();
       t.equal(s.saveReadOnly, true, 'cross-tab storage event latches saveReadOnly');
       t.equal(s.saveReadOnlyReason, 'other-tab', 'read-only reason is other-tab');
-      t.expect(s.toasts.some((x) => /Another tab/i.test(x)), 'toast warns about cross-tab update');
+      // W6-S6-05: the player is asked (Reload or Overwrite) instead of only told by a toast
+      t.equal(s.modal, 'tabconflict', 'the cross-tab update opens the Reload / Overwrite prompt');
       await t.game('setState', { money: 111 });
       await t.game('act', 'sleepSkip');
       t.equal(await t.game('act', 'save'), false, 'save blocked after cross-tab update');

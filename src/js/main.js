@@ -16,7 +16,7 @@ const T0 = performance.now();
 const WHEEL_MS = 60;
 const DEFAULT_KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], use: ['Space', 'KeyJ'], talk: ['KeyE', 'KeyK'], eat: ['KeyF'], prev: ['KeyQ'], next: ['KeyR'], inv: ['KeyI', 'KeyB'], journal: ['KeyL'], pause: ['Escape'], mute: ['KeyM'] };
 const app = {
-  gm: null, settings: null, storageOK: true, saveMode: 'story', saveReadOnly: false, saveReadOnlyReason: null, newerSaveVersion: null, lastWrittenSave: null,
+  gm: null, settings: null, storageOK: true, saveMode: 'story', saveReadOnly: false, saveReadOnlyReason: null, newerSaveVersion: null, lastWrittenSave: null, lastSavedAt: null,
   paused: false, hidden: false, seed: null, toastLog: [], held: new Set(), queue: [], modalQueue: [], sfx: [], hold: null,
   ui: { scene: 'title', modal: null, data: null, invTab: 'items', invPick: null, shopTab: 'buy', jTab: 'goals', keepQuest: true, move1: false, chestPick: null, rebinding: null, parentModal: null },
   fx: { wipe: null, animAt: null }, pad: { x: 0, y: 0 }, loadMs: 0, lastRenderTitle: false, dirty: true, wheelAt: -1e9,
@@ -66,10 +66,42 @@ function loadSettings() {
   return { text: s.text || 1, motion: s.motion || 'auto', touch: s.touch || 'auto', mute: !!s.mute, volume: s.volume ?? 0.5, ambVol: [0, 0.5, 1].includes(s.ambVol) ? s.ambVol : 0.5, assist: !!s.assist, contrast: !!s.contrast, gfx: s.gfx === 'simple' ? 'simple' : 'pixel', keys };
 }
 function saveSettings() { store(save.SETTINGS_KEY, JSON.stringify(app.settings)); }
-function saveGame() {
+// W6-S6-05: when a story save was written (save.serialize's savedAt); null for a save from before savedAt or unreadable.
+function savedAtOf(text) {
+  if (!text) return null;
+  const m = /^\{"v":\d+,"savedAt":(\d+)[,}]/.exec(text);
+  if (m) return +m[1];
+  try { const o = JSON.parse(text); return o && typeof o.savedAt === 'number' ? o.savedAt : null; } catch { return null; }
+}
+// The story save this tab last loaded or wrote: a stored save it didn't write that is newer than this is another tab's.
+function adoptStoredSave() { const cur = load(save.SAVE_KEY); app.lastWrittenSave = cur; app.lastSavedAt = savedAtOf(cur); }
+// Another tab saved newer progress: autosave stays paused and the player picks Reload or Overwrite (asked again at the
+// next held autosave if the prompt was closed). `quiet` (on the way to the Title, before a page reload) only holds.
+function holdForOtherTab(quiet) {
+  app.saveReadOnly = true;
+  if (app.saveReadOnlyReason !== 'newer-version') app.saveReadOnlyReason = 'other-tab';
+  if (!quiet) askTabConflict();
+  if (app.ui.modal === 'pause') refreshModal();
+}
+function askTabConflict() {
+  if (app.ui.scene !== 'game' || app.saveMode !== 'story' || app.saveReadOnlyReason !== 'other-tab') return;
+  if (app.ui.modal === 'tabconflict' || app.modalQueue.some((f) => f.tabConflict)) return;
+  const ask = () => { if (app.ui.scene === 'game' && app.saveReadOnlyReason === 'other-tab') openModal('tabconflict'); else closeModal(); };
+  ask.tabConflict = true;
+  queueModal(ask);
+}
+function overwriteOtherTab() {
+  if (app.saveReadOnlyReason !== 'other-tab') { closeModal(); return; }
+  app.saveReadOnly = false; app.saveReadOnlyReason = null;
+  adoptStoredSave();
+  closeModal();
+  const ok = saveGame();
+  ui.toast(ok ? 'Game saved.' : (saveBlockedNotice() || 'Saving is unavailable here.'), ok ? 'good' : 'warn');
+}
+function saveGame(opts = {}) {
   if (!app.gm || !app.storageOK) return false;
   const key = activeSaveKey();
-  if (key === save.SAVE_KEY && app.saveReadOnly) return false;
+  if (key === save.SAVE_KEY && app.saveReadOnly) { if (app.saveReadOnlyReason === 'other-tab' && !opts.quiet) askTabConflict(); return false; }
   if (app.saveReadOnlyReason === 'newer-version') return false;
   const existing = load(key);
   if (existing) {
@@ -79,9 +111,16 @@ function saveGame() {
       return false;
     }
   }
+  // W6-S6-05: a story save this tab didn't write, saved after the one it loaded or wrote, is another tab's newer
+  // progress (even if its storage event never arrived): hold, never overwrite it silently. A save without savedAt
+  // (from an older build) is no evidence either way and is saved over as before.
+  if (key === save.SAVE_KEY && existing && existing !== app.lastWrittenSave) {
+    const at = savedAtOf(existing);
+    if (at != null && at > (app.lastSavedAt ?? -Infinity)) { holdForOtherTab(opts.quiet); return false; }
+  }
   const payload = save.serialize(app.gm.S);
   const ok = store(key, payload);
-  if (ok && key === save.SAVE_KEY) app.lastWrittenSave = payload;
+  if (ok && key === save.SAVE_KEY) { app.lastWrittenSave = payload; app.lastSavedAt = savedAtOf(payload); }
   return ok;
 }
 function readSave(key = save.SAVE_KEY) {
@@ -161,6 +200,7 @@ function startGame(gm, intro) {
   gm.S.assist = app.settings.assist;
   app.ui.scene = 'game'; app.autoAct = null; app.next = null; app.sfx.length = 0; scene.clearFx();
   clearArt(); scene.clearRenderCaches(); // W3-S4-05: a new or loaded game starts with empty render caches
+  adoptStoredSave(); // W6-S6-05: a started or loaded game knows the story save it begins from
   closeModal(true);
   theme(gm.S.ch); ui.resetHud();
   scene.invalidateChunks(); scene.snapCamera(gm);
@@ -194,13 +234,12 @@ function continueGame(replay = false) {
     app.saveReadOnlyReason = null;
   }
   app.saveMode = replay ? 'replay' : 'story';
-  if (!replay) app.lastWrittenSave = load(save.SAVE_KEY);
   startGame(sim.attach(s), false);
   ui.toast(replay ? `Resumed Chapter ${s.ch} replay. ${sim.dateLabel(s)}.` : `Welcome back. ${sim.dateLabel(s)}.`);
   return true;
 }
 function toTitle() {
-  if (app.gm && app.ui.scene === 'game') saveGame();
+  if (app.gm && app.ui.scene === 'game') saveGame({ quiet: true });
   app.ui.scene = 'title'; scene.clearFx();
   closeModal(true);
   theme(3);
@@ -249,6 +288,7 @@ function openModal(name, data) {
       break;
     }
     case 'confirmnew': ui.confirmNewGameScreen(data); break;
+    case 'tabconflict': ui.tabConflictScreen(); break;
     case 'chapters': ui.chaptersScreen(chaptersReached()); break;
     case 'bed': ui.bedScreen(gm); break;
     case 'fund': ui.fundScreen(gm); break;
@@ -838,6 +878,9 @@ function onClick(e) {
       break;
     }
     case 'confirmnew': newGame({}); break;
+    // W6-S6-05: another tab saved newer progress; Reload plays on from it, Overwrite saves this game over it
+    case 'tabreload': continueGame(false); break;
+    case 'taboverwrite': overwriteOtherTab(); break;
     case 'chapter': newGame({ era: +arg, replay: true }); break;
     case 'title': toTitle(); break;
     case 'mutetoggle': toggleMute(); break;
@@ -905,7 +948,7 @@ function onClick(e) {
     case 'contrast': app.settings.contrast = arg === 'on'; saveSettings(); applySettings(); refreshModal(); break;
     // W5-S1-05: Settings shows Reload to apply beside Graphics while the choice waits for a reload (no toast).
     case 'gfx': if (app.settings.gfx !== arg) { app.settings.gfx = arg; saveSettings(); } refreshModal(); break;
-    case 'gfxreload': if (app.gm && app.ui.scene === 'game') saveGame(); location.reload(); break;
+    case 'gfxreload': if (app.gm && app.ui.scene === 'game') saveGame({ quiet: true }); location.reload(); break;
     case 'rebind': app.ui.rebinding = arg; ui.say(`${ui.ACTIONS[arg]}: press a key, or Cancel.`); ui.refresh(() => ui.settingsScreen(arg)); break;
     case 'rebindcancel': rebindKey(app.ui.rebinding, 'Escape'); break;
     case 'resetkeys': app.settings.keys = JSON.parse(JSON.stringify(DEFAULT_KEYS)); saveSettings(); refreshModal(); break;
@@ -1222,11 +1265,9 @@ function boot() {
         return;
       }
     }
+    // W6-S6-05: autosave pauses and the player is asked (Reload or Overwrite) instead of only told
     if (app.ui.scene === 'game' && app.saveMode === 'story' && next !== app.lastWrittenSave) {
-      app.saveReadOnly = true;
-      if (app.saveReadOnlyReason !== 'newer-version') app.saveReadOnlyReason = 'other-tab';
-      ui.toast(CROSS_TAB_NOTICE, 'warn');
-      if (app.ui.modal === 'pause') refreshModal();
+      holdForOtherTab(false);
     } else if (app.ui.scene === 'title') {
       toTitle();
     }
