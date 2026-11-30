@@ -210,4 +210,44 @@ export const tests = [
       await t.game('act', 'closeAll');
     },
   },
+  {
+    name: 'W6-S3-06 lifetime shipped counts every sale and shipment; the Journal\'s Family ledger shows the totals from Chapter 1; older saves default sensibly',
+    viewports: ['desktop', 'mobile'],
+    async run(t) {
+      await chapter(t, 1, { at: 'farmDoor', time: 600, money: 100 });
+      await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'corn', n: 6 }, { id: 'radish', n: 4 }], stats: { shipped: 0, earned: 0, caught: 0, harvested: 0 } });
+      await t.game('act', 'sell', 'corn', 2);
+      let s = await t.state();
+      t.equal(s.stats.shipped, 2, 'a shop sale counts (2)');
+      await t.game('act', 'undoSale');
+      t.equal((await t.state()).stats.shipped, 0, 'and its Undo takes it back');
+      await t.game('act', 'sell', 'corn', 1);
+      await t.game('act', 'ship', 'radish', 4);
+      t.equal((await t.state()).stats.shipped, 1, 'the bin counts on payment, not when filled');
+      await t.game('act', 'sleepSkip');
+      s = await t.state();
+      t.equal(s.stats.shipped, 5, 'the overnight bin counts (1 sold + 4 shipped)');
+      // The Journal's Goals tab: the family's lifetime totals, in Chapter 1 already, above the (empty) Chronicle.
+      await t.game('setState', { stats: { harvested: 1234, caught: 7, earned: 5678 }, totalDays: 41 });
+      await t.game('scene', 'journal');
+      const txt = await t.page.textContent('#screen');
+      t.expect(/Family ledger · 41 days farmed · 1,234 harvested · 5 shipped · 7 fish caught · \$5,678 earned/.test(txt), `the Family ledger shows the totals (${(txt.match(/Family ledger[^]{0,90}/) || [''])[0]})`);
+      t.expect(!/Vale Family Chronicle/.test(txt), 'Chapter 1 still has no Chronicle block (w4-b05)');
+      await t.shot('w4b22-family-ledger');
+      await t.checkLayout();
+      await t.game('act', 'closeAll');
+      // An older save: lifetime shipped was never counted (0) though this chapter shipped 9; it reads 9. A save whose
+      // total is higher keeps it; a save without stats gets zeros.
+      const base = await liveState(t);
+      const load = async (o) => t.equal(await t.game('act', 'loadRaw', JSON.stringify({ v: 1, state: { ...base, ...o } })), true, 'the save loads');
+      await load({ stats: { shipped: 0, earned: 900, caught: 1, harvested: 20 }, cstats: { ...base.cstats, shipped: { corn: 5, radish: 4 } } });
+      s = await t.state();
+      t.equal(`${s.stats.shipped}/${s.stats.earned}/${s.stats.harvested}`, '9/900/20', 'an old save\'s shipped total reads at least this chapter\'s 9; the rest unchanged');
+      await load({ stats: { shipped: 300, earned: 900, caught: 1, harvested: 20 }, cstats: { ...base.cstats, shipped: { corn: 5 } } });
+      t.equal((await t.state()).stats.shipped, 300, 'a higher lifetime total is kept');
+      const noStats = { ...base }; delete noStats.stats;
+      t.equal(await t.game('act', 'loadRaw', JSON.stringify({ v: 1, state: { ...noStats, cstats: { ...base.cstats, shipped: {} } } })), true, 'a save without stats loads');
+      t.equal(JSON.stringify((await t.state()).stats), '{"shipped":0,"earned":0,"caught":0,"harvested":0}', 'with zeros');
+    },
+  },
 ];

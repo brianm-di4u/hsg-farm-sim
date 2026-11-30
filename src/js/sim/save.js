@@ -95,5 +95,9 @@ export function validate(s) {
     if (oldSoak) s.soakDay = s.soakDay != null && s.soakDay >= 0 && s.soakDay === s.day && s.time > DAY_START ? s.totalDays : -1;
     s.soakClock = 'total';
   }
+  // W6-S3-06: the shipped build never counted lifetime shipping (S.stats.shipped stayed 0), so an older save's total
+  // is at least what this chapter's own tally shows; a total already higher is kept.
+  const shippedNow = Object.values(s.cstats.shipped || {}).reduce((a, k) => a + (k > 0 ? k : 0), 0);
+  if (!(s.stats.shipped >= shippedNow)) s.stats.shipped = shippedNow;
   return s;
 }

@@ -786,6 +786,11 @@ function chronLedger(S) {
   const rows = recs.map((r) => `<li class="li chron-rec"><div class="grow"><b>${esc(String(r.year))} · ${esc(r.who)}</b> <span class="small muted">${esc(r.title)}</span><div class="small">${esc(chronMeta(r))}</div><div class="small muted">Heirloom: ${esc(heirloomOf(r))}</div></div></li>`).join('');
   return `<details class="alm-group chron-ledger" open><summary><span>Vale Family Chronicle</span><span class="small muted">${recs.length} of 6 stewards</span></summary><ul class="list">${rows}</ul></details>`;
 }
+// W6-S3-06: the family's lifetime totals so far (S.stats, the counts the finale card shows), from Chapter 1 on.
+function lifeLedger(S) {
+  const st = S.stats || {}, n = (v) => (v || 0).toLocaleString('en-US');
+  return `<p class="small life-ledger"><b>Family ledger</b> · ${n(S.totalDays)} days farmed · ${n(st.harvested)} harvested · ${n(st.shipped)} shipped · ${n(st.caught)} fish caught · ${money(Math.round(st.earned || 0))} earned</p>`;
+}
 export function journalScreen(gm, tab = 'goals') {
   const S = gm.S, C = D.CHAPTERS[S.ch];
   const openSide = D.QUESTS.filter((q) => q.ch === S.ch && !q.goal && S.quests[q.id] && !S.quests[q.id].done).length;
@@ -812,7 +817,7 @@ export function journalScreen(gm, tab = 'goals') {
           : 'Finish all five goals to turn the era.';
     body = `<p><b>Chapter ${S.ch}: ${esc(C.title)}</b> <span class="muted">(${C.year}, ${esc(C.who)})</span></p>
       <ul class="list">${goals.map(qli).join('')}</ul>
-      <p class="small">${footer}</p>${chronLedger(S)}`;
+      <p class="small">${footer}</p>${lifeLedger(S)}${chronLedger(S)}`;
   } else if (tab === 'quests') {
     body = `<ul class="list">${D.QUESTS.filter((q) => q.ch === S.ch && !q.goal).map(qli).join('')}</ul>`;
   } else if (tab === 'people') {
