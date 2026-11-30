@@ -2,6 +2,8 @@
 // Rain: pixel rain lands as 2-frame splash ticks from a fixed pool of 20 spots (16-24), each on an open ground tile
 //   in view (not water, not under a building, a tree's canopy or an object), drawn in the rain streak's own blocks; none
 //   under reduced motion, none in clear weather.
+// Gifts: a Loved gift that doesn't raise a heart level lifts a compact burst of 2 pixel hearts (1 under reduced motion)
+//   on the action tier; a heart level-up keeps its 5-heart Tier-3 burst instead. Friendship values are unchanged.
 // Every check is deterministic: a fixed run seed, a paused game and a pinned anim clock (act('clock', ms)); the
 // splash spots come from noise() of the clock, not Math.random, and only the splash pool is counted (ruling 9).
 // Nothing waits on time (ruling 13).
@@ -89,6 +91,52 @@ export const tests = [
         ({ frames } = await sampleSplash(t, TIMES));
         t.expect(frames.every((f) => f.drawn === 0), `${weather}: no ticks (${frames.map((f) => f.drawn).join(',')})`);
       }
+    },
+  },
+  {
+    name: 'W4-S3-04 a Loved gift lifts a compact 1-2 heart burst; a heart level-up keeps its own Tier-3 climax burst',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 1, { at: 'tradeCamp', time: 700 });
+      await waitArt(t);
+      // Give Josiah one item at a set friendship and read the heart particles it raised (only hearts are counted: no
+      // ambient system makes them, and the pool is cleared first, ruling 9).
+      const give = (item, pts, reduced = false) => t.page.evaluate(([item, pts, reduced]) => {
+        const sc = window.__vovScene, S = window.__vovApp.gm.S, n = S.npcs.josiah;
+        n.pts = pts; n.giftDay = null; S.inv[1] = { id: item, n: 1 };
+        sc.clearFx(); sc.R.reduced = reduced;
+        const r = window.__game.act('give', 'josiah', item);
+        const hearts = sc.R.particles.filter((p) => p.heart).map((p) => ({ tier: p.tier, max: p.max, vy: p.vy }));
+        sc.R.reduced = false;
+        return { reaction: r && r.reaction, pts: n.pts, hearts };
+      }, [item, pts, reduced]);
+      const love = await give('hickory', 0);
+      t.equal(love.reaction, 'love', 'hickory is a Loved gift for Josiah');
+      t.equal(love.pts, 12, 'friendship +12, as before (the burst changes no value)');
+      t.equal(love.hearts.length, 2, `a Loved gift lifts 2 hearts (${JSON.stringify(love.hearts)})`);
+      t.expect(love.hearts.every((h) => h.tier === 2 && h.max <= 48), 'on the action tier, shorter-lived than the climax burst');
+      const up = await give('hickory', 30);
+      t.equal(up.pts, 42, 'friendship 30 -> 42 (a heart level-up), as before');
+      t.equal(up.hearts.length, 5, `the level-up keeps its 5-heart burst (${up.hearts.length})`);
+      t.expect(up.hearts.every((h) => h.tier === 3 && h.max >= 60), 'all on the climax tier, none of the compact gift hearts on top');
+      for (const [item, want, pts] of [['corn', 'like', 6], ['wood', 'neutral', 2], ['acorn', 'dislike', 6]]) {
+        const g = await give(item, item === 'acorn' ? 10 : 0);
+        t.equal(g.reaction, want, `${item} is a ${want} gift`);
+        t.equal(g.pts, pts, `${item}: friendship ${pts} afterwards, as before`);
+        t.equal(g.hearts.length, 0, `${item}: no hearts`);
+      }
+      const rm = await give('hickory', 0, true);
+      t.expect(rm.hearts.length === 1 && rm.hearts[0].tier === 2, `reduced motion: one gift heart (${JSON.stringify(rm.hearts)})`);
+      t.equal(rm.pts, 12, 'reduced motion: friendship +12');
+      const rmUp = await give('hickory', 30, true);
+      t.expect(rmUp.hearts.length === 1 && rmUp.hearts[0].tier === 3, `reduced motion: the level-up keeps its one climax heart (${JSON.stringify(rmUp.hearts)})`);
+      // The two hearts drawn above Josiah, a few ticks into their rise, with the steward beside him so he is in view.
+      await t.page.evaluate(() => { const n = window.__vovApp.gm.S.npcs.josiah; window.__game.act('teleport', Math.floor(n.x) - 2, Math.floor(n.y - 0.1), 'right'); });
+      await give('hickory', 0);
+      await t.game('step', 12);
+      const shown = await t.page.evaluate(() => window.__vovScene.R.particles.filter((p) => p.heart).length);
+      t.equal(shown, 2, 'both gift hearts are still up after 12 ticks');
+      await t.shot('w4b14-gift-hearts', { wait: false });
     },
   },
 ];

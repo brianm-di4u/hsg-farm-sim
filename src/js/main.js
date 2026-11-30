@@ -468,6 +468,7 @@ function drainEvents() {
       }
       case 'chapter': theme(e.ch); break;
       case 'heart': { play('heart'); const n = gm.S.npcs[e.npc]; if (n) scene.addHearts(n.x, n.y); break; }
+      case 'giftHearts': { const n = gm.S.npcs[e.npc]; if (n) scene.addGiftHearts(n.x, n.y); break; }
       case 'bite': { const f = gm.S.fishing; if (f) { scene.animNow(gm); scene.fishBite(f.x, f.y); ui.say('Bite! Use to reel in.'); } break; }
       default: break;
     }

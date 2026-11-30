@@ -391,6 +391,12 @@ export function addHearts(x, y) {
   const n = R.reduced ? 1 : 5;
   for (let i = 0; i < n; i++) spawn(3, { x: x + (Math.random() - 0.5) * 0.5, y: y - 1.6, vx: (Math.random() - 0.5) * 0.01, vy: -0.016 - Math.random() * 0.01, life: 60 + i * 6, max: 60 + i * 6, heart: true, s: 0.2 + Math.random() * 0.08 });
 }
+// W4-S3-04: a Loved gift that doesn't raise a heart level. A compact burst on the action tier: 2 hearts side by side
+// (1 under reduced motion), the same pixel heart, rising slower and fading sooner than the level-up's climax burst.
+export function addGiftHearts(x, y) {
+  const n = R.reduced ? 1 : 2;
+  for (let i = 0; i < n; i++) spawn(2, { x: x + (n > 1 ? (i - 0.5) * 0.4 : 0), y: y - 1.5, vx: 0, vy: R.reduced ? -0.006 : -0.011, life: 42 + i * 6, heart: true, s: 0.16 });
+}
 
 // ---------- the frame ----------
 export function draw(gm, ui) {

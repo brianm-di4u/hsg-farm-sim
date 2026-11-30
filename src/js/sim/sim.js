@@ -1574,7 +1574,10 @@ export function give(gm, id, itemId) {
   const r = giftReaction(id, itemId);
   removeItem(S, itemId, 1);
   n.giftDay = S.day;
+  const before = hearts(n.pts);
   addPts(gm, id, { love: 12, like: 6, neutral: 2, dislike: -4 }[r]);
+  // W4-S3-04: a Loved gift shows a compact heart burst (render only); a heart level-up shows its own bigger burst instead.
+  if (r === 'love' && hearts(n.pts) === before) emit(gm, 'giftHearts', { npc: id });
   sound(gm, { love: 'gift_love', like: 'gift', neutral: 'gift_neutral', dislike: 'nope' }[r]);
   const p = D.PEOPLE[id];
   const first = p.name.split(' ')[0];
