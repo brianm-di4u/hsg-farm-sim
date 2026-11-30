@@ -174,6 +174,24 @@ algae colors from the thermal-water palette. People are chunky 1 × 1.5-tile fig
 colors, a dark outline and a name tag when near, readable at 34 px tiles. Ripe crops carry a ring
 badge; watered soil a droplet; quest-givers a "!" bubble — shape and label, never color alone.
 
+**Character art contract (`W1-S5-09`, WF-1 → WF-3).** The people are drawn in the same 16-bit pixel craft as
+Bathhouse Row's buildings and the item icons, and they keep the chibi scale. WF-3 owns the art and its lift
+(`W6-S4-01`, `W3-S1-01`, `W3-S1-02`, `W3-S1-04`; Owner Decision 94); this contract carries no lift of its own, and
+`tests/w4-b04.test.mjs` checks it in the running game.
+- **Cast:** 24 actors, each chapter's steward and its three named neighbours (the 18 neighbours of §4). Each draws
+  from its chapter's pixel sheet `chars-ch1..6` as whole 42 × 63 cells: front, back and side, a 4-pose walk, the
+  steward's 5 tool poses, feet on a shared baseline and tools held at `CHAR_RIG.handSocket`. The muted townsfolk
+  use their own sheet, `chars-folk`. No clay-render Blender rig, no 62% waist slices (both retired, W3-B18).
+- **Scale:** every person stays a 1 × 1.5-tile figure, at least 30 × 45 CSS px on a 390 px phone (`AC34`,
+  `CD-WF6-03`). Characters are never shrunk to fit.
+- **Portraits:** one 48 × 64 (3:4) pixel bust per actor in `portraits.png` (a column per chapter, the three
+  neighbours then the steward), drawn whole at exact 48 × 64 (Journal) and 96 × 128 (Dialogue) slots (`CD-WF3-04`).
+  The slots crop the map sprite only while the atlas is missing.
+- **Status:** the Chapter 1–3 sheets ship, signed off (Owner Decision 160). The Chapter 4–6 sheets (W4-B27) and the
+  townsfolk sheet and portrait atlas (W4-B28) are made in that style and ship after the owner's look (Decisions 94
+  and 164). Until then Chapters 4–6 draw from the older Blender-px atlases at the same scale, and portraits crop
+  the map sprite.
+
 ## 7. Audio
 WebAudio synthesized: till thud, water splash, chop, pick clink, pickup, coin, cast/bite/catch, door,
 era chime, soft morning bird, footsteps and world-contact cues. No samples and no music tracks (`CD-WF6-02`,

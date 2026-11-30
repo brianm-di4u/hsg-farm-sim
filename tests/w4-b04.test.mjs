@@ -1,6 +1,8 @@
 // W4-B04 (wave 4, WF-1 vision_pillars).
 // W1-S4-07: Chapter 6's starter kit carries the drip line Sam's intro promises, and Marcus's Market day (c6-market)
 // takes the farm's artisan goods (preserves, goat cheese, picnic lunches, tea) 1:1 alongside crops.
+// W1-S5-09: the WF-1 -> WF-3 character art contract (PRD.md section 6): 24 actors on pixel sheets, chibi scale on a
+// 390 px phone (AC34, CD-WF6-03), and one 48x64 portrait cell each.
 // Every check is deterministic: a fixed run seed, a paused clock, and pack contents set by the test.
 import { chapter, click } from './helpers.mjs';
 
@@ -120,6 +122,64 @@ export const tests = [
       t.equal(n(s, 'heirloom'), 15, 'Keep holds back 15 crops: the 5 preserves already count toward the 20');
       t.equal(s.bin.find((b) => b.id === 'heirloom')?.n, 5, 'the 5 spare heirlooms ship');
       t.equal(n(s, 'preserves'), 5, 'Ship produce leaves the preserves in the pack');
+      await t.game('act', 'closeAll');
+    },
+  },
+  {
+    name: 'W1-S5-09 character art contract: 24 actors on pixel sheets at chibi scale on a 390 px phone, one portrait cell each',
+    viewports: ['mobile'],
+    async run(t) {
+      const waitArt = () => t.page.waitForFunction(() => { const s = window.__game.getState(); return s.artPending === 0 && s.artLoaded > 0; }, null, { timeout: 15000 });
+      const vw = await t.page.evaluate(() => innerWidth);
+      t.equal(vw, 390, 'the phone viewport is 390 px wide');
+      const cells = new Set();
+      let neighbours = 0;
+      for (const [ch, at] of [[1, 'tradeCamp'], [2, 'stage'], [3, 'bathhouse'], [4, 'radio'], [5, 'town'], [6, 'market']]) {
+        await chapter(t, ch, { at, time: 600 });
+        await waitArt();
+        const a = await t.page.evaluate((ch) => {
+          const sc = window.__vovScene, PA = sc.PA, roster = sc.CHARACTER_ICONIC_TRAITS;
+          const ids = Object.keys(roster).filter((id) => roster[id].ch === ch);
+          const out = { ids, src: {}, size: {}, cell: {}, z: window.__game.act('spriteSizes') };
+          const man = (typeof ART_MANIFEST_PX !== 'undefined' && ART_MANIFEST_PX['32']) || {};
+          const pc = man.portraits && man.portraits.cell;
+          for (const id of ids) {
+            const sp = PA.personSprite(id, { shirt: '#808080', pants: '#404040', hat: 'none', skin: 1 }, 'down', 'idle', 32);
+            out.src[id] = sp ? sp.source : 'none';
+            out.size[id] = sp ? sp.c.width + 'x' + sp.c.height : '';
+            const s = roster[id];
+            out.cell[id] = (s.slot ? s.slot - 1 : 3) + ':' + (s.ch - 1);
+          }
+          out.atlas = pc ? pc.join('x') : null;
+          return out;
+        }, ch);
+        const stewards = a.ids.filter((id) => id.startsWith('player'));
+        t.equal(stewards.length, 1, `Ch ${ch} has one steward (${stewards.join()})`);
+        t.equal(a.ids.length, 4, `Ch ${ch} has its steward and three named neighbours (${a.ids.join(', ')})`);
+        neighbours += a.ids.length - stewards.length;
+        t.expect(a.z.person[0] >= 30 && a.z.person[1] >= 45, `Ch ${ch}: people are ${a.z.person.join('x')} CSS px on the phone (AC34, CD-WF6-03 >= 30x45)`);
+        for (const id of a.ids) {
+          // Ch 1-3 are signed off (Owner Decision 160); Ch 4-6 may still draw from the older atlases until W4-B27 ships.
+          const ok = ch <= 3 ? a.src[id] === 'wave3-atlas' && a.size[id] === '42x63' : ['wave3-atlas', 'blender-px'].includes(a.src[id]);
+          t.expect(ok, `Ch ${ch} ${id} draws from ${ch <= 3 ? 'its pixel sheet as a whole 42x63 cell' : 'a pixel sheet or the older atlas'} (${a.src[id]} ${a.size[id]})`);
+          cells.add(a.cell[id]);
+        }
+        if (a.atlas) t.equal(a.atlas, '48x64', 'the portrait atlas has 48x64 (3:4) cells');
+      }
+      t.equal(neighbours, 18, 'the six chapters have 18 named neighbours');
+      t.equal(cells.size, 24, 'each of the 24 actors has its own portrait cell (6 chapter columns x 4 rows)');
+      // The Dialogue slot keeps the exact 2x portrait canvas on the phone too (the Journal's 48x64 is checked in w3-b18).
+      await chapter(t, 6, { at: 'market', time: 600 });
+      await t.game('act', 'talk', 'marcus');
+      await t.waitFrames(2);
+      const dlg = await t.page.evaluate(() => {
+        const c = document.querySelector('.dialog .portrait'), cs = getComputedStyle(c), r = c.getBoundingClientRect();
+        const w = r.width - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth), h = r.height - parseFloat(cs.borderTopWidth) - parseFloat(cs.borderBottomWidth);
+        return { canvas: `${c.width}x${c.height}`, css: `${Math.round(w)}x${Math.round(h)}` };
+      });
+      t.equal(dlg.canvas, '96x128', 'the Dialogue portrait canvas is the 96x128 (2x) slot');
+      t.expect(['48x64', '96x128'].includes(dlg.css), `and the phone shows it at a whole scale (${dlg.css} CSS px)`);
+      await t.shot('w4-b04-ch6-dialogue-phone');
       await t.game('act', 'closeAll');
     },
   },
