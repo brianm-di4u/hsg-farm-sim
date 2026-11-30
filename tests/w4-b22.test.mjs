@@ -3,10 +3,14 @@
 //   shipped build kept S.day there and never cleared it at an era turn; on load it now means exactly one thing: a soak
 //   taken today still blocks a second one today, and a leak from an earlier chapter's day of the same number (or any
 //   older day) blocks nothing. Saves written since wave 2 load as they are.
-// Every check is deterministic: a fixed run seed, a paused game, saves built from the live state. Nothing waits on time.
+// W6-S3-06: see below. W6-S4-11: the pen's hay mound and waiting-product bubble (W2-S1-03, 5e557dc) are checked by
+//   level and state; a scratch now lifts the pixel gift heart over each animal (none under reduced motion).
+// Every check is deterministic: a fixed run seed, a paused game, saves built from the live state. Nothing waits on time. Only
+// the pen's own hearts are counted (tagged `pet`, ruling 9).
 import * as D from '../src/js/sim/data.js';
 import { chapter, click } from './helpers.mjs';
 
+const waitArt = (t) => t.page.waitForFunction(() => { const s = window.__game.getState(); return s.artPending === 0 && s.artLoaded > 0; }, null, { timeout: 15000 });
 const liveState = (t) => t.page.evaluate(() => JSON.parse(JSON.stringify(window.__vovApp.gm.S)));
 // Soak once at the pool from 40 energy; returns the energy after (70 = it worked, 40 = refused).
 async function trySoak(t) {
@@ -248,6 +252,74 @@ export const tests = [
       const noStats = { ...base }; delete noStats.stats;
       t.equal(await t.game('act', 'loadRaw', JSON.stringify({ v: 1, state: { ...noStats, cstats: { ...base.cstats, shipped: {} } } })), true, 'a save without stats loads');
       t.equal(JSON.stringify((await t.state()).stats), '{"shipped":0,"earned":0,"caught":0,"harvested":0}', 'with zeros');
+    },
+  },
+  {
+    name: 'W6-S4-11 pen cues: hay fill by level, a waiting milk/egg bubble, a heart puff per animal on a scratch (none under reduced motion)',
+    viewports: ['desktop', 'mobile'],
+    async run(t) {
+      await chapter(t, 2, { at: 'trough', time: 600, money: 3000 });
+      await waitArt(t);
+      await t.game('act', 'buy', 'animal', 2);
+      await t.game('setState', { inv: [{ id: 'hoe' }], trough: 0, penOut: {} });
+      // The trough as drawn at a pinned clock: the gold hay pixels in its basin and the cream bubble above it.
+      const trough = (ms, reduced = false) => t.page.evaluate(([ms, reduced]) => {
+        const sc = window.__vovScene, R = sc.R;
+        R.reduced = reduced; window.__game.act('clock', ms);
+        const u = R.u, tx = Math.round((16.5 - R.cam.x) * u), ty = Math.round((12.9 - R.cam.y) * u);
+        const hay = R.ctx.getImageData(tx - 20, ty - 26, 40, 14).data, bub = R.ctx.getImageData(tx - 14, ty - 60, 28, 34).data;
+        let gold = 0, cream = 0, top = -1;
+        for (let i = 0; i < hay.length; i += 4) if (hay[i] > 210 && hay[i + 1] > 180 && hay[i + 2] < 130) gold++;
+        for (let i = 0; i < bub.length; i += 4) if (bub[i] > 240 && bub[i + 1] > 235 && bub[i + 2] > 200) { cream++; if (top < 0) top = Math.floor(i / 4 / 28); }
+        R.reduced = false;
+        return { state: R.lastTroughState, gold, cream, top };
+      }, [ms, reduced]);
+      // 1. Hay fill by level: none when empty, more as the trough fills (1, 10, 20 of 20).
+      const lv = {};
+      for (const n of [0, 1, 10, 20]) { await t.game('setState', { trough: n }); lv[n] = await trough(1000); }
+      t.expect(lv[0].gold <= 2, `an empty trough shows no hay (${lv[0].gold} px of the scenery's own)`);
+      t.expect(lv[1].gold > lv[0].gold + 20, `1 hay shows a mound (${lv[0].gold} -> ${lv[1].gold} px)`);
+      t.expect(lv[10].gold > lv[1].gold && lv[20].gold > lv[10].gold, `the mound grows with the level: ${lv[1].gold} < ${lv[10].gold} < ${lv[20].gold} px`);
+      t.equal(lv[20].state.trough, 20, 'drawn from S.trough');
+      // 2. The waiting-product bubble: the product's own icon over the trough while S.penOut holds it, none after.
+      t.equal(lv[20].cream, 0, 'no bubble while nothing waits');
+      await t.game('setState', { penOut: { milk: 2 } });
+      const a = await trough(0), b = await trough(565);
+      t.expect(a.cream > 40 && a.state.penOut?.id === 'milk', `waiting milk shows its bubble (${a.cream} px)`);
+      t.expect(a.top !== b.top, `the bubble bobs (${a.top} -> ${b.top})`);
+      const ra = await trough(0, true), rb = await trough(565, true);
+      t.expect(ra.cream > 40 && ra.top === rb.top, `reduced motion: the bubble shows and holds still (${ra.top} / ${rb.top})`);
+      await t.game('setState', { penOut: { milk: 0, egg: 3 } });
+      t.equal((await trough(0)).state.penOut?.id, 'egg', 'eggs waiting show the egg icon');
+      await t.shot('w4b22-pen-hay-bubble');
+      // Collecting takes it: the bubble goes.
+      await t.game('act', 'clock', null);
+      await t.game('act', 'goto', 'trough', 'up');
+      await t.game('act', 'interact');
+      const got = await trough(0);
+      t.equal(got.state.penOut, null, 'collected: nothing waits, so no bubble is drawn');
+      // 3. A scratch (nothing to collect, no feed in hand) lifts one heart over each animal; reduced motion none.
+      await t.game('act', 'clock', null);
+      const scratch = (reduced) => t.page.evaluate((reduced) => {
+        const sc = window.__vovScene; sc.clearFx(); sc.R.reduced = reduced;
+        window.__game.act('interact');
+        const hearts = sc.R.particles.filter((p) => p.pet).map((p) => ({ tier: p.tier, heart: !!p.heart, x: p.x }));
+        sc.R.reduced = false;
+        return { hearts, others: sc.R.particles.filter((p) => p.heart && !p.pet).length, petDay: window.__vovApp.gm.S.animals.map((a) => a.petDay), day: window.__vovApp.gm.S.day };
+      }, reduced);
+      const p1 = await scratch(false);
+      t.equal(p1.hearts.length, 2, `a scratch lifts a heart over each of the 2 animals (${JSON.stringify(p1.hearts)})`);
+      t.expect(p1.hearts.every((h) => h.heart && h.tier === 2), 'the pixel heart, on the action tier');
+      t.expect(p1.petDay.every((d) => d === p1.day), 'and the animals count as petted today');
+      const p0 = await scratch(true);
+      t.equal(p0.hearts.length, 0, 'reduced motion: no heart puff');
+      await t.game('setState', { penOut: { milk: 1 } });
+      const pc = await scratch(false);
+      t.equal(pc.hearts.length, 0, 'collecting is a pickup, not a scratch: no hearts');
+      await t.game('act', 'closeAll');
+      await scratch(false);
+      await t.game('step', 10);
+      await t.shot('w4b22-pen-hearts', { wait: false });
     },
   },
 ];

@@ -287,7 +287,7 @@ export function clearFx() { for (const p of R.particles.splice(0)) if (p.tier) F
 // 160 slots made once: 96 Tier-1 ambient (steam, smoke, mist), 48 Tier-2 action, 16 Tier-3 climax. R.particles lists
 // the live ones; a dead one is swap-removed and its slot goes back to the free list, so no frame allocates or filters.
 const CAP = [0, 96, 48, 16], FREE = Array.from({ length: 160 }, () => ({})), LIVE = [0, 0, 0, 0];
-const BLANK = { vx: 0, vy: 0, max: 0, col: '', s: 0, ring: 0, steam: 0, smoke: 0, dust: 0, heart: 0, spark: 0, round: 0, ground: 0, g: 0, drop: 0, w2: 0 };
+const BLANK = { vx: 0, vy: 0, max: 0, col: '', s: 0, ring: 0, steam: 0, smoke: 0, dust: 0, heart: 0, spark: 0, round: 0, ground: 0, g: 0, drop: 0, w2: 0, pet: 0 };
 function spawn(tier, o) {
   if (LIVE[tier] >= CAP[tier] || !FREE.length) return null;
   const p = Object.assign(FREE.pop(), BLANK, o);
@@ -391,6 +391,17 @@ export function addHearts(x, y) {
   const n = R.reduced ? 1 : 5;
   for (let i = 0; i < n; i++) spawn(3, { x: x + (Math.random() - 0.5) * 0.5, y: y - 1.6, vx: (Math.random() - 0.5) * 0.01, vy: -0.016 - Math.random() * 0.01, life: 60 + i * 6, max: 60 + i * 6, heart: true, s: 0.2 + Math.random() * 0.08 });
 }
+// W6-S4-11: a scratch behind the ears lifts one small pixel heart (the gift heart, same size) over each animal in the
+// pen, in turn with its hop (3 ticks apart), on the action tier. It is motion, so none under reduced motion; the pen's
+// hay mound and waiting-product bubble (W2-S1-03) stay the still cues there.
+export function addPetHearts(animals) {
+  if (R.reduced) return 0;
+  let n = 0;
+  animals.forEach((a, i) => { if (spawn(2, { x: a.x, y: a.y - (a.kind === 'hen' ? 0.7 : 1.2), vx: 0, vy: -0.011, life: 42 + i * 3, heart: true, s: 0.16, pet: 1 })) n++; });
+  return n;
+}
+// Live pet hearts (tests count only these: ambient and other hearts are not theirs, ruling 9).
+export const petHeartCount = () => R.particles.filter((p) => p.pet).length;
 // W4-S3-04: a Loved gift that doesn't raise a heart level. A compact burst on the action tier: 2 hearts side by side
 // (1 under reduced motion), the same pixel heart, rising slower and fading sooner than the level-up's climax burst.
 export function addGiftHearts(x, y) {

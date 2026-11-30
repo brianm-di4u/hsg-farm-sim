@@ -135,6 +135,9 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   acorns, `TROUGH_FEED`) produces its
   product (milk, goat milk, egg) next to the trough; petting (Use) once a day grants a 50% double-yield chance.
   Animals that went unfed are counted on the morning summary with a reminder to fill the trough.
+  The pen shows its state in the world: a hay mound in the trough that grows with the feed in it, the waiting
+  product's own icon in a bubble over the trough (still under reduced motion), and on a scratch a small pixel heart
+  over each animal as it hops (none under reduced motion) (`W2-S1-03`, `W6-S4-11`).
   On an era turn, retiring livestock pass to a neighbor with a 75% estate settlement payout. Animals are bought
   from the chapter's shop. No slaughter.
 

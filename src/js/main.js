@@ -560,7 +560,7 @@ const CUE_FX = { swish: 'sweep', plant: 'plant', cast: 'cast', eat: 'plus', soak
 function cue(id, arg, x, y) {
   play(id, arg);
   // W4-S1-04: a scratch makes the pen hop
-  if (id === 'pet') scene.R.petAt = scene.animNow(app.gm);
+  if (id === 'pet') { scene.R.petAt = scene.animNow(app.gm); if (app.gm) scene.addPetHearts(app.gm.S.animals); } // W6-S4-11: and a heart puff
   const k = CUE_FX[id], gm = app.gm;
   if (!k || !gm) return;
   const p = gm.S.player, t = scene.fxOverHead(k) ? { x: Math.floor(p.x), y: Math.floor(p.y - 0.1) } : x == null ? sim.target(gm) : { x, y };
