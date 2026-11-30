@@ -28,6 +28,41 @@ const writeOtherTab = (page, m, dt = 60000) => page.evaluate(([m, dt]) => {
 
 export const tests = [
   {
+    name: 'W6-S6-04 no willReadFrequently readback warning from boot through every chapter, fog, a map walk and an era wipe',
+    async run(t) {
+      const warnings = [];
+      const onConsole = (m) => { if (m.type() === 'warning' || m.type() === 'error') warnings.push(m.text()); };
+      t.page.on('console', onConsole);
+      try {
+        await t.reload(); // boot with the listener attached
+        await t.waitForStable(15000);
+        await t.waitFrames(4); // the Title vista
+        for (const ch of [1, 2, 3, 4, 5, 6]) {
+          await chapter(t, ch, { at: 'farmDoor', time: 400, weather: 'fog' });
+          await waitArt(t);
+          for (const place of ['field', 'bridge', 'town', 'springs', 'creek', 'farmDoor']) {
+            if (await t.game('act', 'goto', place)) await t.game('step', 2);
+          }
+        }
+        // an era wipe (Ch 1 -> Ch 2) draws both vistas every frame
+        await chapter(t, 1, { at: 'farmDoor', time: 400 });
+        await waitArt(t);
+        await t.page.evaluate(() => { window.__game.act('completeGoals'); window.__game.act('turnEra'); });
+        t.expect((await t.state()).wipe, 'the era wipe is running');
+        await t.waitFrames(8);
+        await t.game('act', 'endWipe');
+        await t.game('act', 'closeAll');
+        const r = await t.page.evaluate(() => ({ bakes: window.__vovScene.R.chunkBakes, crisp: (window.__vovScene.R.crispLog || []).length }));
+        t.log(`${r.bakes} chunk bakes (${r.crisp} crispified in the last 20), ${warnings.length} console warnings`);
+        t.expect(r.bakes > 12 && r.crisp > 5, `the walk read back many chunk canvases (${r.bakes} bakes, ${r.crisp} crispified)`);
+        const readback = warnings.filter((w) => /willReadFrequently|getImageData|readback/i.test(w));
+        t.equal(readback, [], 'no Canvas2D readback warning');
+      } finally {
+        t.page.off('console', onConsole);
+      }
+    },
+  },
+  {
     name: 'W6-S6-05 two tabs: a newer save from tab B holds tab A\'s autosave and asks; Overwrite writes, Reload loads B\'s progress',
     viewports: ['desktop'],
     async run(t) {
