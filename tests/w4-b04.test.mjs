@@ -168,7 +168,7 @@ export const tests = [
       }
       t.equal(neighbours, 18, 'the six chapters have 18 named neighbours');
       t.equal(cells.size, 24, 'each of the 24 actors has its own portrait cell (6 chapter columns x 4 rows)');
-      // The Dialogue slot keeps the exact 2x portrait canvas on the phone too (the Journal's 48x64 is checked in w3-b18).
+      // The Dialogue slot's canvas is exactly its 48x64 / 96x128 box on the phone too (the Journal's 48x64 is checked in w3-b18).
       await chapter(t, 6, { at: 'market', time: 600 });
       await t.game('act', 'talk', 'marcus');
       await t.waitFrames(2);
@@ -177,8 +177,9 @@ export const tests = [
         const w = r.width - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth), h = r.height - parseFloat(cs.borderTopWidth) - parseFloat(cs.borderBottomWidth);
         return { canvas: `${c.width}x${c.height}`, css: `${Math.round(w)}x${Math.round(h)}` };
       });
-      t.equal(dlg.canvas, '96x128', 'the Dialogue portrait canvas is the 96x128 (2x) slot');
-      t.expect(['48x64', '96x128'].includes(dlg.css), `and the phone shows it at a whole scale (${dlg.css} CSS px)`);
+      // W4-B17 (W5-P-N05): the canvas is the slot itself, 96x128 (2x) or, on the phone, 48x64 (1x), never rescaled
+      t.expect(['48x64', '96x128'].includes(dlg.css), `the phone shows the slot at a whole multiple of 48x64 (${dlg.css} CSS px)`);
+      t.equal(dlg.canvas, dlg.css, 'and the Dialogue portrait canvas has exactly the slot size');
       await t.shot('w4-b04-ch6-dialogue-phone');
       await t.game('act', 'closeAll');
     },

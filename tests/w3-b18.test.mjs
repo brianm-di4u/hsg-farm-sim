@@ -134,8 +134,9 @@ export const tests = [
         let ink = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) ink++;
         return { w: c.width, h: c.height, cssW: c.getBoundingClientRect().width - bw, cssH: c.getBoundingClientRect().height - bh, ink, mobile: matchMedia('(max-width: 699px), (max-height: 500px)').matches };
       });
-      t.equal(`${dlg.w}x${dlg.h}`, '96x128', 'the Dialogue portrait canvas is the 2x slot');
-      t.equal(`${Math.round(dlg.cssW)}x${Math.round(dlg.cssH)}`, dlg.mobile ? '48x64' : '96x128', 'its box shows it at a whole scale (CD-WF5-04)');
+      // W4-B17 (W5-P-N05): on phones and in compact landscape the canvas is the 48x64 slot itself, not 96x128 shown at half
+      t.equal(`${dlg.w}x${dlg.h}`, dlg.mobile ? '48x64' : '96x128', `the Dialogue portrait canvas is the ${dlg.mobile ? '1x' : '2x'} slot`);
+      t.equal(`${Math.round(dlg.cssW)}x${Math.round(dlg.cssH)}`, `${dlg.w}x${dlg.h}`, 'its box shows it at exactly its own size (CD-WF5-04)');
       t.expect(dlg.ink > 400, `without the atlas the portrait falls back to the map sprite (${dlg.ink} px)`);
       // A synthetic portraits atlas: Josiah's cell (Ch 1 column 0, slot 1 -> row 0) gets a 2x3 marker at (10, 20).
       const before = await t.page.evaluate(() => {
@@ -153,14 +154,16 @@ export const tests = [
         const sc = window.__vovScene, man = ART_MANIFEST_PX['32'];
         const c = document.querySelector('.dialog .portrait');
         const px = (x, y) => [...c.getContext('2d').getImageData(x, y, 1, 1).data];
-        const res = { at: px(20, 40), at2: px(23, 45), out: px(24, 40), steward: sc.PA.portraitSprite('player2') ? 1 : 0, none: sc.PA.portraitSprite('nobody') };
+        const k = c.width / 48; // the bust's whole zoom: 2 in the 96x128 slot, 1 in the 48x64 one
+        const res = { k, at: px(10 * k, 20 * k), at2: px(11 * k + k - 1, 22 * k + k - 1), out: px(12 * k, 20 * k), steward: sc.PA.portraitSprite('player2') ? 1 : 0, none: sc.PA.portraitSprite('nobody') };
         sc.ART.imgs.delete('portraits'); delete man.portraits; window.__vovApp.portraitArt = -1;
         return res;
       });
       atlas.before = before;
       t.equal(atlas.before, false, 'no bust without the atlas');
-      t.equal(atlas.at.slice(0, 3).join(), '32,192,96', 'the bust is drawn at exactly 2x into the 96x128 slot');
-      t.equal(atlas.at2.slice(0, 3).join(), '32,192,96', 'the whole 2x2 block keeps the art pixel (no smoothing)');
+      t.equal(atlas.k, dlg.mobile ? 1 : 2, 'the bust zoom is the slot over 48x64');
+      t.equal(atlas.at.slice(0, 3).join(), '32,192,96', `the bust is drawn at exactly ${atlas.k}x into the ${dlg.w}x${dlg.h} slot`);
+      t.equal(atlas.at2.slice(0, 3).join(), '32,192,96', `the whole ${atlas.k}x${atlas.k} block keeps the art pixel (no smoothing)`);
       t.expect(atlas.out[0] !== 32 || atlas.out[1] !== 192, 'the next art pixel is not smeared');
       t.equal(atlas.steward, 1, 'the stewards have their bust in row 4');
       t.equal(atlas.none, null, 'no bust for someone off the roster');

@@ -823,9 +823,22 @@ export function journalScreen(gm, tab = 'goals') {
 }
 export function repaintPortraits() {
   document.querySelectorAll('canvas.pp').forEach((c) => { const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height); portrait(ctx, c.dataset.pid, 48, 64, 64); });
-  const c = document.querySelector('.dialog .portrait'), id = c && c.dataset.pid;
-  if (c && id) { const ctx = c.getContext('2d'); ctx.clearRect(0, 0, 96, 128); ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(0, 0, 96, 128); portrait(ctx, id, 96, 128, 160); }
+  const c = document.querySelector('.dialog .portrait');
+  if (c && c.dataset.pid) paintDlgPortrait(c);
 }
+// W5-P-N05 / CD-WF5-04: the Dialogue portrait slot is 96x128 (2x the 48x64 bust) and 48x64 (1x) on phones and in
+// compact landscape (main.css's two small-screen queries). Its canvas always has the slot's own size, so the browser
+// never rescales it; turning the phone across the line resizes and repaints it.
+const SMALL_DLG = typeof matchMedia === 'function' ? matchMedia('(max-width: 699px), (max-height: 500px)') : null;
+const dlgScale = () => (SMALL_DLG && SMALL_DLG.matches ? 1 : 2);
+function paintDlgPortrait(c) {
+  const k = dlgScale(), w = 48 * k, h = 64 * k, id = c.dataset.pid;
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, w, h); ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(0, 0, w, h);
+  portrait(ctx, id, w, h, 80 * k) || ctx.drawImage(personSprite(id, D.PEOPLE[id].look, 'down', 0, 40 * k), 4 * k, k, 40 * k, 60 * k);
+}
+if (SMALL_DLG && SMALL_DLG.addEventListener) SMALL_DLG.addEventListener('change', () => { const c = document.querySelector('.dialog .portrait'); if (c && c.dataset.pid) paintDlgPortrait(c); });
 // A person's portrait in a 48x64 (Journal) or 96x128 (Dialogue) slot: the packed 3:4 bust (W3-S1-02) drawn whole at
 // 1x or 2x with no smoothing (CD-WF5-04); while it decodes, or for anyone without one, the upper body of the map
 // sprite, scaled up. False when no art has loaded.
@@ -839,6 +852,15 @@ function portrait(ctx, id, w, h, u) {
   }
   const sp = PA.personSprite(id, D.PEOPLE[id].look, 'down', 'idle', u);
   if (!sp) return false;
+  if (PX.on) {
+    // W5-P-N05 / CD-WF3-04: the pixel sprite is zoomed by a whole number only, the one nearest the old 78% crop: the
+    // whole figure at 1x in a 48x64 slot (a 2x crop would cut the head), head and shoulders (32x43) at 3x in a 96x128.
+    const sw = sp.c.width, sh = sp.c.height, k = Math.max(1, Math.round(w / (sw * 0.78)));
+    const cw = Math.min(sw, Math.floor(w / k)), chh = Math.min(sh, Math.ceil(h / k)), sy = Math.min(Math.round(sh * 0.03), sh - chh);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sp.c, (sw - cw) >> 1, sy, cw, chh, (w - cw * k) >> 1, Math.max(0, (h - chh * k) >> 1), cw * k, chh * k);
+    return true;
+  }
   const cw = sp.c.width * 0.78, ch = cw * h / w;
   ctx.imageSmoothingQuality = 'high';
   // pixel style: blocky enlargement, like the sprite on the map
@@ -956,7 +978,7 @@ export function dialogScreen(d, gm) {
   const gifted = S.npcs[d.npc]?.giftDay === S.day;
   const canGive = !gifted && sel && D.ITEMS[sel.id].kind !== 'tool';
   const facts = (d.facts || []).map(factHtml).join('');
-  show(`<div class="dialog" role="dialog" aria-label="${esc(d.name)}"><canvas class="portrait" data-pid="${d.npc}" width="96" height="128" aria-hidden="true"></canvas>
+  show(`<div class="dialog" role="dialog" aria-label="${esc(d.name)}"><canvas class="portrait" data-pid="${d.npc}" width="${48 * dlgScale()}" height="${64 * dlgScale()}" aria-hidden="true"></canvas>
     <div class="panel"><div class="row spread"><div><div class="who">${esc(d.name)} <span class="hearts small" aria-label="${d.hearts} hearts">${'♥'.repeat(d.hearts)}${'♡'.repeat(5 - d.hearts)}</span></div><div class="role">${esc(d.role)}</div></div></div>
     ${d.lines.map((l, i) => `<p class="text">${d.legend && i === d.lines.length - 1 ? '<span class="tag">Legend</span>' : ''}${esc(l)}</p>`).join('')}
     ${(d.reminders || []).map((r) => `<p class="text small"><span class="tag">Request</span>${esc(r)}</p>`).join('')}
@@ -964,7 +986,7 @@ export function dialogScreen(d, gm) {
     ${facts ? `<details><summary class="small">Source</summary>${facts}</details>` : ''}
     <div class="row">${d.confirmDeliver && !d.done ? `<button class="btn" data-act="deliver" data-arg="${esc(d.npc)}|${esc(d.confirmDeliver.questId)}">Deliver anyway</button>` : ''}${d.giftText ? '' : canGive ? `<button class="btn" data-act="give" data-arg="${d.npc}">Give ${esc(D.itemName(sel.id).toLowerCase())}</button>` : gifted ? '<span class="tag muted gifted">✓ Gifted today</span>' : ''}<button class="btn primary" data-act="close" data-focus>Bye</button></div></div></div>`, 'dlg');
   const c = document.querySelector('.dialog .portrait');
-  if (c) { const ctx = c.getContext('2d'); ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(0, 0, 96, 128); portrait(ctx, d.npc, 96, 128, 160) || ctx.drawImage(personSprite(d.npc, D.PEOPLE[d.npc].look, 'down', 0, 80), 8, 2, 80, 120); }
+  if (c) paintDlgPortrait(c);
 }
 export function bedScreen(gm) {
   const S = gm.S;
