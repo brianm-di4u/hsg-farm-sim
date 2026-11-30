@@ -114,23 +114,24 @@ DEV-PLAN §5 (19 entries).
 The bots act through the game's rule functions (till, plant, water, harvest, chop, mine, cast and reel,
 buy, craft, talk, give, sleep) and model walking as a time cost, so a person takes longer than the bot.
 
-Refreshed 2026-11-29 after W3-B16 (pacing retune, Owner Decisions 144, 149, 151). The bot now also
+Refreshed 2026-11-29 after W3-B16 (pacing retune, Owner Decisions 144, 149, 151), and again after W4-B05
+(steam-fog days add 2 fishing ripples per water; before 97.7 days, Chapter 6 18.8; no goal moved). The bot now also
 stocks the Chapter 5 roadside stand (+25%), meets the 10% heart-favour discount wherever it applies, and
 buys the Brass-spout jug in Chapter 3 and keeps it through Chapter 6.
 
 | Metric | Result | Target |
 |---|---|---|
-| Chapter 1 income per day, days 3–14 (steady) | $144.5 | $40–160 |
-| Chapter 6 income per day (steady) | $506.6 | $250–900 |
-| Days to finish all six chapters (steady) | 97.7 (6/6 seeds finish) | 90–150 |
-| Days per chapter (steady) | 13 · 19 · 15.2 · 18.7 · 13 · 18.8 | 12–28 each |
+| Chapter 1 income per day, days 3–14 (steady) | $144 | $40–160 |
+| Chapter 6 income per day (steady) | $546.1 | $250–900 |
+| Days to finish all six chapters (steady) | 97.8 (6/6 seeds finish) | 90–150 |
+| Days per chapter (steady) | 13 · 19 · 15.2 · 18.7 · 13 · 19 | 12–28 each |
 | Best crop ÷ median crop, profit per tile-day (worst chapter) | 1.4 (chapter 2, cabbage) | ≤ 1.8 |
 | Energy used on a dry day (steady) | 76.3% | 70–100% |
 | Forage-and-fish income ÷ crops-only income (mean of chapters) | 52% | 35–80% |
 | Days a player can't afford seeds | 0 | 0 |
 
-Income per day by chapter, steady / crops-only / forage-and-fish: $123/210/185 · $270/425/224 ·
-$261/570/249 · $653/772/309 · $868/1109/389 · $507/876/460.
+Income per day by chapter, steady / crops-only / forage-and-fish: $122/210/185 · $270/425/224 ·
+$259/570/248 · $655/772/309 · $869/1109/391 · $546/876/458.
 
 **Pacing levers (W3-B16):** most chapters end when their summer crop comes in (day 12–14), so the money
 goals carry the pacing: A paying farm (Chapter 2) asks $4,000, Depression-proof (Chapter 4) $12,000, and the
@@ -141,7 +142,7 @@ was 77.8 days with Chapter 6 at 10.2 days.
 - **Chapter 1 fishing pays about as well as farming** (forage-and-fish 88% of crops-only). Early crops are
   cheap and the creek is close; from chapter 2 on, fishing falls to 35–53% of farming.
 - **Chapter 6 depends on when the big harvests land:** the fund is met on a harvest day, so seeds take 11,
-  14, 21 or 28 days (mean 18.8). Chapter 2 runs 15–21 days for the same reason.
+  13, 21 or 28 days (mean 19). Chapter 2 runs 15–21 days for the same reason.
 - **A Chapter 6 replay from Chapter Select starts with $1,200**, so its $22,000 fund takes far longer than
   the story chapter, which arrives with the family's savings.
 - **Chapters 1 and 5 sit at 13 days** for every seed, one day above the floor, because their last goal is
