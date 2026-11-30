@@ -846,7 +846,7 @@ export function draw(gm, ui) {
   }
   // Screen-space overlays.
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  weather(ctx, S, now, dt);
+  weather(ctx, S, now, dt, gm, ox, oy, sx0, sy0, sx1, sy1);
   nightPass(gm, P, cam, now);
   prefetch(gm, P, sx0, sy0, sx1, sy1);
 }
@@ -1806,8 +1806,10 @@ function questBubbleInfo(gm, id) {
 }
 
 // Rain streaks and splash rings at full resolution; the colour of the weather goes in the atmosphere pass.
-function weather(ctx, S, now, dt) {
+function weather(ctx, S, now, dt, gm, ox, oy, sx0, sy0, sx1, sy1) {
   const w = R.canvas.width, h = R.canvas.height;
+  if (R.lastSplash) for (const sp of SPLASH) sp.f = -1;
+  R.lastSplash = 0;
   if (S.weather === 'rain' || S.weather === 'snow') {
     const rain = S.weather === 'rain';
     const n = R.reduced ? 40 : rain ? 140 : 110;
@@ -1837,8 +1839,44 @@ function weather(ctx, S, now, dt) {
         }
         ctx.globalAlpha = 1;
       }
+      if (!R.reduced && PX.on) rainTicks(ctx, gm, now, ox, oy, sx0, sy0, sx1, sy1);
     }
   }
+}
+// W4-S3-04: pixel rain lands. A fixed pool of 20 splash spots, each a 2-frame tick made of the rain streak's own
+// blocks, a little brighter (a 3-block crown, then 2 blocks spreading), then idle for the rest of its 360 ms cycle on the anim clock.
+// Each cycle re-places the spot from noise() on an open ground tile in view: not water, not under a building, a tree's
+// canopy or an object, so the ticks never sit on a roof. A pinned clock draws the same ticks; none under reduced motion.
+const SPLASH_MS = 360;
+export const SPLASH = Array.from({ length: 20 }, () => ({ cyc: -1, tx: 0, ty: 0, x: 0, y: 0, ok: false, f: -1 }));
+function splashGround(gm, x, y) {
+  if (x < 0 || y < 0 || x >= W || y + 2 >= H) return false;
+  const t = gm.world.g[y * W + x];
+  if (t === G.WATER || t === G.DEEP || t === G.POOL || sim.objAt(gm, x, y)) return false;
+  for (let k = 0; k <= 2; k++) { if (gm.bmap[(y + k) * W + x] >= 0) return false; const o = k && sim.objAt(gm, x, y + k); if (o && o.t === 'tree') return false; }
+  return true;
+}
+function rainTicks(ctx, gm, now, ox, oy, sx0, sy0, sx1, sy1) {
+  const u = R.u, q = PX.S, vw = sx1 - sx0, vh = sy1 - sy0;
+  let drawn = 0;
+  ctx.fillStyle = 'rgba(225,236,255,0.82)';
+  SPLASH.forEach((sp, i) => {
+    const ph = now / SPLASH_MS + noise(i, 3, 41), cyc = Math.floor(ph), t = ph - cyc;
+    if (sp.cyc !== cyc) {
+      sp.cyc = cyc; sp.ok = false;
+      for (let k = 0; k < 4 && !sp.ok; k++) {
+        const tx = sx0 + Math.floor(noise(i * 4 + k, cyc % 9973, 43) * vw), ty = sy0 + Math.floor(noise(i * 4 + k, cyc % 9973, 47) * vh);
+        if (splashGround(gm, tx, ty)) { sp.ok = true; sp.tx = tx; sp.ty = ty; sp.x = tx * u + 4 * q + Math.floor(noise(i, cyc % 9973, 53) * (u - 8 * q)); sp.y = ty * u + 3 * q + Math.floor(noise(i, cyc % 9973, 59) * (u - 5 * q)); }
+      }
+    }
+    sp.f = sp.ok && t < 1 / 3 ? (t < 1 / 6 ? 0 : 1) : -1;
+    if (sp.f < 0) return;
+    const X = sp.x + Math.round(ox), Y = sp.y + Math.round(oy);
+    if (sp.f === 0) { ctx.fillRect(X, Y, q, q); ctx.fillRect(X - q, Y - q, q, q); ctx.fillRect(X + q, Y - q, q, q); }
+    else { ctx.fillRect(X - 2 * q, Y - q, q, q); ctx.fillRect(X + 2 * q, Y - q, q, q); }
+    drawn++;
+  });
+  R.lastSplash = drawn;
 }
 
 // Sparkles on open water and slow flow lines down the creek (south), in world space.
