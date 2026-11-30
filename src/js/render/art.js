@@ -5,7 +5,26 @@ import { noise } from '../sim/rng.js';
 import { mix, shade, rgba } from './palette.js';
 import { SKINS, ITEMS, CROPS } from '../sim/data.js';
 
-const cache = new Map();
+// A Map with a size ceiling that forgets the least recently used entry (W3-S4-05): a hit moves its key to the end of
+// the Map's insertion order, and a set past the cap drops the first (oldest) key. Render caches use it so a long
+// multi-chapter session can't pile up composed canvases.
+export function lruCache(cap) {
+  const m = new Map();
+  return {
+    cap,
+    get(k) { const v = m.get(k); if (v !== undefined) { m.delete(k); m.set(k, v); } return v; },
+    set(k, v) { m.delete(k); m.set(k, v); if (m.size > cap) m.delete(m.keys().next().value); return v; },
+    has: (k) => m.has(k),
+    keys: () => [...m.keys()],
+    clear() { m.clear(); },
+    get size() { return m.size; },
+  };
+}
+// Composed sprites, labels, icons and dust puffs. A frame draws well under the cap (tests/w4-b09.test.mjs measures it),
+// and the game also clears it at each start and era turn (main.js startGame/doTurn).
+export const ART_CACHE_CAP = 512;
+const cache = lruCache(ART_CACHE_CAP);
+export const artCache = cache;
 export function clearArt() { cache.clear(); }
 export function cached(k, w, h, draw) {
   let c = cache.get(k);

@@ -154,6 +154,7 @@ function startGame(gm, intro) {
   app.gm = gm;
   gm.S.assist = app.settings.assist;
   app.ui.scene = 'game'; app.autoAct = null; app.next = null; app.sfx.length = 0; scene.clearFx();
+  clearArt(); scene.clearRenderCaches(); // W3-S4-05: a new or loaded game starts with empty render caches
   closeModal(true);
   theme(gm.S.ch); ui.resetHud();
   scene.invalidateChunks(); scene.snapCamera(gm);
@@ -318,6 +319,7 @@ function doTurn() {
   const r = sim.turnEra(gm);
   if (!r) return;
   scene.clearFx();
+  clearArt(); scene.clearRenderCaches(); // W3-S4-05: the last era's composed sprites, lights and shadows go
   // W4-S5-03: the turn speaks in the new era's voice; the last one plays the chronicle cadence
   play(r.to == null ? 'finale' : 'era', r.to);
   if (r.to == null) {

@@ -5,7 +5,7 @@ import * as sim from '../sim/sim.js';
 import { PEOPLE, CHAPTERS, QUESTS, ITEMS, itemIconId, TOOL_ARCHETYPES, ERA_COHESION } from '../sim/data.js';
 import { palette, LIGHT, NIGHT, SIGN_FONT, rgba, mix, shade, CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE, STYLE_FENCE } from './palette.js';
 export { CONTRAST_LAYERS, SEMANTIC_ACCENTS, PROTECTED_SPIKES, SILHOUETTE_GATE, STYLE_FENCE, TOOL_ARCHETYPES, ERA_COHESION };
-import { cached, drawGround, drawBuilding, signText, personSprite, animalSprite, treeSprite, objSprite, cropSprite, soilSprite, iconCanvas, clearArt } from './art.js';
+import { cached, drawGround, drawBuilding, signText, personSprite, animalSprite, treeSprite, objSprite, cropSprite, soilSprite, iconCanvas, clearArt, lruCache, artCache } from './art.js';
 import { ART, PX, isPx, img as artImg } from './assets.js';
 import { bakeTerrain, terrainReady, drawPool, drawTufaPx, pattern } from './terrain.js';
 import * as PA from './painted.js';
@@ -276,6 +276,12 @@ export function animNow(gm) { return (R.tnow = R.clockAt != null ? R.clockAt : g
 // A test-hook action on a frozen clock: its hit has landed (pending soil reveals show, no particles) and the pose is idle.
 export function settle() { R.fxQueue = []; R.useT = -1e9; R.feel = []; }
 // W4-P-N04: nothing from one scene carries into the next (a new or loaded game, the title, an era turn, a night's sleep).
+// Render caches (W3-S4-05): cleared at each start and era turn with clearArt() (main.js), so the last chapter's lights,
+// shadows and silhouettes don't stay in memory; each is also a bounded LRU between turns. The fog and gradient sprites
+// are a handful of fixed-size canvases and stay.
+export function clearRenderCaches() { pxLights.clear(); pxEllipses.clear(); tintSils.clear(); }
+// Test hook: the bounded caches themselves (art, lights, ellipses), for their sizes and caps.
+export const renderCaches = () => ({ art: artCache, lights: pxLights, ellipses: pxEllipses });
 export function clearFx() { for (const p of R.particles.splice(0)) if (p.tier) FREE.push(p); LIVE.fill(0); R.pops.length = 0; settle(); R.lastT = R.biteAt = null; R.petAt = -1e9; R.gait = {}; }
 // ---------- the particle pool (W4-S3-03, CD-WF4-04) ----------
 // 160 slots made once: 96 Tier-1 ambient (steam, smoke, mist), 48 Tier-2 action, 16 Tier-3 climax. R.particles lists
@@ -1177,8 +1183,8 @@ function springProp(ch, x, y, kind) {
   const name = kind === 'soak' ? 'prop-pool' : kind === 'hotspring' ? (x === 52 && y === 9 ? 'prop-springdisplay' : 'prop-springbox') : null;
   return name && artImg(name) ? name : null;
 }
-// Pixel style: a hard-edged ellipse (no anti-aliasing), set pixel by pixel in a code-made canvas.
-const pxEllipses = new Map();
+// Pixel style: a hard-edged ellipse (no anti-aliasing), set pixel by pixel in a code-made canvas. Bounded LRU (W3-S4-05).
+const pxEllipses = lruCache(64);
 function pxEllipse(rx, ry, col = '#0c1410') {
   rx = Math.max(1, Math.round(rx)); ry = Math.max(1, Math.round(ry));
   const k = `${rx}|${ry}|${col}`;
@@ -1987,7 +1993,8 @@ let pxHeartC = null;
 function drawPxParticle(ctx, p, u, dt) {
   const X = Math.round(p.x * u), Y = Math.round(p.y * u);
   if (p.steam) {
-    const t = 1 - p.life / p.max, a = Math.min(1, t * 2.5) * (1 - t) * 0.5, r = Math.max(2, Math.round(p.s * u * (0.5 + t * 2.2)));
+    // radius in 2 art-px steps (W3-S4-05): one cached pxLight() per even radius, not one per integer radius
+    const t = 1 - p.life / p.max, a = Math.min(1, t * 2.5) * (1 - t) * 0.5, r = Math.max(2, Math.round(p.s * u * (0.5 + t * 2.2)) & ~1);
     p.vx += (Math.random() - 0.5) * 0.0006 * dt;
     ctx.globalAlpha = a; const c = pxLight(r, r, p.smoke ? '#8e8c86' : '#ffffff', 3); ctx.drawImage(c, X - r, Y - r);
   } else if (p.ring) {
@@ -2076,7 +2083,8 @@ function pxFogSprite(size) {
 // fixed in the world, so the dither doesn't crawl when the camera moves.
 const LIGHT_MODE = !PX.on ? 'smooth' : ((typeof location !== 'undefined' && (location.search.match(/[?&]light=(dither|band|smooth)/) || [])[1]) || 'dither');
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const pxLights = new Map();
+// Bounded LRU (W3-S4-05): lamp pools, campfire halos, night holes and the 2-px-stepped steam puffs stay well under it.
+const pxLights = lruCache(128);
 function pxLight(rx, ry, col, bands = 4) {
   rx = Math.max(1, Math.round(rx)); ry = Math.max(1, Math.round(ry));
   const k = `${rx}|${ry}|${col}|${bands}|${LIGHT_MODE}`;
