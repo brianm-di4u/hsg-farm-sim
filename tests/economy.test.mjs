@@ -315,6 +315,7 @@ export const tests = [
         inv: [{ id: 'hoe' }, { id: 'hotwater', n: 5 }],
       });
       await t.game('act', 'talk', 'hattie');
+      await click(t, 'handin', 'hattie|c3-hot'); // W6-S3-06: handed over on the button, not by talking
       s = await t.state();
       const hattie = s.npcs.find((n) => n.id === 'hattie');
       t.equal(hattie.pts, 60, 'Hattie reaches 60 pts (3 hearts) from c3-hot +15 reward');

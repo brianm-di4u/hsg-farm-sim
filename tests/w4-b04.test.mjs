@@ -76,6 +76,9 @@ export const tests = [
         await chapter(t, 6, { at: 'market', time: 600 });
         await t.game('setState', { inv: [{ id: 'hoe' }, ...inv] });
         await t.game('act', 'talk', 'marcus');
+        // W6-S3-06: a whole order goes over on its Hand over button (a short one offers only "for now", left unpressed).
+        const full = '[data-act="handin"][data-arg="marcus|c6-market"].full';
+        if (await t.page.$(full)) await t.page.click(full);
         const s = await t.state();
         await t.game('act', 'closeAll');
         return s;

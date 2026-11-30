@@ -27,6 +27,13 @@ function sel(gm, id) {
 const k = sim.key;
 const spend = (gm, m) => { gm.S.time = Math.min(D.DAY_END - 1, gm.S.time + m); };
 const late = (gm) => gm.S.time >= DAY_LIMIT;
+// W6-S3-06: a talk takes nothing; the player hands a finished order over with its button. The bot presses it for
+// every order it can finish, then talks, the order the game used to do both in (same rewards, same friendship).
+function talkAndHandIn(gm, id) {
+  const S = gm.S;
+  for (const q of D.QUESTS) if (q.ch === S.ch && q.giver === id && (q.type === 'deliver' || q.type === 'variety') && !S.quests[q.id].done) sim.deliverQuest(gm, id, q.id);
+  return sim.talk(gm, id);
+}
 
 // Consecutive in-season days starting on Day 1 of `startSeason` (7, 14, 21, or 28).
 export function consecutiveWindow(seasons, startSeason) {
@@ -225,7 +232,7 @@ function playDay(gm, strat, stats) {
   // Talk to everyone for friendship goals (and gift something they like).
   if (strat === 'steady') {
     for (const id of Object.keys(S.npcs)) {
-      sim.talk(gm, id); spend(gm, MIN.talk);
+      talkAndHandIn(gm, id); spend(gm, MIN.talk);
       const g = D.PEOPLE[id].gifts.love.concat(D.PEOPLE[id].gifts.like).find((x) => !x.startsWith('kind:') && sim.count(S, x) && !need[x] && !((need.variety || need['kind:produce']) && D.CROPS[x]));
       if (g) sim.give(gm, id, g);
       else if (!need.variety && !need['kind:produce']) { const anyCrop = S.inv.find((it) => it && D.ITEMS[it.id].kind === 'crop' && !need[it.id] && sim.giftReaction(id, it.id) !== 'dislike'); if (anyCrop) sim.give(gm, id, anyCrop.id); }
@@ -271,7 +278,7 @@ function playDay(gm, strat, stats) {
       if (q.type === 'buyhouse') { if (S.money > sim.shopPrice(S, 800) + 20 && sim.count(S, 'stone') >= 20) sim.buy(gm, 'brickhouse', 1); }
       if (q.type === 'donate' && S.money > 900) sim.donate(gm, Math.min(q.n - S.cstats.donated, S.money - 700));
       if (q.type === 'visit') { S.cstats.visited[q.place] = true; sim.checkQuests(gm); }
-      if ((q.type === 'deliver' || q.type === 'variety') && sim.canDeliver(S, q)) { const t = S.time; if (q.at && S.time < q.at) S.time = q.at; sim.talk(gm, q.giver); S.time = Math.max(t, S.time); }
+      if ((q.type === 'deliver' || q.type === 'variety') && sim.canDeliver(S, q)) { const t = S.time; if (q.at && S.time < q.at) S.time = q.at; talkAndHandIn(gm, q.giver); S.time = Math.max(t, S.time); }
     }
   }
   if (strat !== 'forage' && strat !== 'crops' && S.energy > 30) fish(gm, 3, stats, 'creek');

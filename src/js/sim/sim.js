@@ -1163,20 +1163,22 @@ export function toBin(gm, slot, n) {
 }
 export function binQuestNeeds(S) {
   const named = {};
-  const kinds = {};
+  const kinds = {}, varietyGot = new Set();
   let variety = 0;
   for (const q of D.QUESTS) {
     if (q.ch !== S.ch || !S.quests[q.id] || S.quests[q.id].done) continue;
     if (q.type === 'deliver' && q.items) {
-      for (const [it, k] of Object.entries(q.items)) {
+      for (const [it, k] of Object.entries(questRemaining(S, q).items)) {
         if (it.startsWith('kind:')) { const kd = it.slice(5); kinds[kd] = (kinds[kd] || 0) + k; }
         else named[it] = (named[it] || 0) + k;
       }
     } else if (q.type === 'variety') {
-      variety = Math.max(variety, q.n);
+      // W6-S3-06: a crop already handed over for it is not needed again.
+      const rem = questRemaining(S, q);
+      if (rem.n > variety) { variety = rem.n; Object.keys(rem.got).forEach((id) => varietyGot.add(id)); }
     }
   }
-  return { named, kinds, variety };
+  return { named, kinds, variety, varietyGot };
 }
 export function isDeliveryQuestItem(S, itemId) {
   const def = D.ITEMS[itemId];
@@ -1184,7 +1186,7 @@ export function isDeliveryQuestItem(S, itemId) {
   const need = binQuestNeeds(S);
   if (need.named[itemId] > 0) return true;
   if (Object.keys(need.kinds).some((kd) => need.kinds[kd] > 0 && matches(itemId, 'kind:' + kd))) return true;
-  if (need.variety > 0 && def.kind === 'crop') return true;
+  if (need.variety > 0 && def.kind === 'crop' && !need.varietyGot.has(itemId)) return true;
   return false;
 }
 export function shipProduce(gm, keepQuest = false) {
@@ -1220,7 +1222,7 @@ export function shipProduce(gm, keepQuest = false) {
     S.inv.forEach((it, i) => {
       if (!it || remVariety <= 0) return;
       const def = D.ITEMS[it.id];
-      if (def.kind !== 'crop' || varietyKept.has(it.id)) return;
+      if (def.kind !== 'crop' || varietyKept.has(it.id) || need.varietyGot.has(it.id)) return;
       const avail = it.n - keepSlot[i];
       if (avail > 0) {
         keepSlot[i] += 1;
@@ -1357,25 +1359,12 @@ export function talk(gm, id) {
   // Face the player.
   const pl = S.player;
   n.face = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x > n.x ? 'right' : 'left') : (pl.y > n.y ? 'down' : 'up');
-  // Quest hand-in first; reminders follow the person's own line.
+  // W6-S3-06: a talk takes nothing. The open requests and what could be handed over now go to the dialogue, whose
+  // Hand over buttons (handIn) are the only way goods change hands; reminders follow the person's own line.
+  const view = handInView(gm, id);
+  out.handIn = view.handIn;
+  if (view.confirmDeliver) out.confirmDeliver = view.confirmDeliver;
   const reminders = [];
-  for (const q of D.QUESTS) {
-    if (q.ch !== S.ch || q.giver !== id || S.quests[q.id].done) continue;
-    if (q.type === 'deliver' || q.type === 'variety') {
-      if (q.at && S.time < q.at) { reminders.push(`Come find me after ${clockOf(q.at)}. ${q.desc}`); continue; }
-      if (canDeliver(S, q, false)) {
-        takeDeliverItems(S, q, false);
-        completeQuest(gm, q);
-        out.lines.push(thanks(p, q));
-        out.done = q.id;
-      } else if (canDeliver(S, q, true)) {
-        const conflicts = reservedConflictsForQuest(S, q);
-        out.confirmDeliver = { questId: q.id, title: q.title, items: conflicts };
-        const names = conflicts.map((x) => D.itemName(x).toLowerCase()).join(', ');
-        reminders.push(`Holding off on ${q.title}: delivering now would use ${names || 'items'} needed for another goal.`);
-      } else reminders.push(`${q.desc} ${progressText(gm, q)}`);
-    }
-  }
   n.met = true;
   if (n.talkDay !== S.day) { n.talkDay = S.day; addPts(gm, id, 3); }
   // Modest, non-compounding 3-heart NPC favors (10% shop/soak discount or once/chapter gift parcel).
@@ -1428,7 +1417,8 @@ export function talk(gm, id) {
     if (l.ref) out.facts.push(l.ref);
     if (l.legend) out.legend = true;
   }
-  out.reminders = reminders;
+  out.reminders = [...view.reminders, ...reminders];
+  out.otherReminders = reminders;
   out.hearts = hearts(n.pts);
   sound(gm, 'talk', id);
   return out;
@@ -1444,49 +1434,12 @@ export function reservedForOtherQuests(S, excludeQuestId = null) {
   for (const q of D.QUESTS) {
     if (q.ch !== S.ch || q.id === excludeQuestId || !S.quests[q.id] || S.quests[q.id].done) continue;
     if (q.type === 'deliver' && q.items) {
-      for (const [it, k] of Object.entries(q.items)) {
+      for (const [it, k] of Object.entries(questRemaining(S, q).items)) {
         if (!it.startsWith('kind:')) res[it] = (res[it] || 0) + k;
       }
     }
   }
   return res;
-}
-function wildcardAvailable(S, want, reserved) {
-  const seen = new Set();
-  let avail = 0;
-  for (const it of S.inv) {
-    if (!it || seen.has(it.id) || !matches(it.id, want)) continue;
-    seen.add(it.id);
-    avail += Math.max(0, count(S, it.id) - (reserved[it.id] || 0));
-  }
-  return avail;
-}
-function takeWildcard(S, want, n, reserved, allowReserved = false) {
-  const ids = [...new Set(S.inv.filter((it) => it && matches(it.id, want)).map((it) => it.id))];
-  const unreserved = ids.filter((id) => !(reserved[id] > 0));
-  const reservedIds = ids.filter((id) => reserved[id] > 0);
-  // 1. Consume completely unreserved matching items first.
-  for (const id of unreserved) {
-    if (n <= 0) break;
-    const k = Math.min(n, count(S, id));
-    if (k > 0) { removeItem(S, id, k); n -= k; }
-  }
-  // 2. Consume surplus above reserved counts next.
-  for (const id of reservedIds) {
-    if (n <= 0) break;
-    const surplus = Math.max(0, count(S, id) - (reserved[id] || 0));
-    const k = Math.min(n, surplus);
-    if (k > 0) { removeItem(S, id, k); n -= k; }
-  }
-  // 3. Only if explicitly confirmed, consume remaining reserved items.
-  if (allowReserved && n > 0) {
-    for (const id of reservedIds) {
-      if (n <= 0) break;
-      const k = Math.min(n, count(S, id));
-      if (k > 0) { removeItem(S, id, k); n -= k; }
-    }
-  }
-  return n === 0;
 }
 function varietyPlan(S, reserved) {
   const ids = [...new Set(S.inv.filter((it) => it && D.ITEMS[it.id].kind === 'crop').map((it) => it.id))];
@@ -1499,46 +1452,58 @@ function varietyPlan(S, reserved) {
   }
   return { unreserved: [...clean, ...surplus], all: [...clean, ...surplus, ...reservedOnly], reservedOnly };
 }
-function varietyTake(S, n, take, excludeQuestId = null, allowReserved = false) {
-  const res = reservedForOtherQuests(S, excludeQuestId);
-  const { unreserved, all } = varietyPlan(S, res);
-  const pool = allowReserved ? all : unreserved;
-  if (pool.length < n) return false;
-  if (take) pool.slice(0, n).forEach((id) => removeItem(S, id, 1));
-  return true;
-}
 export function canDeliver(S, q, allowReserved = false) {
-  if (q.type === 'variety') return varietyTake(S, q.n, false, q.id, allowReserved);
-  const res = allowReserved ? {} : reservedForOtherQuests(S, q.id);
-  const ownRes = { ...res };
-  for (const [it, k] of Object.entries(q.items)) {
-    if (!it.startsWith('kind:')) {
-      if (count(S, it) < k) return false;
-      ownRes[it] = (ownRes[it] || 0) + k;
-    }
-  }
-  for (const [it, k] of Object.entries(q.items)) {
-    if (it.startsWith('kind:')) {
-      if (wildcardAvailable(S, it, ownRes) < k) return false;
-    }
-  }
-  return true;
+  return handInPlan(S, q, allowReserved).complete;
 }
-function takeDeliverItems(S, q, allowReserved = false) {
-  if (q.type === 'variety') return varietyTake(S, q.n, true, q.id, allowReserved);
-  const res = reservedForOtherQuests(S, q.id);
-  for (const [it, k] of Object.entries(q.items)) if (!it.startsWith('kind:')) removeItem(S, it, k);
-  for (const [it, k] of Object.entries(q.items)) if (it.startsWith('kind:')) takeWildcard(S, it, k, res, allowReserved);
-  return true;
+// W6-S3-06: what a delivery request still wants, less what was handed over already (S.quests[id].got: item or
+// kind:* key -> count for an order, crop id -> 1 for a variety request). Saves from before have no `got`: nothing yet.
+const gotOf = (S, q) => (S.quests[q.id] && S.quests[q.id].got) || {};
+export function questRemaining(S, q) {
+  const got = gotOf(S, q);
+  if (q.type === 'variety') return { n: Math.max(0, q.n - Object.keys(got).length), got };
+  const items = {};
+  for (const [it, k] of Object.entries(q.items || {})) { const r = k - (got[it] || 0); if (r > 0) items[it] = r; }
+  return { items, got };
+}
+// The exact goods a hand-over would take now: [id, n, want] rows, and whether they finish the request. Named items
+// first; a kind:* want takes goods no other open request needs, then the surplus over what they need, then (only when
+// the player chose "Deliver anyway") the rest. A variety request takes one each of crops not given yet, or only `pick`.
+export function handInPlan(S, q, allowReserved = false, pick = null) {
+  const rem = questRemaining(S, q), res = reservedForOtherQuests(S, q.id), take = [];
+  if (q.type === 'variety') {
+    const { unreserved, all } = varietyPlan(S, res);
+    const fresh = (id) => !rem.got[id];
+    const ids = pick ? (all.includes(pick) && fresh(pick) && rem.n > 0 ? [pick] : []) : (allowReserved ? all : unreserved).filter(fresh).slice(0, rem.n);
+    for (const id of ids) take.push([id, 1, id]);
+    return { take, complete: rem.n > 0 && ids.length >= rem.n };
+  }
+  const used = {}, left = (id) => count(S, id) - (used[id] || 0);
+  const grab = (id, n, want) => { if (n > 0) { take.push([id, n, want]); used[id] = (used[id] || 0) + n; } return Math.max(0, n); };
+  let complete = true;
+  for (const [want, k] of Object.entries(rem.items)) {
+    if (want.startsWith('kind:')) continue;
+    if (grab(want, Math.min(k, left(want)), want) < k) complete = false;
+  }
+  for (const [want, k] of Object.entries(rem.items)) {
+    if (!want.startsWith('kind:')) continue;
+    let need = k;
+    const ids = [...new Set(S.inv.filter((it) => it && matches(it.id, want)).map((it) => it.id))];
+    const held = ids.filter((id) => res[id] > 0);
+    for (const id of ids.filter((id) => !(res[id] > 0))) need -= grab(id, Math.min(need, left(id)), want);
+    for (const id of held) need -= grab(id, Math.min(need, left(id) - res[id]), want);
+    if (allowReserved) for (const id of held) need -= grab(id, Math.min(need, left(id)), want);
+    if (need > 0) complete = false;
+  }
+  return { take, complete };
 }
 function reservedConflictsForQuest(S, q) {
   const res = reservedForOtherQuests(S, q.id);
   if (q.type === 'variety') {
-    const { unreserved, reservedOnly } = varietyPlan(S, res);
-    return reservedOnly.slice(0, Math.max(0, q.n - unreserved.length));
+    const { unreserved, reservedOnly } = varietyPlan(S, res), rem = questRemaining(S, q), fresh = (id) => !rem.got[id];
+    return reservedOnly.filter(fresh).slice(0, Math.max(0, rem.n - unreserved.filter(fresh).length));
   }
   const out = [];
-  for (const [want] of Object.entries(q.items)) {
+  for (const [want] of Object.entries(questRemaining(S, q).items)) {
     if (!want.startsWith('kind:')) continue;
     for (const [id, k] of Object.entries(res)) {
       if (k > 0 && matches(id, want) && count(S, id) > 0 && !out.includes(id)) out.push(id);
@@ -1546,15 +1511,63 @@ function reservedConflictsForQuest(S, q) {
   }
   return out;
 }
-export function deliverQuest(gm, id, questId, opts = {}) {
+// W6-S3-06: a talk takes nothing. What the player may hand this neighbour now, for the dialogue's buttons: per open
+// delivery request, the goods a hand-over would take (all of them, or a part for now), the crops a variety request can
+// still use (each its own choice), the request's reminder, and the reserved-goods "Deliver anyway" offer.
+export function handInView(gm, id) {
+  const S = gm.S, reminders = [], offers = [];
+  let confirmDeliver = null;
+  for (const q of D.QUESTS) {
+    if (q.ch !== S.ch || q.giver !== id || !S.quests[q.id] || S.quests[q.id].done) continue;
+    if (q.type !== 'deliver' && q.type !== 'variety') continue;
+    if (q.at && S.time < q.at) { reminders.push(`Come find me after ${clockOf(q.at)}. ${q.desc}`); continue; }
+    const plan = handInPlan(S, q);
+    const o = { questId: q.id, title: q.title, full: plan.complete, take: plan.take.map(([it, n]) => [it, n]) };
+    if (q.type === 'variety') {
+      const res = reservedForOtherQuests(S, q.id), rem = questRemaining(S, q);
+      o.crops = [...new Set(S.inv.filter((it) => it && D.ITEMS[it.id].kind === 'crop' && !rem.got[it.id]).map((it) => it.id))]
+        .map((cid) => ({ id: cid, for: res[cid] > 0 && count(S, cid) <= res[cid] ? reservedBy(S, q.id, cid) : null }));
+    }
+    if (plan.take.length || (o.crops && o.crops.length)) offers.push(o);
+    if (!plan.complete && canDeliver(S, q, true)) {
+      const conflicts = reservedConflictsForQuest(S, q);
+      confirmDeliver = { questId: q.id, title: q.title, items: conflicts };
+      const names = conflicts.map((x) => D.itemName(x).toLowerCase()).join(', ');
+      reminders.push(`Holding off on ${q.title}: delivering now would use ${names || 'items'} needed for another goal.`);
+    } else reminders.push(`${q.desc} ${progressText(gm, q)}`);
+  }
+  return { reminders, handIn: offers, confirmDeliver };
+}
+// The first name of the neighbour whose open order still needs this item (for a variety button's note).
+function reservedBy(S, excludeId, item) {
+  const q = D.QUESTS.find((x) => x.ch === S.ch && x.id !== excludeId && x.type === 'deliver' && S.quests[x.id] && !S.quests[x.id].done && questRemaining(S, x).items[item] > 0);
+  return q && q.giver ? D.PEOPLE[q.giver].name.split(' ')[0] : null;
+}
+// Hand goods over, only ever on the player's word (a dialogue button, or the balance bot standing in for it):
+// whatever the plan takes now. The last of a request completes it, with the same reward as always; a part is kept
+// on the request and counts toward it. `full` hands over only a whole request (Deliver anyway, the bot).
+export function handIn(gm, id, questId, opts = {}) {
   const S = gm.S, p = D.PEOPLE[id], q = QUEST[questId];
-  if (!p || !q || q.ch !== S.ch || q.giver !== id || !S.quests[q.id] || S.quests[q.id].done) return null;
+  if (!p || !q || (q.type !== 'deliver' && q.type !== 'variety') || q.ch !== S.ch || q.giver !== id || !S.quests[q.id] || S.quests[q.id].done) return null;
   if (q.at && S.time < q.at) return null;
-  const allow = !!opts.allowReserved;
-  if (!canDeliver(S, q, allow)) return null;
-  takeDeliverItems(S, q, allow);
-  completeQuest(gm, q);
-  return { done: q.id, text: thanks(p, q), hearts: hearts(S.npcs[id].pts) };
+  const plan = handInPlan(S, q, !!opts.allowReserved, opts.pick || null);
+  if (!plan.take.length || (opts.full && !plan.complete)) return null;
+  const st = S.quests[q.id], got = { ...(st.got || {}) };
+  for (const [it, n, want] of plan.take) { removeItem(S, it, n); got[want] = (got[want] || 0) + n; }
+  st.got = got;
+  const given = plan.take.map(([it, n]) => [it, n]);
+  if (plan.complete) {
+    completeQuest(gm, q);
+    return { done: q.id, given, text: thanks(p, q), hearts: hearts(S.npcs[id].pts) };
+  }
+  sound(gm, 'drop');
+  const rem = questRemaining(S, q), list = given.map(([it, n]) => `${D.itemName(it, S)} ×${n}`).join(', ');
+  const still = q.type === 'variety' ? `${q.n - rem.n} of ${q.n} different crops handed over.`
+    : `Still wanted: ${Object.entries(rem.items).map(([it, n]) => `${deliverItemLabel(it)} ×${n}`).join(', ')}.`;
+  return { done: null, part: q.id, given, text: `You hand over ${list} for ${q.title}. ${still}`, hearts: hearts(S.npcs[id].pts) };
+}
+export function deliverQuest(gm, id, questId, opts = {}) {
+  return handIn(gm, id, questId, { allowReserved: !!opts.allowReserved, full: true });
 }
 export function addPts(gm, id, k) {
   const n = gm.S.npcs[id]; if (!n) return;
@@ -1597,7 +1610,8 @@ export function questProgressItems(gm, q) {
   if (!q || q.type !== 'deliver') return null;
   const e = Object.entries(q.items);
   if (e.length <= 1) return null;
-  return e.map(([it, k]) => ({ id: it, name: deliverItemLabel(it), have: Math.min(k, count(gm.S, it)), need: k }));
+  const got = gotOf(gm.S, q);
+  return e.map(([it, k]) => ({ id: it, name: deliverItemLabel(it), have: Math.min(k, (got[it] || 0) + count(gm.S, it)), need: k }));
 }
 export function questProgress(gm, q) {
   const S = gm.S, cs = S.cstats;
@@ -1618,13 +1632,14 @@ export function questProgress(gm, q) {
       return [hearts((S.npcs[q.npc] || { pts: 0 }).pts), q.n];
     }
     case 'deliver': {
-      const e = Object.entries(q.items);
-      const items = e.length > 1 ? e.map(([it, k]) => ({ id: it, name: deliverItemLabel(it), have: Math.min(k, count(S, it)), need: k })) : null;
-      const have = items ? items.reduce((a, x) => a + x.have, 0) : e.reduce((a, [it, k]) => a + Math.min(k, count(S, it)), 0);
+      // W6-S3-06: goods already handed over count with the ones in the pack.
+      const e = Object.entries(q.items), got = gotOf(S, q), has = (it, k) => Math.min(k, (got[it] || 0) + count(S, it));
+      const items = e.length > 1 ? e.map(([it, k]) => ({ id: it, name: deliverItemLabel(it), have: has(it, k), need: k })) : null;
+      const have = items ? items.reduce((a, x) => a + x.have, 0) : e.reduce((a, [it, k]) => a + has(it, k), 0);
       const need = items ? items.reduce((a, x) => a + x.need, 0) : e.reduce((a, [, k]) => a + k, 0);
       return items ? [have, need, items] : [have, need];
     }
-    case 'variety': { const ids = new Set(S.inv.filter((it) => it && D.ITEMS[it.id].kind === 'crop').map((it) => it.id)); return [Math.min(q.n, ids.size), q.n]; }
+    case 'variety': { const ids = new Set([...Object.keys(gotOf(S, q)), ...S.inv.filter((it) => it && D.ITEMS[it.id].kind === 'crop').map((it) => it.id)]); return [Math.min(q.n, ids.size), q.n]; }
   }
   return [0, 1];
 }

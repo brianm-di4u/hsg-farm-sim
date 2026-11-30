@@ -191,7 +191,10 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   Chapter 6's market produce: any crop or homemade good, preserves, goat cheese, picnic lunches and tea, 1:1), ship (n items of a kind, shipped from the bin or sold at a shop), build (place a crafted object),
   earn (chapter cash total), befriend (hearts with an NPC), visit (stand at a place / read a sign), catch
   (fish species). Visit quests are checked once a game minute. Talking to a quest-giver shows their own
-  line first and the open request after it; delivery is automatic when the items are in the pack.
+  line first and the open request after it. A talk takes nothing (W6-S3-06): the dialogue offers **Hand over** buttons that
+  name exactly what they take: the whole order, or the part carried now ("for now", kept on the request and counted
+  toward it), and for June's variety request one button per crop, so the player chooses. **Deliver anyway** still
+  completes an order with goods another open order needs. Rewards are unchanged.
 - **Era goals:** each chapter flags 5 of its quests as goals. When all are done, the journal and the bed
   prompt offer **"Turn the era"**. Sleeping with that choice plays the closing **history card** (3–4
   sourced facts with sources), the valley vista wipe into the next palette, then the next chapter's

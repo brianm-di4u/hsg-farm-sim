@@ -96,6 +96,7 @@ export const tests = [
       const jo = s.npcs.find((n) => n.id === 'jo');
       await t.game('act', 'teleport', jo.tx, jo.ty - 1, 'down');
       await t.game('act', 'interact');
+      await click(t, 'handin', 'jo|c6-tub'); // W6-S3-06: the tub goes over on its Hand over button
       s = await t.state();
       t.expect(goal(s, 'c6-tub').done, 'Running of the Tubs done');
       await t.game('act', 'closeAll');

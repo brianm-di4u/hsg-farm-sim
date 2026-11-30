@@ -510,6 +510,7 @@ export function helpScreen() {
     <p>Energy drops as you work. Eat food, soak in a hot pool once a day, or sleep. A whetstone made from ridge novaculite makes your tools cheaper to use.</p>
     <h3>Selling and storing</h3>
     <p>The shipping bin by your house pays overnight. <b>Ship</b> sends a whole stack and <b>Ship 1</b> sends one. <b>Ship produce</b> sends your crops, fish and forage, but keeps what an open delivery quest needs while <b>Keep delivery-quest items</b> is on. In a chest, click a stack to move it all; Shift+Click, or turn on <b>Move 1</b>, to move one.</p>
+    <p>Talking to a neighbor never takes anything: their request shows <b>Hand over</b> buttons that name what they take, the whole order or the part you carry for now, and for a request for different crops you choose each one.</p>
     <h3>Eras</h3>
     <p>Each chapter has five goals. When they are done, go to bed and choose <b>Sleep and turn the era</b> (in Chapter 6, <b>Sleep and finish the story</b>). A history card closes the chapter, the valley redraws in the next era, and the next generation of the Vale family takes over the farm. You can stay in a chapter as long as you like.</p>
     <h3>What is real</h3>
@@ -1019,6 +1020,13 @@ export function dialogScreen(d, gm) {
   const gifted = S.npcs[d.npc]?.giftDay === S.day;
   const canGive = !gifted && sel && D.ITEMS[sel.id].kind !== 'tool';
   const facts = (d.facts || []).map(factHtml).join('');
+  // W6-S3-06: talking takes nothing. Goods change hands only on these buttons, each naming exactly what it takes: a
+  // whole order, the part of it carried now ("for now"), or, for a variety request, one crop of the player's choosing.
+  const goods = (take) => take.map(([it, n]) => `${D.itemName(it, S)} ×${n}`).join(', ');
+  const hand = (d.handIn || []).flatMap((o) => [
+    ...(o.take.length && (o.full || !o.crops) ? [`<button class="btn ${o.full ? 'full' : 'part'}" data-act="handin" data-arg="${esc(d.npc)}|${esc(o.questId)}">Hand over ${esc(goods(o.take))}${o.full ? '' : ' for now'}</button>`] : []),
+    ...(o.crops || []).map((c) => `<button class="btn sm pick" data-act="handin" data-arg="${esc(d.npc)}|${esc(o.questId)}|${esc(c.id)}">Hand over ${esc(D.itemName(c.id, S))} ×1${c.for ? ` (${esc(c.for)} needs these)` : ''}</button>`),
+  ]).join('');
   show(`<div class="dialog" role="dialog" aria-label="${esc(d.name)}"><canvas class="portrait" data-pid="${d.npc}" width="${48 * dlgScale()}" height="${64 * dlgScale()}" aria-hidden="true"></canvas>
     <div class="panel"><div class="row spread"><div><div class="who">${esc(d.name)} <span class="hearts small" aria-label="${d.hearts} hearts">${'♥'.repeat(d.hearts)}${'♡'.repeat(5 - d.hearts)}</span></div><div class="role">${esc(d.role)}</div></div></div>
     ${d.lines.map((l, i) => `<p class="text">${d.legend && i === d.lines.length - 1 ? '<span class="tag">Legend</span>' : ''}${esc(l)}</p>`).join('')}
@@ -1026,6 +1034,7 @@ export function dialogScreen(d, gm) {
     ${d.loves ? `<p class="text small loves"><span class="tag">Journal</span>${esc(callName(d.name))} loves ${esc(andList(d.loves.map(giftName)))}. Noted under People.</p>` : ''}
     ${d.giftText ? `<p class="text"><i>${esc(d.giftText)}</i></p>` : ''}
     ${facts ? `<details><summary class="small">Source</summary>${facts}</details>` : ''}
+    ${hand ? `<div class="row handin" role="group" aria-label="Hand over">${hand}</div>` : ''}
     <div class="row">${d.confirmDeliver && !d.done ? `<button class="btn" data-act="deliver" data-arg="${esc(d.npc)}|${esc(d.confirmDeliver.questId)}">Deliver anyway</button>` : ''}${d.giftText ? '' : canGive ? `<button class="btn" data-act="give" data-arg="${d.npc}">Give ${esc(D.itemName(sel.id).toLowerCase())}</button>` : gifted ? '<span class="tag muted gifted">✓ Gifted today</span>' : ''}<button class="btn primary" data-act="close" data-focus>Bye</button></div></div></div>`, 'dlg');
   const c = document.querySelector('.dialog .portrait');
   if (c) paintDlgPortrait(c);

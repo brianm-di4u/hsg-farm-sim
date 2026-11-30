@@ -85,6 +85,9 @@ export const tests = [
       const money = s.money;
       await t.game('act', 'teleport', m.tx, m.ty - 1, 'down');
       await t.game('act', 'interact');
+      // W6-S3-06: talking takes nothing; the order goes over on its Hand over button.
+      t.expect(!(await t.state()).quests.find((q) => q.id === 'c1-trade').done, 'talking alone hands nothing over');
+      await click(t, 'handin', 'margaux|c1-trade');
       s = await t.state();
       t.expect(s.quests.find((q) => q.id === 'c1-trade').done, "The trader's order complete");
       t.equal(s.money, money + 120, 'reward paid');
@@ -314,11 +317,15 @@ export const tests = [
       await t.checkLayout();
       await t.game('act', 'closeAll');
 
-      // Adding 20 unreserved crops (heirloom) lets Marcus auto-deliver consuming ONLY heirloom, leaving Priya's hops/wheat intact.
+      // Adding 20 unreserved crops (heirloom): Marcus's Hand over takes ONLY heirloom, leaving Priya's hops/wheat intact.
+      // W6-S3-06: the talk itself takes nothing; the button names what it takes.
       await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'hops', n: 10 }, { id: 'wheat', n: 10 }, { id: 'heirloom', n: 20 }] });
       await t.game('act', 'talk', 'marcus');
+      t.equal((await t.state()).inv.find((i) => i.id === 'heirloom')?.n, 20, 'talking to Marcus takes nothing');
+      t.expect(/^Hand over [^,]+ ×20$/.test((await t.page.textContent('[data-act="handin"][data-arg="marcus|c6-market"]')).trim()), 'the Hand over button names the 20 heirlooms only');
+      await click(t, 'handin', 'marcus|c6-market');
       s = await t.state();
-      t.expect(s.quests.find((q) => q.id === 'c6-market').done, 'Marcus auto-delivers when 20 unreserved crops are available');
+      t.expect(s.quests.find((q) => q.id === 'c6-market').done, 'Marcus takes the order when 20 unreserved crops are handed over');
       t.equal(s.inv.find((i) => i.id === 'hops')?.n, 10, 'hops untouched after unreserved wildcard delivery');
       t.equal(s.inv.find((i) => i.id === 'wheat')?.n, 10, 'wheat untouched after unreserved wildcard delivery');
       t.expect(!s.inv.some((i) => i.id === 'heirloom'), 'unreserved heirloom consumed first');
@@ -345,11 +352,13 @@ export const tests = [
       t.expect(await t.page.$('[data-act="deliver"][data-arg="june|c4-report"]'), 'Deliver anyway button shown for June variety quest');
       await t.game('act', 'closeAll');
 
-      // With 4 unreserved crops (peanut, collards, tomato, corn), June auto-delivers without touching Sal's 8 peppers or Ora's 6 sweet potatoes.
+      // With 4 unreserved crops (peanut, collards, tomato, corn), June's Hand over takes them without touching Sal's 8 peppers or Ora's 6 sweet potatoes.
       await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'pepper', n: 8 }, { id: 'sweetpotato', n: 6 }, { id: 'peanut', n: 2 }, { id: 'collards', n: 2 }, { id: 'tomato', n: 1 }, { id: 'corn', n: 1 }] });
       await t.game('act', 'talk', 'june');
+      t.expect(!(await t.state()).quests.find((q) => q.id === 'c4-report').done, 'talking to June takes nothing (W6-S3-06)');
+      await t.page.click('[data-act="handin"][data-arg="june|c4-report"].full');
       s = await t.state();
-      t.expect(s.quests.find((q) => q.id === 'c4-report').done, 'June auto-delivers with 4 unreserved crops');
+      t.expect(s.quests.find((q) => q.id === 'c4-report').done, 'June takes 4 unreserved crops on Hand over');
       t.equal(s.inv.find((i) => i.id === 'pepper')?.n, 8, 'Sal 8 peppers still untouched');
       t.equal(s.inv.find((i) => i.id === 'sweetpotato')?.n, 6, 'Ora 6 sweet potatoes still untouched');
       await t.game('act', 'closeAll');
@@ -460,8 +469,9 @@ export const tests = [
       // 2) Live voiced quest-thanks on Margaux's Ch 1 delivery and Priya's Ch 6 delivery.
       await chapter(t, 1, { at: 'tradeCamp', time: 700 });
       await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'corn', n: 10 }, { id: 'squash', n: 4 }, { id: 'bream', n: 5 }] });
-      const mRes = await t.game('act', 'talk', 'margaux');
-      const mLine = mRes.lines[0] || '';
+      await t.game('act', 'talk', 'margaux');
+      await click(t, 'handin', 'margaux|c1-trade'); // W6-S3-06: the order goes over on its button
+      const mLine = (await t.page.$$eval('.dialog p.text', (ps) => ps.map((p) => p.textContent))).find((x) => /\(\+\$120\)/.test(x)) || '';
       t.expect(/Magnifique!/.test(mLine) && /\(\+\$120\)/.test(mLine) && !/Here, this is yours\./.test(mLine), `Margaux quest-thanks is voiced with reward: ${mLine}`);
       await t.game('act', 'closeAll');
 
@@ -508,8 +518,9 @@ export const tests = [
       // 4) Chapter 6 Priya voiced quest-thanks.
       await chapter(t, 6);
       await t.game('setState', { inv: [{ id: 'hoe' }, { id: 'hops', n: 10 }, { id: 'wheat', n: 10 }] });
-      const pRes = await t.game('act', 'talk', 'priya');
-      const pLine = pRes.lines[0] || '';
+      await t.game('act', 'talk', 'priya');
+      await click(t, 'handin', 'priya|c6-brew'); // W6-S3-06: the order goes over on its button
+      const pLine = (await t.page.$$eval('.dialog p.text', (ps) => ps.map((p) => p.textContent))).find((x) => /Vale Creek batch/.test(x)) || '';
       t.expect(/Vale Creek batch/.test(pLine) && !/Here, this is yours\./.test(pLine), `Priya quest-thanks is voiced: ${pLine}`);
       await t.game('act', 'closeAll');
     },

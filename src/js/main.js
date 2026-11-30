@@ -879,13 +879,15 @@ function onClick(e) {
     case 'deposit': sim.depositMatching(gm.S); refreshModal(); break;
     case 'jtab': app.ui.jTab = arg; refreshModal(); break;
     case 'give': { const sel = sim.selected(gm.S); const r = sim.give(gm, arg, sel && sel.id); drainEvents(); if (r && r.text) { const d = { ...app.ui.data, giftText: r.text, hearts: sim.hearts(gm.S.npcs[arg].pts) }; openModal('dialog', d); } break; }
-    case 'deliver': {
-      const [npcId, qid] = arg.split('|');
-      const r = sim.deliverQuest(gm, npcId, qid, { allowReserved: true });
+    // W6-S3-06: goods change hands only here, on the player's Hand over (all, a part for now, or one chosen crop) or
+    // Deliver anyway (a whole order, using goods another open order needs); the dialogue then shows what is still open.
+    case 'handin': case 'deliver': {
+      const [npcId, qid, pick] = arg.split('|');
+      const r = act === 'deliver' ? sim.deliverQuest(gm, npcId, qid, { allowReserved: true }) : sim.handIn(gm, npcId, qid, { pick: pick || null });
       drainEvents();
-      if (r && r.done) {
-        const prev = app.ui.data || {};
-        const d = { ...prev, lines: [...(prev.lines || []), r.text], reminders: [], confirmDeliver: null, done: r.done, hearts: r.hearts };
+      if (r) {
+        const prev = app.ui.data || {}, v = sim.handInView(gm, npcId);
+        const d = { ...prev, lines: [...(prev.lines || []), r.text], reminders: [...v.reminders, ...(prev.otherReminders || [])], handIn: v.handIn, confirmDeliver: v.confirmDeliver, done: r.done || prev.done, hearts: r.hearts };
         openModal('dialog', d);
       }
       break;
