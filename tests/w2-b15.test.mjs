@@ -198,7 +198,7 @@ export const tests = [
         t.equal((check.bySheet['chars-ch' + ch] || []).slice().sort().join(','), '0,1,2,3', `chars-ch${ch} maps exact slots 0..3`);
       }
       t.equal(check.spec.cell.join('x'), '42x63', 'Wave 3 cell standard locked at 42x63');
-      t.expect(check.spec.maxOverworldBytes <= 240 * 1024, 'Wave 3 overworld sheet budget <= 240 KB');
+      t.expect(check.spec.maxOverworldBytes <= 280 * 1024, 'Wave 3 overworld sheet budget <= 280 KB (Owner Decision 181)');
       t.expect(check.chibiCss[0] >= 30 && check.chibiCss[1] >= 45, `CD-WF6-03 chibi phone scale preserved (${check.chibiCss.join('x')} CSS px)`);
       t.equal(check.shippedSource, 'wave3-atlas', 'Josiah draws from the shipped chars-ch1 Wave 3 sheet (W3-B18)');
       t.equal(check.baseSource, 'blender-px', 'a chapter without its sheet defaults cleanly to the Blender pixel atlases');

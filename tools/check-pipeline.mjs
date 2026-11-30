@@ -263,8 +263,9 @@ runGate('budgets', (fail, note) => {
 // the Vale steward, slots 1-3 the chapter's people), chars-folk (the muted L3 commuters) and portraits (48x64 busts,
 // one column per chapter). Each is recorded in art-src/px-manifest.json, under `assets` once packed and shipped or
 // under `pending` until its generated sources exist; tools/pack-chars-px.py --native --only <name> packs one batch.
-// Budgets from the contract: overworld sheets <= 240 KB together, portraits <= 65 KB, the whole cast <= 305 KB.
-const ATLAS_BUDGET = { overworld: 240 * 1024, portraits: 65 * 1024, cast: 305 * 1024 };
+// Budgets from the contract: overworld sheets <= 280 KB together (240 KB until Owner Decision 181 raised it for the
+// per-era townsfolk sheet), portraits <= 65 KB, the whole cast <= 305 KB.
+const ATLAS_BUDGET = { overworld: 280 * 1024, portraits: 65 * 1024, cast: 305 * 1024 };
 runGate('atlas_batches', (fail, note) => {
   if (!pxMan) { fail.push('missing or invalid art-src/px-manifest.json'); return; }
   const m32 = runtimeMan['32'] || {};

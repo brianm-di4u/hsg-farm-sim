@@ -136,7 +136,7 @@ export const tests = [
       const pxm = readJson('art-src/px-manifest.json'), man = readJson('assets/px/manifest.json')['32'];
       let bytes = 0;
       for (const n of ['chars-ch1', 'chars-ch2', 'chars-ch3', 'chars-ch4', 'chars-ch5', 'chars-ch6', 'chars-folk']) if (man[n]) bytes += fs.statSync(new URL('assets/' + man[n].file, GAME)).size;
-      t.expect(bytes <= 240 * 1024, `overworld sheets ${(bytes / 1024).toFixed(1)} KB <= 240 KB`);
+      t.expect(bytes <= 280 * 1024, `overworld sheets ${(bytes / 1024).toFixed(1)} KB <= 280 KB (Owner Decision 181)`);
       for (const [ch] of SHIPPED) {
         const rec = pxm.assets['chars-ch' + ch], e = man['chars-ch' + ch];
         t.expect(rec && !(pxm.pending || {})['chars-ch' + ch], `chars-ch${ch} moved from pending into assets`);

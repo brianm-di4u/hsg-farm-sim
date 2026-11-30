@@ -57,7 +57,7 @@ python -I tools/pack-px.py --tile 32 --only vista-1   # safely repacks one paint
   `portraits` (48x64 busts, a column per chapter). Each packs on its own with `--native --only <name>` as soon as its
   chapter's sources exist, so an image-quota stop leaves whole chapters done. `python -I tools/pack-chars-px.py
   --status` lists each batch, its sources and the budgets (read-only); `node tools/check-pipeline.mjs --only
-  atlas_batches` checks the records against the roster and the WF-3 budgets (overworld sheets <= 240 KB together,
+  atlas_batches` checks the records against the roster and the WF-3 budgets (overworld sheets <= 280 KB together, Owner Decision 181;
   portraits <= 65 KB, the cast <= 305 KB). Chapters 1-3 ship (Owner Decision 160) and W4-B27 ships Chapters 4-6
   (Decision 164; prompts in `art-src/px-prompts/batch-15.md`); `chars-folk` and `portraits` are still
   pending. A steward's actor record may name a `tired` walk sheet: it packs as a fifth row after the four actors

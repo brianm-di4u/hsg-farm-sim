@@ -284,7 +284,8 @@ PORTRAIT_CELL = (48, 64)
 # quota stop leaves whole chapters finished). Budgets from the contract; tools/check-pipeline.mjs (atlas_batches)
 # enforces them on what ships.
 NAT_SHEETS = ('chars-ch1', 'chars-ch2', 'chars-ch3', 'chars-ch4', 'chars-ch5', 'chars-ch6', 'chars-folk', 'portraits')
-NAT_BUDGET = {'overworld': 240 * 1024, 'portraits': 65 * 1024, 'cast': 305 * 1024}
+NAT_BUDGET = {'overworld': 280 * 1024,  # Owner Decision 181 (was 240 KB)
+              'portraits': 65 * 1024, 'cast': 305 * 1024}
 # The muted L3 commuter sheet (chars-folk, `muted: true`): every colour loses 14% saturation, capped at 42% S, with
 # lightness held to 22-78% (outlines ~22% L), the same rule src/js/render/sprites.js muteColor() applies at runtime.
 MUTE = {'sat_drop': 0.14, 'max_sat': 0.42, 'min_l': 0.22, 'max_l': 0.78}
@@ -393,7 +394,7 @@ def native_actor(rec, gen):
     tool = cut_grid(os.path.join(gen, rec['tool']), 3, 5) if rec.get('tool') else None
     tired = cut_grid(os.path.join(gen, rec['tired']), 3, 5) if rec.get('tired') else None
     crops = [c for r in walk for c in r] + ([c for r in tool for c in r] if tool else []) + ([c for r in tired for c in r] if tired else [])
-    pal = actor_palette(crops, rec.get('colors', 16))  # 16 colours an actor: 6 sheets within the 240 KB budget
+    pal = actor_palette(crops, rec.get('colors', 16))  # 16 colours an actor: the 7 overworld sheets within the 280 KB budget
     scale = rec.get('scale', NAT_SCALE)  # one scale for every actor: art px per source px
     strip = np.zeros((chh, cw * 39, 4), np.uint8)
     tstrip = np.zeros((chh, cw * 39, 4), np.uint8) if tired else None
