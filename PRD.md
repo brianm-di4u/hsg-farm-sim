@@ -181,8 +181,8 @@ Bathhouse Row's buildings and the item icons, and they keep the chibi scale. WF-
 - **Cast:** 24 actors, each chapter's steward and its three named neighbours (the 18 neighbours of §4). Each draws
   from its chapter's pixel sheet `chars-ch1..6` as whole 42 × 63 cells: front, back and side, a 4-pose walk, the
   steward's 5 tool poses (and, from Chapter 4, a tired walk with the shoulders sagged), feet on a shared baseline
-  and tools held at `CHAR_RIG.handSocket` (on the Blender-px cells that Ch 6 still compose from,
-  `CHAR_RIG.fallbackSocket`): by the handle, and at least 4 art px clear of any hat
+  and tools held at `CHAR_RIG.handSocket` (`CHAR_RIG.fallbackSocket` on the Blender-px cells, kept for a sheet
+  that is missing): by the handle, and at least 4 art px clear of any hat
   (W4-S1-05). The muted townsfolk
   use their own sheet, `chars-folk`. No clay-render Blender rig, no 62% waist slices (both retired, W3-B18).
 - **Scale:** every person stays a 1 × 1.5-tile figure, at least 30 × 45 CSS px on a 390 px phone (`AC34`,

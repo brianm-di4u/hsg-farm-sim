@@ -58,8 +58,8 @@ python -I tools/pack-px.py --tile 32 --only vista-1   # safely repacks one paint
   chapter's sources exist, so an image-quota stop leaves whole chapters done. `python -I tools/pack-chars-px.py
   --status` lists each batch, its sources and the budgets (read-only); `node tools/check-pipeline.mjs --only
   atlas_batches` checks the records against the roster and the WF-3 budgets (overworld sheets <= 240 KB together,
-  portraits <= 65 KB, the cast <= 305 KB). Chapters 1-3 ship (Owner Decision 160) and W4-B27 ships Chapters 4-5
-  (Decision 164; prompts in `art-src/px-prompts/batch-15.md`); Chapter 6, `chars-folk` and `portraits` are still
+  portraits <= 65 KB, the cast <= 305 KB). Chapters 1-3 ship (Owner Decision 160) and W4-B27 ships Chapters 4-6
+  (Decision 164; prompts in `art-src/px-prompts/batch-15.md`); `chars-folk` and `portraits` are still
   pending. A steward's actor record may name a `tired` walk sheet: it packs as a fifth row after the four actors
   (`manifest.json` `tiredRow`), drawn whole while the player walks tired (ruling 17; Chapters 4-6 have one). The runtime loads only the current chapter's sheet first
   (`wantChapter`). Bridges, docks, rails, pools and quarry pits are code-drawn pixel kits baked into the terrain chunks

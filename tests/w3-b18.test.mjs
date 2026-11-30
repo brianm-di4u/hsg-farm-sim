@@ -5,8 +5,8 @@
 import { chapter, freeField } from './helpers.mjs';
 
 // The chapters whose sheets ship (W3-B18: 1-3; W4-B27: 4-6, one chapter at a time) and the first one still waiting.
-const SHIPPED = [[1, 'tradeCamp'], [2, 'stage'], [3, 'bathhouse'], [4, 'radio'], [5, 'town']];
-const UNSHIPPED = [6, 'market', 'marcus'];
+const SHIPPED = [[1, 'tradeCamp'], [2, 'stage'], [3, 'bathhouse'], [4, 'radio'], [5, 'town'], [6, 'market']];
+const UNSHIPPED = null; // every chapter ships; w2-b15 and w4-b12 keep the fallback covered with a hidden sheet
 const waitArt = (t) => t.page.waitForFunction(() => { const s = window.__game.getState(); return s.artPending === 0 && s.artLoaded > 0; }, null, { timeout: 15000 });
 
 export const tests = [

@@ -7,9 +7,9 @@
 import { chapter, freeField } from './helpers.mjs';
 
 // The chapters whose native sheet ships (W3-B18: 1-3; W4-B27: 4-6, one chapter at a time).
-const NATIVE = [1, 2, 3, 4, 5];
+const NATIVE = [1, 2, 3, 4, 5, 6];
 // The shipped Ch 4-6 stewards' headwear the hat-clearance check measures on the native rig (June Vale, Ch 5, wears none).
-const NATIVE_HATS = [[4, 'fedora']];
+const NATIVE_HATS = [[4, 'fedora'], [6, 'cap']];
 
 const waitArt = (t) => t.page.waitForFunction(() => { const s = window.__game.getState(); return s.artPending === 0 && s.artLoaded > 0; }, null, { timeout: 15000 });
 // The whole scene canvas, hashed (FNV-1a over its pixels), plus the ambient state the frame drew from.
