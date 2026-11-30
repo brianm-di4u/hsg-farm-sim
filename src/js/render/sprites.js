@@ -346,24 +346,51 @@ export function composePx(imgs, look, skinHex, face, frame, cw, ch, perDir = 7) 
 
 // Tool sockets in art px from the feet pivot (WF-4 contract §1, CD-WF4-01): the hand that holds the rod and the rod
 // tip the fishing line hangs from, per facing.
-// handSocket[dir][profile][frame] (W3-S1-04, WF-3 CONTRACT §4 -> WF-4 DIS-05): where the fists are in each tool-use
-// cell of the Wave 3 sheets, in art px from the feet pivot, and whether the tool goes behind the body. Measured on the
-// Ch 1-3 stewards' packed use cells (tools/pack-chars-px.py --native; all three within about 3 art px), so the drawn tool
-// sits in the hands: overhead_strike (hoe/axe/pick) through use0-4, forward_pour_hold (jug) on use3-4. The scythe and
-// tiller (horizontal_sweep_push) keep their low hip hold from scene.js POSE, clear of hats; the rod hangs from `hand`.
-// `right` mirrors `left`.
-const USE_FISTS = {
-  down: [[-10, -27, 1], [0, -33, 1], [0, -13, 0], [0, -5, 0], [0, -12, 0]],
-  up: [[-11, -28, 1], [0, -42, 1], [0, -15, 1], [0, -6, 1], [0, -14, 1]],
-  left: [[9, -29, 0], [-3, -32, 0], [-11, -17, 0], [-9, -7, 0], [-11, -13, 0]],
+// handSocket[dir][profile][frame] (W3-S1-04, W4-S1-05; WF-3 CONTRACT §4 -> WF-4 DIS-05) = { hx, hy, angleDeg, zBehind }:
+// where the fists are in each tool-use cell, in art px from the feet pivot, the angle the held tool is turned to
+// (clockwise on screen; 0 = the icon as packed) and whether it goes behind the body. Every tool profile has one:
+// overhead_strike (hoe/axe/pick) through use0-4 plus its two recovery beats use5-6 (the body is back on its idle cell,
+// the fists still at use4), forward_pour_hold (jug) on use4 (lift) and use3 (tip), the scythe's low sweep and the Ch 5-6
+// Garden tiller's two-handed waist push on use2-4. `handSocket` is measured on the Wave 3 native sheets (Ch 1-3
+// stewards' packed use cells, tools/pack-chars-px.py --native; all three within about 3 art px); `fallbackSocket` on the
+// Wave 2 Blender-px cells the Ch 4-6 stewards still compose from (chars-trousers/-dress/-overlay). Angles keep every
+// held tool at least 4 art px clear of a tall hat (slouch brim, bonnet, fedora, toque) in all four facings
+// (tests/w4-b12.test.mjs). `right` mirrors `left` (hx and the angle change sign).
+// Rows: [hx, hy, angleDeg, zBehind] per frame, in the order of SOCKET_FRAMES.
+const SOCKET_FRAMES = { strike: [0, 1, 2, 3, 4, 5, 6], pour: [3, 4], sweep: [2, 3, 4], tiller: [2, 3, 4] };
+const NATIVE_RIG = {
+  strike: {
+    down: [[-12, -27, -131, 1], [0, -33, 175, 1], [0, -13, 145, 0], [0, -5, 145, 0], [0, -12, 135, 0], [0, -12, 125, 0], [0, -12, 115, 0]],
+    up: [[-11, -28, -150, 1], [0, -42, -71, 1], [0, -15, -122, 1], [0, -6, 46, 1], [0, -14, 53, 1], [0, -14, 54, 1], [0, -14, 55, 1]],
+    left: [[10, -28, 175, 1], [-3, -32, 179, 1], [-11, -17, -25, 0], [-9, -7, -90, 0], [-11, -13, -65, 0], [-11, -13, -45, 0], [-11, -13, -31, 0]],
+  },
+  pour: { down: [[0, -5, 32, 0], [0, -12, 8, 0]], up: [[0, -6, 28, 1], [0, -14, 8, 1]], left: [[-9, -7, -38, 0], [-11, -13, -8, 0]] },
+  sweep: { down: [[0, -13, -100, 0], [0, -5, 69, 0], [0, -12, 76, 0]], up: [[0, -15, -106, 1], [0, -6, 69, 1], [0, -14, 85, 1]], left: [[-11, -14, 55, 1], [-9, -7, -51, 0], [-11, -13, -55, 0]] },
+  tiller: { down: [[0, -14, 37, 0], [0, -14, 37, 0], [0, -14, 37, 0]], up: [[0, -15, -29, 1], [0, -15, -26, 1], [0, -15, -41, 1]], left: [[-10, -15, 28, 0], [-10, -15, 28, 0], [-10, -15, 28, 0]] },
 };
-const SOCKET_FRAMES = { strike: [0, 1, 2, 3, 4], pour: [3, 4] };
-const socketsFor = (d, flip) => Object.freeze(Object.fromEntries(Object.entries(SOCKET_FRAMES).map(([prof, ks]) => [prof,
-  Object.freeze(Object.fromEntries(ks.map((k) => { const [hx, hy, z] = USE_FISTS[d][k]; return ['use' + k, Object.freeze({ hx: flip ? -hx : hx, hy, zBehind: !!z })]; })))])));
+const FALLBACK_RIG = {
+  strike: {
+    down: [[-11, -21, -158, 1], [-14, -25, -149, 1], [-10, -14, 145, 0], [-13, -8, 145, 0], [-13, -11, 135, 0], [-13, -11, 125, 0], [-13, -11, 115, 0]],
+    up: [[-8, -22, 165, 1], [-8, -24, 145, 1], [-8, -16, -167, 1], [-14, -32, -119, 1], [-13, -35, -130, 1], [-13, -35, -123, 1], [-13, -35, -125, 1]],
+    left: [[-14, -24, -155, 1], [-14, -24, -136, 1], [-16, -19, -25, 0], [-15, -11, -90, 0], [-16, -15, -65, 0], [-16, -15, -45, 0], [-16, -15, -25, 0]],
+  },
+  pour: { down: [[-13, -8, 32, 0], [-13, -11, 8, 0]], up: [[-10, -12, -2, 1], [-8, -14, -13, 1]], left: [[-15, -11, -38, 0], [-16, -15, -8, 0]] },
+  sweep: { down: [[-10, -14, -79, 0], [-13, -8, 48, 0], [-13, -11, 58, 0]], up: [[-8, -16, -151, 1], [-13, -32, -114, 1], [-13, -35, -113, 1]], left: [[-16, -19, 55, 1], [-15, -11, -48, 0], [-16, -15, -28, 0]] },
+  tiller: { down: [[0, -16, 37, 0], [0, -16, 37, 0], [0, -16, 37, 0]], up: [[0, -16, 19, 1], [0, -16, 40, 1], [0, -16, 25, 1]], left: [[-15, -17, 28, 0], [-15, -17, 28, 0], [-15, -17, 28, 0]] },
+};
+const rigFor = (RIG, d, flip) => Object.freeze(Object.fromEntries(Object.entries(SOCKET_FRAMES).map(([prof, ks]) => [prof,
+  Object.freeze(Object.fromEntries(ks.map((k, i) => { const [hx, hy, a, z] = RIG[prof][d][i]; return ['use' + k, Object.freeze({ hx: flip ? -hx : hx, hy, angleDeg: flip ? -a : a, zBehind: !!z })]; })))])));
+const rig = (RIG) => Object.freeze({ down: rigFor(RIG, 'down'), up: rigFor(RIG, 'up'), left: rigFor(RIG, 'left'), right: rigFor(RIG, 'left', true) });
+// The icon pixel each tool is held by (its handle end, never its blade) and how the packed icon is turned to the pose:
+// [gx, gy, turnDeg, flip]. The axe, pick and scythe are packed handle-bottom-left (turn 0); the hoe is packed
+// blade-bottom-left, so it turns 180 and is held by the top of its handle; the tiller is packed facing left, held by its
+// handlebar, and only mirrored for the other facings, never turned over. The jug keeps its W4-S1-01 hold.
+export const TOOL_GRIP = Object.freeze({ hoe: [21, 3, 182, 0], axe: [3, 26, 0, 0], pick: [3, 28, 6, 0], scythe: [9, 26, 0, 0], tiller: [29, 3, 0, 1], jug: [21, 10, 0, 1] });
 export const CHAR_RIG = Object.freeze({
   hand: Object.freeze({ right: { hx: 8, hy: -24 }, left: { hx: -8, hy: -24 }, down: { hx: 8, hy: -22 }, up: { hx: -6, hy: -26 } }),
   rodTip: Object.freeze({ right: { rx: 24, ry: -22 }, left: { rx: -24, ry: -22 }, down: { rx: 10, ry: -12 }, up: { rx: -8, ry: -34 } }),
-  handSocket: Object.freeze({ down: socketsFor('down'), up: socketsFor('up'), left: socketsFor('left'), right: socketsFor('left', true) }),
+  handSocket: rig(NATIVE_RIG),
+  fallbackSocket: rig(FALLBACK_RIG),
 });
 
 // ---------- Wave 3 pixel-native character roster & auto-switch contract (W3-S1-01, Owner Decision 94) ----------

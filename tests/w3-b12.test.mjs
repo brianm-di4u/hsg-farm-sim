@@ -44,14 +44,14 @@ export const tests = [
       t.expect(sPour.some((h) => h.deg === 38) && sPour.every((h) => h.deg >= 0), `facing right the jug lifts, then tips forward +38 deg (${sPour.map((h) => h.deg).join(',')})`);
       t.expect(side.every((h) => !h.tool || /^ACT_/.test(h.st)), 'the jug ends with its pose');
 
-      // 3. The scythe, facing right: a low sweep, -55 -> +48 -> +28 deg, the hand never above hip height.
+      // 3. The scythe, facing right: a low sweep, -55 -> +51 -> +55 deg (W4-S1-05 retuned the follow-through so the blade clears the hat brim by 4 art px), the hand never above hip height.
       await t.page.evaluate(([x, y]) => { window.__vovApp.gm.S.objs[x + ',' + y] = { t: 'tuft' }; }, [f.x, f.y]);
       await t.game('act', 'fill', [['scythe', 1]]);
       await t.game('act', 'selectItem', 'scythe');
       const sw = await useTrace(t, 16);
       const sweep = sw.filter((h) => h.st === 'ACT_SWEEP' && h.tool === 'scythe');
       t.expect(sweep.length >= 8, `the scythe enters ACT_SWEEP (${sw.map((h) => h.st).join(',')})`);
-      t.equal([...new Set(sweep.map((h) => h.deg))].join(','), '-55,48,28', 'the scythe arc runs -55 -> +48 -> +28 deg');
+      t.equal([...new Set(sweep.map((h) => h.deg))].join(','), '-55,51,55', 'the scythe arc runs -55 -> +51 -> +55 deg');
       t.expect(sweep.every((h) => h.hy >= -0.45), `the scythe stays at the hip, clear of hats (${sweep.map((h) => h.hy.toFixed(2)).join(',')})`);
       t.expect(sw.every((h) => !h.tool || /^ACT_/.test(h.st)), 'the scythe ends with its pose');
       await t.shot('w3b12-sweep');

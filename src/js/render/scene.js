@@ -9,8 +9,8 @@ import { cached, drawGround, drawBuilding, signText, personSprite, animalSprite,
 import { ART, PX, img as artImg } from './assets.js';
 import { bakeTerrain, terrainReady, drawPool, drawTufaPx, pattern } from './terrain.js';
 import * as PA from './painted.js';
-import { muteColor, sameHueFamily, outlineOf, colorHsl, HAT_COL, EYE_INK, CHARACTER_ICONIC_TRAITS, WAVE3_CHAR_SPEC, CHAR_RIG } from './sprites.js';
-export { PA, ART, EYE_INK, CHARACTER_ICONIC_TRAITS, WAVE3_CHAR_SPEC, CHAR_RIG };
+import { muteColor, sameHueFamily, outlineOf, colorHsl, HAT_COL, EYE_INK, CHARACTER_ICONIC_TRAITS, WAVE3_CHAR_SPEC, CHAR_RIG, TOOL_GRIP } from './sprites.js';
+export { PA, ART, EYE_INK, CHARACTER_ICONIC_TRAITS, WAVE3_CHAR_SPEC, CHAR_RIG, TOOL_GRIP };
 import { noise } from '../sim/rng.js';
 import { pxLabel, pxText, pxTextWidth, PX_FONT_H, pxSmall, pxSmallWidth, PX_SMALL_H, pxSmallLabel } from './pxfont.js';
 
@@ -631,24 +631,22 @@ export function draw(gm, ui) {
     // A native Wave 3 sheet (Decision 94) blits its own use frames intact: no 62% slice, no body offset (CD-WF3-01).
     R.nat = !!sp && sp.source === 'wave3-atlas';
     const tool = acting && prof !== 'reach' && prof !== 'fish' ? A.tool : null;
-    const P = POSE[prof] && POSE[prof][prof === 'tiller' ? 0 : rest];
-    const pose = P && [P[0], P[1], ((pl.face === 'down' ? P[3] : pl.face === 'up' ? P[4] : null) ?? P[2]) * Math.PI / 180];
-    // On a native sheet the strike and the jug sit in the drawn fists (CHAR_RIG.handSocket, W3-S1-04).
-    const sock = R.nat && PX.on && tool ? (CHAR_RIG.handSocket[pl.face]?.[prof]?.[frame] || null) : null;
-    // Only the overhead strike raises the tool behind the head (facing down, on its wind-up); jug, scythe and tiller stay in front.
-    const behind = sock ? sock.zBehind : pl.face === 'up' || (PX.on && prof === 'strike' && pl.face === 'down' && uf < 2);
+    // W4-S1-05: every held tool sits in the drawn fists, CHAR_RIG.handSocket on a native Wave 3 sheet (W3-S1-04) and
+    // CHAR_RIG.fallbackSocket on the Blender-px cells; the socket also sets the tool's angle and whether it goes behind.
+    const sock = tool ? heldSocket(R.nat, pl.face, prof, prof === 'strike' ? 'use' + Math.max(0, Math.min(6, uf)) : frame) : null;
+    const behind = sock ? sock.zBehind : pl.face === 'up';
     // Ch 5-6 tiller: a 1 art-px chassis shudder on its churn pulses (ticks 3, 5, 7).
     const shud = prof === 'tiller' && !R.reduced && [3, 5, 7].includes(Math.floor(since / TICK_MS)) ? q : 0;
     R.lastPose = still ? { frame, still: true } : null;
     R.lastAct = { st: A.st || 'IDLE', frame, tool, prof: acting ? prof : null };
     if (fe.bump || shud) ctx.translate(fe.bump * q + shud, 0);
-    if (tool && behind) toolSwing(ctx, S, pl, since, u, tool, pose, sock);
+    if (tool && behind) toolSwing(ctx, S, pl, since, u, tool, sock, prof);
     if (fishing && pl.face === 'up') R.rodTipPx = drawRod(ctx, pl, rodAngle(A, since, rest, now), u);
     // Drawn whole: the 62% crouch slice (pxCrouch) is retired; the sheets' use cells carry the crouch (CD-WF4-03).
     if (sp) ctx.drawImage(sp.c, pl.x * u + sp.ox, pl.y * u + sp.oy);
     if (sp) R.playerSprite = { c: sp.c, x: pl.x * u + sp.ox, y: pl.y * u + sp.oy };
     else ctx.drawImage(personSprite('player' + S.ch, look, pl.face, pl.moving && !R.reduced ? (Math.floor(pl.walk / 8) % 2) : 0, u), (pl.x - 0.5) * u, (pl.y - 1.5) * u);
-    if (tool && !behind) toolSwing(ctx, S, pl, since, u, tool, pose, sock);
+    if (tool && !behind) toolSwing(ctx, S, pl, since, u, tool, sock, prof);
     if (fishing && pl.face !== 'up') R.rodTipPx = drawRod(ctx, pl, rodAngle(A, since, rest, now), u);
     if (fe.bump || shud) ctx.translate(-fe.bump * q - shud, 0);
   } });
@@ -965,40 +963,34 @@ function pxLine(ctx, x0, y0, x1, y1, q, col) {
     if (e2 <= dx) { e += dx; y0 += sy; }
   }
 }
-function toolSwing(ctx, S, pl, since, u, id, pose, sock) {
+function toolSwing(ctx, S, pl, since, u, id, sock, prof) {
   if (!id || !ITEMS[id] || ITEMS[id].kind !== 'tool') return;
   const iconId = itemIconId(id, S);
   R.lastSwingIcon = iconId;
-  if (PX.on) return pxToolSwing(ctx, pl, pose || SWING[Math.max(0, useFrame(since))], u, iconId, pose ? null : 0, sock);
+  if (PX.on && sock) return drawHeldTool(ctx, Math.round(pl.x * u), Math.round(pl.y * u), pl.face, sock, iconId, u);
   const t = Math.min(1, since / 260), e = t < 0.35 ? t / 0.35 : 1, side = pl.face === 'left' ? -1 : 1;
-  const a = pose ? pose[2] * side : (-2.3 + e * 2.5) * side, s = u * 0.62;
+  const a = sock && prof !== 'strike' ? sock.angleDeg * Math.PI / 180 : (-2.3 + e * 2.5) * side, s = u * 0.62;
   const hx = pl.x * u + (pl.face === 'left' ? -0.28 : pl.face === 'right' ? 0.28 : 0.18) * u, hy = (pl.y - 0.72 + (pl.face === 'up' ? -0.1 : 0)) * u;
   ctx.save(); ctx.translate(hx, hy); ctx.rotate(a); if (side < 0) ctx.scale(-1, 1);
   ctx.globalAlpha = Math.min(1, (1 - t) * 4);
   ctx.drawImage(PA.iconSprite(iconId, Math.round(s)) || iconCanvas(iconId, Math.round(s)), -s * 0.2, -s * 0.85, s, s);
   ctx.restore();
 }
-// Pixel style: the tool in five held poses that match the body's use frames (wind-up behind the head, top, strike,
-// impact with the head on the target tile, recover), a full tile long, so the arc and the contact read.
-const SWING = [[-0.22, -1.25, -2.6], [0.0, -1.45, -1.75], [0.3, -0.95, -0.7], [0.42, -0.25, 0.35], [0.36, -0.55, -0.15], [0.36, -0.42, -0.3], [0.38, -0.3, -0.45]];
-// W4-S1-01: the other profiles' held poses by rest phase, [dx, dy] in tiles and the angle in degrees [side, down, up].
-// The jug lifts, then tips forward in front of the chest (+38 side, +32 down, +28 up), never behind the head; the
-// scythe sweeps low at the hip (-55 -> +48 -> +28), clear of hats; the tiller pushes low and two-handed.
-const POSE = { pour: [[0.36, -0.55, 8], [0.42, -0.25, 38, 32, 28], [0.42, -0.25, 38, 32, 28]], sweep: [[0.3, -0.5, -55], [0.42, -0.4, 48], [0.38, -0.44, 28]], tiller: [[0.42, -0.25, 20]] };
-// The strike's body (wind-up on the toes, the crouch at impact) is drawn in the sheets' use cells: no SWING_BODY offset
-// or 62% pxCrouch slice any more (CD-WF3-01, CD-WF4-03).
-// `sock` (a native sheet): the tool's grip goes in the drawn fists, CHAR_RIG.handSocket, in art px from the feet.
-function pxToolSwing(ctx, pl, [dx, dy, ang], u, iconId, bodyDy, sock) {
-  const side = pl.face === 'left' ? -1 : 1, s = u, q = Math.max(1, Math.round(u / 32));
-  const ic = PA.iconSprite(iconId, s) || iconCanvas(iconId, s);
-  const down = pl.face === 'down', up = pl.face === 'up';
-  const hx = sock ? Math.round(pl.x * u) + sock.hx * q : Math.round(pl.x * u + (down || up ? (up ? -0.34 : 0.34) : dx * side) * u);
-  const hy = sock ? Math.round(pl.y * u) + sock.hy * q : Math.round((pl.y + (down ? dy * 0.6 + 0.15 : up ? dy * 0.6 - 0.2 : dy * 0.85)) * u) + (bodyDy || 0);
-  // the strike's swing (bodyDy set) halves its arc facing down or up; a held POSE angle is already per facing
-  const r = down || up ? (bodyDy == null ? ang : ang * 0.5) : ang * side;
-  R.lastTool = { deg: Math.round(r * 180 / Math.PI), hx: hx - Math.round(pl.x * u), hy: hy - Math.round(pl.y * u), sock: !!sock };
-  ctx.save(); ctx.translate(hx, hy); ctx.rotate(r); if (side < 0) ctx.scale(-1, 1);
-  ctx.drawImage(ic, -Math.round(s * 0.2), -Math.round(s * 0.85));
+// W4-S1-05: the socket for a held tool: the profile's frame, on the native or the Blender-px rig. Every profile covers
+// its own use frames; a frame outside them (an older sheet's 2-cell use) takes the profile's use3 hold.
+export function heldSocket(nat, face, prof, key) {
+  const P = (nat ? CHAR_RIG.handSocket : CHAR_RIG.fallbackSocket)[face]?.[prof];
+  return P ? P[key] || P.use3 || null : null;
+}
+// Pixel style (W4-S1-05): the tool's grip (TOOL_GRIP: the handle end, never the blade) goes in the socket's fists, turned
+// to the socket's angle, in whole art px; `fx, fy` is the feet pivot in canvas px. Shared with the clearance tests.
+export function drawHeldTool(ctx, fx, fy, face, sock, iconId, u) {
+  const q = Math.max(1, Math.round(u / 32)), ic = PA.iconSprite(iconId, u) || iconCanvas(iconId, u);
+  const [gx, gy, turn, own] = TOOL_GRIP[iconId] || [6, 27, 0, 0];
+  const hx = fx + sock.hx * q, hy = fy + sock.hy * q, flip = (face === 'left') !== !!own;
+  R.lastTool = { deg: sock.angleDeg, hx: sock.hx * q, hy: sock.hy * q, sock: true, icon: iconId, flip };
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate((sock.angleDeg + turn) * Math.PI / 180); if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(ic, -gx, -gy);
   ctx.restore();
 }
 // Campfire light. Pixel style (W3-S2-04, W4-S3-02, CD-WF4-03): a 2-band Bayer-dithered pxLight() halo flickering only
