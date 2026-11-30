@@ -818,7 +818,7 @@ export function journalScreen(gm, tab = 'goals') {
     body = `<ul class="list">${Object.entries(S.npcs).map(([id, n]) => {
       const p = D.PEOPLE[id], h = sim.hearts(n.pts);
       const fav = p.favor ? `<div class="small ${h >= 3 ? '' : 'muted'}">${h >= 3 ? (p.favor.type === 'parcel' && n.favorClaimed ? '✓ 3♥ favor received: ' : '✓ 3♥ favor active: ') : '3♥ favor: '}${esc(p.favor.label)}</div>` : '';
-      return `<li class="li"><canvas class="pp" data-pid="${id}" width="48" height="64" aria-hidden="true"></canvas><div class="grow"><b>${esc(p.name)}</b><div class="small muted">${esc(p.role)}</div><div class="small muted">${esc(scheduleHint(p))}</div><div class="small">Loves: ${p.gifts.love.map((g) => esc(giftName(g))).join(', ')}</div>${fav}</div><span class="hearts" aria-label="${h} of 5 hearts">${'♥'.repeat(h)}${'♡'.repeat(5 - h)}</span></li>`;
+      return `<li class="li"><canvas class="pp" data-pid="${id}" width="48" height="64" aria-hidden="true"></canvas><div class="grow"><b>${esc(p.name)}</b><div class="small muted">${esc(p.role)}</div><div class="small muted">${esc(scheduleHint(p))}</div>${sim.metNPC(n) ? `<div class="small">Loves: ${p.gifts.love.map((g) => esc(giftName(g))).join(', ')}</div>` : '<div class="small muted">Loves: say hello to find out</div>'}${fav}</div><span class="hearts" aria-label="${h} of 5 hearts">${'♥'.repeat(h)}${'♡'.repeat(5 - h)}</span></li>`;
     }).join('')}</ul><p class="small muted">Talk once a day and give one gift a day to make friends. All people are fictional.</p>`;
   } else if (tab === 'map') {
     const npcRows = Object.entries(S.npcs).map(([id, n]) => {
@@ -908,6 +908,9 @@ function portrait(ctx, id, w, h, u) {
 // A slot's key number or stack count: in the pixel style a crisp bitmap chip (DOM text gets colour fringes).
 const num = (t, cls) => (PX.on ? `<img class="${cls} pxnum" alt="" src="${pxTextSVG(String(t))}">` : `<span class="${cls}">${t}</span>`);
 function icon(id, cls = '') { return PA.iconHtml(id, cls) || `<img alt="" class="${cls}" data-icon="${esc(id)}" src="${iconURL(id)}"${cls === 'big' ? ' width="40" height="40"' : ''}>`; }
+// The name a neighbour goes by in a one-line note: the first name, or "Dr. Ambry" for Dr. Nell Ambry.
+const callName = (nm) => (/^Dr\.\s/.test(nm) ? `Dr. ${nm.split(' ').pop()}` : nm.split(' ')[0]);
+const andList = (a) => (a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 const giftName = (g) => (g.startsWith('kind:') ? 'any ' + g.slice(5) : D.itemName(g).toLowerCase());
 let _almanacAtlas = null;
 function almanacAtlas() {
@@ -1018,6 +1021,7 @@ export function dialogScreen(d, gm) {
     <div class="panel"><div class="row spread"><div><div class="who">${esc(d.name)} <span class="hearts small" aria-label="${d.hearts} hearts">${'♥'.repeat(d.hearts)}${'♡'.repeat(5 - d.hearts)}</span></div><div class="role">${esc(d.role)}</div></div></div>
     ${d.lines.map((l, i) => `<p class="text">${d.legend && i === d.lines.length - 1 ? '<span class="tag">Legend</span>' : ''}${esc(l)}</p>`).join('')}
     ${(d.reminders || []).map((r) => `<p class="text small"><span class="tag">Request</span>${esc(r)}</p>`).join('')}
+    ${d.loves ? `<p class="text small loves"><span class="tag">Journal</span>${esc(callName(d.name))} loves ${esc(andList(d.loves.map(giftName)))}. Noted under People.</p>` : ''}
     ${d.giftText ? `<p class="text"><i>${esc(d.giftText)}</i></p>` : ''}
     ${facts ? `<details><summary class="small">Source</summary>${facts}</details>` : ''}
     <div class="row">${d.confirmDeliver && !d.done ? `<button class="btn" data-act="deliver" data-arg="${esc(d.npc)}|${esc(d.confirmDeliver.questId)}">Deliver anyway</button>` : ''}${d.giftText ? '' : canGive ? `<button class="btn" data-act="give" data-arg="${d.npc}">Give ${esc(D.itemName(sel.id).toLowerCase())}</button>` : gifted ? '<span class="tag muted gifted">✓ Gifted today</span>' : ''}<button class="btn primary" data-act="close" data-focus>Bye</button></div></div></div>`, 'dlg');

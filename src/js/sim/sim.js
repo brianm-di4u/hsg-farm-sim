@@ -1345,10 +1345,15 @@ export function donate(gm, amt) {
 }
 
 // ---------- people ----------
+// W6-S3-10: a neighbour is met once greeted. Saves from before W2-P-N04 have no `met` flag, so a talk, a gift or
+// friendship points already earned count as met too (the quest bubble reads talkDay the same way).
+export const metNPC = (n) => !!(n && (n.met || n.talkDay >= 0 || n.giftDay >= 0 || n.pts > 0));
 export function talk(gm, id) {
   const S = gm.S, n = S.npcs[id], p = D.PEOPLE[id];
   if (!n) return null;
   const out = { npc: id, name: p.name, role: p.role, lines: [], facts: [] };
+  // W6-S3-10: the first greeting tells the steward what this neighbour loves (Journal -> People lists it from now on).
+  if (!metNPC(n)) out.loves = p.gifts.love.slice();
   // Face the player.
   const pl = S.player;
   n.face = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x > n.x ? 'right' : 'left') : (pl.y > n.y ? 'down' : 'up');

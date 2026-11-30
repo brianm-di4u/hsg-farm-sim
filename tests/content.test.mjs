@@ -357,12 +357,17 @@ export const tests = [
       t.expect(D.PEOPLE.jo.gifts.love.includes('tea') && !D.PEOPLE.jo.gifts.love.includes('picnic'), 'Jo (Ch 6) loves tea instead of unobtainable picnic');
       // Verify live Journal -> People UI in Ch 3 & Ch 6 displays obtainable loves (never picnic).
       await chapter(t, 3, { at: 'town', time: 600 });
+      // W6-S3-10 (W4-B20): Loves are listed once the neighbour has been greeted.
+      await t.game('act', 'talk', 'walt');
+      await t.game('act', 'closeAll');
       await t.game('scene', 'journal');
       await t.page.click('[data-act="jtab"][data-arg="people"]');
       const ch3People = await t.page.textContent('#screen');
       t.expect(/Walt Brennan[\s\S]*Loves:[^\n]*cabbage/i.test(ch3People) && !/picnic/i.test(ch3People), 'Ch 3 Journal -> People lists Walt loving cabbage, never picnic');
       await t.game('act', 'closeAll');
       await chapter(t, 6, { at: 'town', time: 600 });
+      await t.game('act', 'talk', 'jo');
+      await t.game('act', 'closeAll');
       await t.game('scene', 'journal');
       await t.page.click('[data-act="jtab"][data-arg="people"]');
       const ch6People = await t.page.textContent('#screen');

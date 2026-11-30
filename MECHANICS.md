@@ -176,6 +176,10 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   dialogue lines and one lightweight, non-compounding 3-heart favor per neighbor (a bounded 10% shop/soak
   discount or a one-time chapter gift parcel — no unbudgeted passive stat-buff stacking per `CD-WF1-03`
   and `PRD §9`). All 18 neighbors carry distinct voiced quest-thanks and gift-reaction lines.
+  The first greeting tells the player what that neighbor loves ("Noted under People"), and from then on
+  Journal → People lists their Loves; before it the row reads "Loves: say hello to find out". A save
+  from before the `met` flag counts a neighbor already talked to, gifted or befriended as met. Every
+  Loved item can be had in that neighbor's chapter (`tests/w4-b20.test.mjs` derives it from the live game).
 - **Dialogue:** data-driven nodes `{ id, text, minHearts, when?: {season, weather, quest}, next?,
   choices?: [{ text, then, effect }] }`. The picker chooses the highest-priority node whose conditions
   pass, rotating daily among equals so lines don't repeat every day. Any line that states a historical
