@@ -257,12 +257,20 @@ export function cropSprite(id, stage, u) {
   });
   return { c, ox: -Math.floor(w / 2), oy: -h };
 }
-const ANIMAL_W = { cow: 1.55, goat: 1.05, hen: 0.62 };
-export function animalSprite(kind, face, u) {
+// Livestock are 2-frame idle/step strips (W3-S1-05, tools/pack-px.py `frames`): cell 0 stands, cell 1 is the step.
+// Each cell is cut whole and drawn at its packed size (CD-WF3-04); `frame` wraps, so a single-frame sprite still draws.
+export const animalCells = (kind) => manifest()['animal-' + kind]?.cells || 1;
+function animalCell(name, i, flip) {
+  const im = img(name), e = manifest()[name];
+  if (!e || !e.cells) return scaled(name, im.naturalWidth, im.naturalHeight, flip);
+  const [cw, chh] = e.cell, k = ((i % e.cells) + e.cells) % e.cells;
+  return cached(`ani|${name}|${k}|${flip ? 1 : 0}`, cw, chh, (g) => { if (flip) { g.translate(cw, 0); g.scale(-1, 1); } g.drawImage(im, k * cw, 0, cw, chh, 0, 0, cw, chh); });
+}
+export function animalSprite(kind, face, u, frame = 0) {
   const name = 'animal-' + kind;
   if (!img(name)) return null;
-  const [w, h] = size(name, (ANIMAL_W[kind] || 1) * u);
-  return { c: scaled(name, w, h, face === 'left'), ox: -Math.floor(w / 2), oy: -h };
+  const n = animalCells(kind), k = ((frame % n) + n) % n, c = animalCell(name, k, face === 'left');
+  return { c, ox: -Math.floor(c.width / 2), oy: -c.height, frame: k };
 }
 // Lamps by kind, each drawn at its own width from this table, never at a caller-scaled u (W3-S3-02, CD-WF3-05). The
 // door lantern and the 1886 street post are separate sprites: 'door' is the small bracket lantern lamp-lantern (14x31)
@@ -355,7 +363,7 @@ export function iconSprite(id, px) {
   }
   if (img('icon-' + id)) return scaled('icon-' + id, px, px);
   if (id === 'tiller' && ART.on) return tillerIconImg();
-  return img('animal-' + id) ? scaled('animal-' + id, px, px) : null;
+  return img('animal-' + id) ? animalCell('animal-' + id, 0, false) : null; // the standing cell of a livestock strip
 }
 // DOM markup for an icon from the packed files (no canvas readback, so file:// works); null when not painted.
 export function iconHtml(id, cls = '') {
@@ -364,7 +372,11 @@ export function iconHtml(id, cls = '') {
   if (crop) return M['icon-seedpacket'] && M['icon-' + crop] ? `<span class="ic-seed ${cls}"><img alt="" src="assets/${M['icon-seedpacket'].file}"><img alt="" class="ic-crop" src="assets/${M['icon-' + crop].file}"></span>` : null;
   if (M['icon-' + id]) return `<img alt="" class="${cls}" data-icon="${id}" src="assets/${M['icon-' + id].file}">`;
   if (id === 'tiller') return `<img alt="" class="${cls}" data-icon="tiller" src="${TILLER_ICON_URI}">`;
-  return M['animal-' + id] ? `<img alt="" class="${cls} ic-animal" src="assets/${M['animal-' + id].file}">` : null; // livestock in the shop
+  const A = M['animal-' + id];
+  if (!A) return null;
+  // livestock in the shop: the standing cell of the 2-frame strip at 1:1 (a background crop, never object-fit: none)
+  if (A.cells) return `<span role="presentation" class="${cls} ic-animal ic-strip" data-icon="animal-${id}" style="width:${A.cell[0]}px;height:${A.cell[1]}px;background-image:url('assets/${A.file}')"></span>`;
+  return `<img alt="" class="${cls} ic-animal" src="assets/${A.file}">`;
 }
 
 // ---------- people ----------

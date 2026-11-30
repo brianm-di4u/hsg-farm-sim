@@ -571,12 +571,17 @@ export function draw(gm, ui) {
     } });
   }
   // W4-S1-04: livestock lift 1 art px on every other step while they walk (cow 380, goat 240, hen 160 ms a step) and
-  // hop 2-3 art px in turn when petted, all on whole art px; still under reduced motion. WF-3's 2-frame strips: W4-B11.
-  R.animDy = [];
+  // hop 2-3 art px in turn when petted, all on whole art px; still under reduced motion.
+  // W3-S1-05: each animal plays its 2-frame strip (painted.js animalSprite): the step cell on the lifted step while it
+  // walks, and a short weight shift while it stands (the step cell for the last quarter of IDLE_MS, offset per animal
+  // so a pen never shifts in unison). Reduced motion holds the standing cell.
+  R.animDy = []; R.animFrame = [];
   S.animals.forEach((a, i) => list.push({ y: a.y, sh: [a.x, a.y, a.kind === 'hen' ? 0.2 : 0.45], d: () => {
-    const sp = PA.animalSprite(a.kind, a.face || 'right', u), k = Math.floor((now - R.petAt) / TICK_MS) - i * 3;
-    const dy = R.reduced ? 0 : -(HOP[k] || 0) - (a.tx && (a.x !== a.tx || a.y !== a.ty) && Math.floor(now / STEP_MS[a.kind]) % 2 ? 1 : 0);
-    R.animDy[i] = dy;
+    const walking = !!a.tx && (a.x !== a.tx || a.y !== a.ty), stepUp = Math.floor(now / STEP_MS[a.kind]) % 2 === 1;
+    const fr = R.reduced ? 0 : walking ? (stepUp ? 1 : 0) : (now / IDLE_MS[a.kind] + i * 0.37) % 1 >= 0.75 ? 1 : 0;
+    const sp = PA.animalSprite(a.kind, a.face || 'right', u, fr), k = Math.floor((now - R.petAt) / TICK_MS) - i * 3;
+    const dy = R.reduced ? 0 : -(HOP[k] || 0) - (walking && stepUp ? 1 : 0);
+    R.animDy[i] = dy; R.animFrame[i] = sp ? sp.frame : null;
     if (sp) ctx.drawImage(sp.c, Math.round(a.x * u / q) * q + sp.ox, Math.round(a.y * u / q + dy) * q + sp.oy); else ctx.drawImage(animalSprite(a.kind, a.face || 'right', u), (a.x - 0.5) * u, (a.y - 0.95) * u + dy * q);
   } }));
   // The pixel style's atlases have a 6-step walk, a 5-frame tool swing and a 2-frame idle breath.
@@ -926,7 +931,7 @@ function drawBuildingCues(ctx, b, sp, u, S, cls, open) {
 const GAIT = [, [145, 720], [155, 760], [135, 660], [130, 620], [125, 600], [130, 650]];
 // Named people get one of three gaits, fixed by name: steady, brisk, stately.
 const NPC_GAIT = [[140, 700], [125, 620], [160, 820]];
-const HOP = [1, 2, 3, 3, 2, 1], STEP_MS = { cow: 380, goat: 240, hen: 160 };
+const HOP = [1, 2, 3, 3, 2, 1], STEP_MS = { cow: 380, goat: 240, hen: 160 }, IDLE_MS = { cow: 2600, goat: 1900, hen: 1300 };
 export const gaitOf = (id) => NPC_GAIT[noise(id.length, id.charCodeAt(0), 31) * 3 | 0];
 const ACT_PROFILE = { ACT_STRIKE: 'strike', ACT_SWEEP: 'sweep', ACT_TILLER: 'tiller', ACT_POUR: 'pour', ACT_PLANT_HARVEST: 'reach', FISH_CAST: 'fish', FISH_REEL: 'fish' };
 // Rod angle (deg) per fishing state: a wrist-flick cast (-42 -> +32 -> +18), held at +16 with a breath sway while
@@ -2299,10 +2304,10 @@ const FOLK = {
   6: { shirts: ['#4a8472', '#4c8fa8', '#b5654a', '#e8e0d0', '#3c9a4a'], pants: ['#1e4e79', '#2a2a2a', '#5a5a5a'], hats: ['cap', 'none', 'none', 'none'] },
 };
 const HAIR = ['#2a1c14', '#5a3a22', '#8a6a3a', '#1a1210', '#a86a3a', '#c8c0b0'];
-export function folkShirtsFor(ch) {
-  const F = FOLK[ch] || FOLK[3];
+// `shirts` defaults to the era's pool; tests pass their own to check the protagonist filter (W3-S1-05).
+export function folkShirtsFor(ch, shirts = (FOLK[ch] || FOLK[3]).shirts) {
   const playerShirt = CHAPTERS[ch]?.look?.shirt || null;
-  const raw = F.shirts.filter((c) => !sameHueFamily(c, playerShirt));
+  const raw = shirts.filter((c) => !sameHueFamily(c, playerShirt));
   const pool = raw.length ? raw : ['#6a726e'];
   return pool.map((c) => muteColor(c, 0.14, 0.42));
 }

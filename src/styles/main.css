@@ -445,6 +445,7 @@ table.keys td { padding: 4px 6px; border-bottom: 1px solid rgba(0,0,0,.12); vert
   .dialog .panel { max-height: calc(100dvh - 16px - var(--safe-t) - var(--safe-b)); padding: 8px 12px; }
 }
 .ic-animal { object-fit: contain; }
+.ic-strip { display: inline-block; flex: none; background-repeat: no-repeat; background-position: 0 0; image-rendering: pixelated; } /* a livestock strip's standing cell at 1:1 (W3-S1-05) */
 .vmap-wrap { display: flex; justify-content: center; margin: 6px 0 8px; }
 canvas.vmap { width: 100%; max-width: 540px; height: auto; aspect-ratio: 60 / 44; display: block; border: 3px solid var(--ui-border); background: #3a5d34; }
 .px canvas.vmap { border-radius: 0; border-color: var(--ui-fg); }

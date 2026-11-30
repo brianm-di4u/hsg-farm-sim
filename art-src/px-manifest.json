@@ -68,9 +68,9 @@
     "bld-vicbath-free": {"in": [[[0,0],[162,0],[162,49],[0,49]]], "out": [[[40,0],[57,0],[57,20],[40,20]],[[80,44],[106,54],[54,54]]]}
   },
   "assets": {
-    "animal-cow": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1.55, "target_w": 50, "shipped_w": 52, "shipped_h": 33, "outline": "selout", "key_holes": false},
-    "animal-goat": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1.05, "target_w": 34, "shipped_w": 36, "shipped_h": 32, "outline": "selout", "key_holes": false},
-    "animal-hen": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 0.62, "target_w": 20, "shipped_w": 22, "shipped_h": 24, "outline": "selout", "key_holes": false},
+    "animal-cow": {"origin": "px-gen", "packer": "pack-px.py", "prompts": "art-src/px-prompts/batch-14.md", "frames": 2, "width_tiles": 1.55, "target_w": 50, "shipped_w": 112, "shipped_h": 34, "shipped_cell": [56, 34], "outline": "selout", "key_holes": false},
+    "animal-goat": {"origin": "px-gen", "packer": "pack-px.py", "prompts": "art-src/px-prompts/batch-14.md", "frames": 2, "width_tiles": 1.05, "target_w": 31, "shipped_w": 70, "shipped_h": 32, "shipped_cell": [35, 32], "outline": "selout", "key_holes": false},
+    "animal-hen": {"origin": "px-gen", "packer": "pack-px.py", "prompts": "art-src/px-prompts/batch-14.md", "frames": 2, "width_tiles": 0.62, "target_w": 20, "shipped_w": 46, "shipped_h": 24, "shipped_cell": [23, 24], "outline": "selout", "key_holes": false},
     "bin": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 1, "target_w": 32, "shipped_w": 34, "shipped_h": 32, "outline": "selout", "key_holes": true},
     "bld-barn": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 10, "target_w": 320, "shipped_w": 322, "shipped_h": 161, "outline": "selout", "key_holes": false, "snow_variant": true},
     "bld-brickstore": {"origin": "px-gen", "packer": "pack-px.py", "width_tiles": 5, "target_w": 160, "shipped_w": 162, "shipped_h": 127, "outline": "selout", "key_holes": false, "snow_variant": true},

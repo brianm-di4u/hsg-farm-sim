@@ -1,19 +1,34 @@
 {
  "32": {
   "animal-cow": {
+   "cell": [
+    56,
+    34
+   ],
+   "cells": 2,
    "file": "px/32/animal-cow.png",
-   "h": 33,
-   "w": 52
+   "h": 34,
+   "w": 112
   },
   "animal-goat": {
+   "cell": [
+    35,
+    32
+   ],
+   "cells": 2,
    "file": "px/32/animal-goat.png",
    "h": 32,
-   "w": 36
+   "w": 70
   },
   "animal-hen": {
+   "cell": [
+    23,
+    24
+   ],
+   "cells": 2,
    "file": "px/32/animal-hen.png",
    "h": 24,
-   "w": 22
+   "w": 46
   },
   "bin": {
    "file": "px/32/bin.png",
