@@ -1990,8 +1990,9 @@ function steamFor(gm, sx0, sy0, sx1, sy1, dt) {
     if (gm.world.special[k] === 'cold') continue;
     if (Math.random() < 0.09 * dt * rate) add(x + 0.2 + Math.random() * 0.6, y + 0.2, 0.2 + Math.random() * 0.14, 170, -0.013);
   }
+  // Bathhouse Row puffs too start up to 4 tiles east of the view, like the springs' (W4-S3-04)
   for (const b of gm.world.buildings) {
-    if (!ROW_BATHS.has(b.id) || b.x + b.w < sx0 || b.x > sx1 || b.y > sy1 || b.y + 1 < sy0 - 2) continue;
+    if (!ROW_BATHS.has(b.id) || b.x + b.w < sx0 || b.x > sx1 + 4 || b.y > sy1 || b.y + 1 < sy0 - 2) continue;
     if (Math.random() < 0.035 * dt * rate) add(b.x + b.w * (0.35 + Math.random() * 0.3), b.y + 0.6, 0.22 + Math.random() * 0.15, 120, -0.012);
   }
   // Chimney smoke from homes and shops on cool mornings and evenings: grey, slower and fewer than the steam, rising

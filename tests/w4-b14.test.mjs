@@ -4,6 +4,7 @@
 //   under reduced motion, none in clear weather.
 // Gifts: a Loved gift that doesn't raise a heart level lifts a compact burst of 2 pixel hearts (1 under reduced motion)
 //   on the action tier; a heart level-up keeps its 5-heart Tier-3 burst instead. Friendship values are unchanged.
+// Steam: the springs already spawn up to sx1 + 4 (19aa60d, locked by w4-b08); Bathhouse Row's puffs now do too.
 // Every check is deterministic: a fixed run seed, a paused game and a pinned anim clock (act('clock', ms)); the
 // splash spots come from noise() of the clock, not Math.random, and only the splash pool is counted (ruling 9).
 // Nothing waits on time (ruling 13).
@@ -137,6 +138,43 @@ export const tests = [
       const shown = await t.page.evaluate(() => window.__vovScene.R.particles.filter((p) => p.heart).length);
       t.equal(shown, 2, 'both gift hearts are still up after 12 ticks');
       await t.shot('w4b14-gift-hearts', { wait: false });
+    },
+  },
+  {
+    name: 'W4-S3-04 Bathhouse Row steam spawns up to 4 tiles east of the view, like the springs (sx1 + 4)',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 2, { at: 'farmDoor', time: 660, weather: 'clear' });
+      await waitArt(t);
+      // Ch 2 Bathhouse Row: bath1 x 26, bath2 x 31, bath3 x 39, bath4 x 44 (5 wide, y 8). One synchronous render with
+      // every spawn roll passing (Math.random pinned, then restored at once); only the row-bath puffs are counted.
+      const fire = (sx1Want) => t.page.evaluate((want) => {
+        const sc = window.__vovScene, R = sc.R, gm = window.__vovApp.gm, S = gm.S;
+        const vw = R.cssW / R.ts;
+        let sx1 = null;
+        for (let tx = Math.floor(want - vw / 2) - 3; tx <= Math.floor(want - vw / 2) + 3 && sx1 !== want; tx++) {
+          window.__game.act('teleport', tx, 12, 'right');
+          sx1 = Math.ceil(R.cam.x + R.cssW / R.ts);
+        }
+        const baths = gm.world.buildings.filter((b) => /^bath[1-4]$/.test(b.id));
+        const rnd = Math.random;
+        sc.clearFx();
+        Math.random = () => 0.001;
+        try { window.__game.step(0); } finally { Math.random = rnd; }
+        const puffs = R.particles.filter((p) => p.steam && !p.smoke);
+        const out = baths.map((b) => ({ id: b.id, x: b.x, d: b.x - sx1, steam: puffs.some((p) => Math.abs(p.x - (b.x + b.w * 0.3503)) < 0.05 && Math.abs(p.y - (b.y + 0.6)) < 0.05) }));
+        sc.clearFx();
+        return { sx1, out };
+      }, sx1Want);
+      let r = await fire(35);
+      t.equal(r.sx1, 35, 'the view ends at x 35');
+      const by = (id) => r.out.find((b) => b.id === id);
+      t.expect(by('bath2').steam, `a bath in view steams (control) ${JSON.stringify(by('bath2'))}`);
+      t.expect(by('bath3').d === 4 && by('bath3').steam, `a bath 4 tiles east of the view steams ${JSON.stringify(by('bath3'))}`);
+      t.expect(by('bath4').d === 9 && !by('bath4').steam, `a bath 9 tiles east does not ${JSON.stringify(by('bath4'))}`);
+      r = await fire(34);
+      t.equal(r.sx1, 34, 'the view ends at x 34');
+      t.expect(by('bath3').d === 5 && !by('bath3').steam, `a bath 5 tiles east does not steam ${JSON.stringify(by('bath3'))}`);
     },
   },
 ];
