@@ -903,15 +903,33 @@ export const NOOK_PLAQUES = {
   } : null),
   lakeOverlook: (ch) => {
     if (ch < 4) return null;
-    const facts = ch >= 6 ? ['f-carpenter-dam', 'f-7200', 'f-garvan-210'] : ['f-carpenter-dam', 'f-7200'];
+    // W6-S3-10: Ch 5 reads its own era here (research/history-timeline.md: Blakely Mountain Dam, 1948-1953, flooded
+    // farm communities to make Lake Ouachita), as Ch 4 (the new reservoir) and Ch 6 (the gardens) already did.
+    const facts = ch >= 6 ? ['f-carpenter-dam', 'f-7200', 'f-garvan-210'] : ch === 5 ? ['f-carpenter-dam', 'f-7200', 'f-blakely'] : ['f-carpenter-dam', 'f-7200'];
     return {
       title: 'Lake Hamilton Overlook',
       note: ch >= 6
         ? 'Shoreline docks, public parks, and woodland gardens now ring the reservoir.'
-        : 'Backwater from the Ouachita dams turned the south bottoms into a wide reservoir.',
+        : ch === 5
+          ? 'A dam on the Ouachita made this reservoir, and the newer Blakely Mountain Dam has flooded whole farm communities to make Lake Ouachita.'
+          : 'Backwater from the Ouachita dams turned the south bottoms into a wide reservoir.',
       facts,
     };
   },
+  // W6-S3-10: an era nook of its own for the chapters that had none, on the signpost prop off the main street.
+  // Ch 1, the Gulpha Creek east bank (research/history-timeline.md: the party camped at Calfait (Gulpha) Creek on
+  // Dec. 7, 1804, and Dunbar and Hunter walked to the springs the next day).
+  creekCamp: (ch) => (ch === 1 ? {
+    title: 'Calfait Creek Bank',
+    note: 'In December 1804 the Dunbar–Hunter party, sent by President Jefferson, camped on this creek and walked up to the springs.',
+    facts: ['f-calfait', 'f-jefferson'],
+  } : null),
+  // Ch 2, the ridge trail (research/history-timeline.md: whetstone mining began as early as 1818 in the region).
+  whetstoneLedge: (ch) => (ch === 2 ? {
+    title: 'Whetstone Ledge',
+    note: 'Diggers have cut whetstones from the white novaculite of these hills since as early as 1818.',
+    facts: ['f-whetstone-1818', 'f-razor-stone'],
+  } : null),
   upperVent: (ch) => ({
     title: 'East Upper Thermal Vent',
     note: 'Steaming mineral water seeps out of the tufa high on the hillside.',

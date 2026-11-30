@@ -930,6 +930,8 @@ function almanacAtlas() {
       ['lakeOverlook', 'Lake Hamilton Overlook'],
       ['upperVent', 'East Upper Thermal Vent'],
       ['mapleOak', 'North Ridge · Maple-Leaf Oak clearing'],
+      ['creekCamp', 'Gulpha Creek east bank · Calfait Creek marker'],
+      ['whetstoneLedge', 'Ridge Trail · Whetstone Ledge marker'],
     ]) {
       const np = D.nookPlaque(ch, nk);
       if (np) for (const id of np.facts) put(id, ch, 1, label);

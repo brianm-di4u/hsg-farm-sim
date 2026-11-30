@@ -9,6 +9,13 @@
 //   (CD-WF6-06): before it the row says "Loves: say hello to find out", and the first greeting's dialogue names them
 //   ("Noted under People"). A save from before the `met` flag counts a neighbour already talked to, gifted or
 //   befriended as met, so nobody an older save already knows loses their Loves line.
+// W6-S3-10 (2/2): every chapter has at least two inspectable nooks off the main street, and at least one of them is
+//   that era's own (its marker text is shown in no other chapter): Ch 1 Calfait Creek Bank on the Gulpha Creek east
+//   bank, Ch 2 Whetstone Ledge on the ridge trail, Ch 3 the ballfield, Ch 4-6 the Lake Hamilton Overlook, whose
+//   Ch 5 text now tells of Lake Ouachita. Nooks are the existing signpost prop. Each is reached on foot from the farm
+//   door through the game's own collision for six seeds (the wave-2 Maple-Leaf Oak clearing was walled in by the
+//   seeded ridge forest on 11 of 24 chapter-seeds before its row-4 lane), its prompt names it, and reading it opens
+//   the marker with its sourced facts (fact years never after the chapter's year).
 // Nothing here is random (the chapter is seeded) and every wait is on state, never on time (rulings 9 and 13).
 import { chapter, click } from './helpers.mjs';
 import * as D from '../src/js/sim/data.js';
@@ -184,6 +191,89 @@ export const tests = [
       await t.game('act', 'closeAll');
       t.expect((await t.game('act', 'talk', 'margaux')).loves, 'greeting Margaux for the first time names her Loves');
       await t.game('act', 'closeAll');
+    },
+  },
+  {
+    name: 'W6-S3-10 every chapter has an era nook of its own off the main street, reached from the farm door, read in place',
+    async run(t) {
+      const FACTS = await t.page.evaluate(() => Object.fromEntries(FACTS.facts.map((f) => [f.id, f.year])));
+      const textOf = (ch, k) => { const n = D.nookPlaque(ch, k); return n && `${n.title}|${n.note}`; };
+      const seen = {};
+      for (let ch = 1; ch <= 6; ch++) {
+        for (const k of Object.keys(D.NOOK_PLAQUES)) { const x = textOf(ch, k); if (x) (seen[x] = seen[x] || new Set()).add(ch); }
+      }
+      // The nooks a chapter's world places (signs with a nook plaque, the cold spring and the upper vent).
+      const NEW = { 1: 'creekCamp', 2: 'whetstoneLedge', 5: 'lakeOverlook' };
+      for (let ch = 1; ch <= 6; ch++) {
+        let era = 0, offStreet = 0;
+        for (const seed of [3, 7, 11, 19, 23, 42]) {
+          await chapter(t, ch, { seed, at: 'farmDoor', time: 600 });
+          await t.game('act', 'closeAll');
+          const w = await t.page.evaluate(() => {
+            // The game's own collision (act('blocked')), with the per-call redraw held off while the flood runs.
+            const app = window.__vovApp, gm = app.gm, { W, H, g } = gm.world, scn = app.ui.scene;
+            const memo = new Map(), blk = (x, y) => { const k = x + ',' + y; if (!memo.has(k)) memo.set(k, window.__game.act('blocked', x, y)); return memo.get(k); };
+            app.ui.scene = 'probe';
+            const flood = (wall) => {
+              const d = gm.world.places.farmDoor, seen = new Uint8Array(W * H), q = [d.y * W + d.x];
+              seen[q[0]] = 1;
+              while (q.length) {
+                const i = q.pop(), x = i % W, y = (i - x) / W;
+                for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+                  if (ny < 1 || nx < 0 || nx >= W || ny >= H || seen[ny * W + nx] || wall(nx, ny)) continue;
+                  seen[ny * W + nx] = 1; q.push(ny * W + nx);
+                }
+              }
+              return seen;
+            };
+            const seen = flood(blk);
+            app.ui.scene = scn;
+            // Nearest main-street tile (STREET 3, PLAZA 14) to each sign.
+            const street = [];
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y * W + x] === 3 || g[y * W + x] === 14) street.push([x, y]);
+            return gm.world.fixed.filter((f) => f.t === 'sign').map((f) => ({
+              k: f.k, x: f.x, y: f.y,
+              reach: [[0, 1, 'up'], [0, -1, 'down'], [1, 0, 'left'], [-1, 0, 'right']].filter(([dx, dy]) => seen[(f.y + dy) * W + f.x + dx]).map(([dx, dy, face]) => [f.x + dx, f.y + dy, face]),
+              street: street.length ? Math.min(...street.map(([x, y]) => Math.max(Math.abs(x - f.x), Math.abs(y - f.y)))) : 99,
+            }));
+          });
+          const nooks = w.filter((f) => D.nookPlaque(ch, f.k));
+          // Every nook is reached on foot, the ridge-forest Maple-Leaf Oak clearing included (its row-4 lane).
+          for (const f of nooks) t.expect(f.reach.length > 0, `Ch ${ch} seed ${seed}: ${f.k} at (${f.x},${f.y}) is reached on foot from the farm door`);
+          if (seed !== 3) continue;
+          const all = nooks.map((f) => f.k).concat(D.nookPlaque(ch, 'coldspring') ? ['coldspring'] : [], ['upperVent']);
+          offStreet = nooks.filter((f) => f.street >= 3).length + (D.nookPlaque(ch, 'coldspring') ? 1 : 0);
+          const own = all.filter((k) => seen[textOf(ch, k)].size === 1);
+          era = own.length;
+          t.log(`Ch ${ch}: nooks ${all.join(', ')}; era-own ${own.join(', ')}; street distance ${nooks.map((f) => `${f.k} ${f.street}`).join(', ')}`);
+          for (const k of all) for (const id of D.nookPlaque(ch, k).facts) t.expect(FACTS[id] <= D.CHAPTERS[ch].year, `Ch ${ch} ${k}: ${id} (${FACTS[id]}) is not after ${D.CHAPTERS[ch].year}`);
+          // Read the era nooks this batch added or changed, in place.
+          if (NEW[ch]) {
+            const f = nooks.find((n) => n.k === NEW[ch]);
+            t.expect(f && f.street >= 3, `Ch ${ch}: ${NEW[ch]} stands off the main street (${f && f.street} tiles)`);
+            const [x, y, face] = f.reach[0];
+            await t.game('act', 'teleport', x, y, face);
+            const np = D.nookPlaque(ch, NEW[ch]);
+            const desc = await t.game('act', 'describe');
+            t.expect(String(desc).includes(`Read marker: ${np.title}`), `Ch ${ch}: the prompt names ${np.title} (${desc})`);
+            await t.game('step', 2);
+            await t.shot(`w4-b20-nook-ch${ch}-world`);
+            await t.game('act', 'interact');
+            const s = await t.state();
+            t.equal(s.modal, 'sign', `Ch ${ch}: ${np.title} opens its marker`);
+            const txt = await t.page.textContent('#screen');
+            t.expect(txt.includes(np.title) && txt.includes(np.note) && txt.includes(`Valley Landmark · Chapter ${ch} (${D.CHAPTERS[ch].year})`), `Ch ${ch}: the marker shows its title, note and era`);
+            t.equal((txt.match(/Source:/g) || []).length, np.facts.length, `Ch ${ch}: every fact on the marker names its source`);
+            t.expect(!/runs[\\/]|research[\\/]|\.md\b|\.json\b/.test(txt), `Ch ${ch}: no repo path reaches the marker`);
+            t.expect(np.facts.every((id) => s.almanacIds.includes(id)), `Ch ${ch}: reading it logs ${np.facts.join(', ')} in the Almanac`);
+            await t.checkLayout();
+            await t.shot(`w4-b20-nook-ch${ch}-marker`);
+            await t.game('act', 'closeAll');
+          }
+        }
+        t.expect(era >= 1, `Ch ${ch}: at least one nook is this era's own (${era})`);
+        t.expect(offStreet >= 2, `Ch ${ch}: at least two inspectable nooks stand off the main street (${offStreet})`);
+      }
     },
   },
 ];

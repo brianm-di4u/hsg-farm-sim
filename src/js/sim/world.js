@@ -199,6 +199,12 @@ export function buildWorld(seed, ch, opts = {}) {
   }
   if (ch === 3) fixed.push({ x: 44, y: 33, t: 'sign', k: 'ballfield' });
   if (ch >= 4) fixed.push({ x: 32, y: 33, t: 'sign', k: 'lakeOverlook' });
+  // W6-S3-10: era nooks off the main street: Ch 1 on the Gulpha Creek east bank, Ch 2 just south of the ridge trail, in view of the Row.
+  // `late`: kept out of the seeded nature pass (its tiles are cleared after it), so every other tree and rock lands
+  // where the same seed put it before. The creek sign stays off the x=24 forage bank (y 7-31), so the daily forage
+  // draw is unchanged too (tools/balance.mjs 6 stays at 97.8 days, Ch 6 19).
+  if (ch === 1) fixed.push({ x: 25, y: 34, t: 'sign', k: 'creekCamp', late: true });
+  if (ch === 2) fixed.push({ x: 39, y: 6, t: 'sign', k: 'whetstoneLedge', late: true });
   // Invariant: every fixed signpost sits on dry, unblocked ground outside buildings.
   for (const f of fixed) {
     if (f.t !== 'sign') continue;
@@ -244,6 +250,7 @@ export function naturalObjects(world, seed, ch, keepFarm) {
   const occupied = new Set();
   for (const b of world.buildings) for (let y = b.y - 1; y <= b.y + b.h; y++) for (let x = b.x - 1; x <= b.x + b.w; x++) occupied.add(x + ',' + y);
   for (const f of world.fixed) {
+    if (f.late) continue;
     occupied.add(f.x + ',' + f.y);
     if (f.t === 'sign') occupied.add(f.x + ',' + (f.y + 1));
   }
@@ -297,5 +304,8 @@ export function naturalObjects(world, seed, ch, keepFarm) {
   if (ch >= 2) for (let y = 3; y <= 6; y++) for (let x = 7; x <= 10; x++) delete objs[x + ',' + y];
   // No tree or rock beside a signpost, so a sign never closes off ground (W3-B17); lifted after the seeded pass.
   for (const f of world.fixed) if (f.t === 'sign') for (let y = f.y - 1; y <= f.y + 1; y++) for (let x = f.x - 1; x <= f.x + 1; x++) delete objs[x + ',' + y];
+  // W6-S3-10: a walkable lane along row 4 from the west path's end (8,4) to the Maple-Leaf Oak clearing, which the
+  // seeded ridge forest otherwise walled in on about half of all seeds; lifted after the seeded pass.
+  for (let x = 9; x <= 14; x++) delete objs[x + ',4'];
   return objs;
 }
