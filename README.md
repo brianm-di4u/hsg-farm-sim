@@ -66,6 +66,10 @@ python -I tools/pack-px.py --tile 32 --only vista-1   # safely repacks one paint
   only cells of the derived `rock-v`, `bush-v` and `bush-v-snow` strips. Their packed PNGs live in `art-src/px-parents/`
   (committed, not shipped; records under `strip_parents` in `art-src/px-manifest.json`), and `pack-px.py` reads them
   there when it rebuilds the strips (`--derived`).
+- **Tree and cabin variety (W6-S4-06):** `--derived` also builds the tree strips `tree-oak-{sp,su,fa,wi}-v`,
+  `tree-oak-wi-snow-v`, `tree-pine-v` and `tree-pine-snow-v` (the approved sprite first, then `REMAPS` recolours of it:
+  other greens or autumn colours, grey bark; same silhouette and size) and `bld-hut-b`, the weathered remap of the Ch 1
+  cabin that Ezra's home wears beside hut2's. `painted.treeSprite` draws cell `(2x + y) % cells` per tile.
 - **Snow-day buildings (Owner Decision 150):** every `bld-*` sprite has a roof outline under `roof_outlines` in
   `art-src/px-manifest.json` ("in" polygons minus "out" polygons for chimneys, gable faces, dormer fronts, towers and
   signs; the `-b`/`-c` remaps use their parent's). `python -I tools/pack-px.py --snow [--only <names>]` rewrites the
