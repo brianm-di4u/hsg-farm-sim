@@ -166,7 +166,9 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   and season overrides. When the clock passes a point, the NPC paths there (BFS on walkable tiles, cached
   per start/goal pair, 3 tiles/s). People who share a place stand side by side (a fixed offset per cast
   member). Most NPCs return indoors after 22:00, while late-evening schedules (such as Chapter 4 Sal
-  Romano's 19:00–01:00 club shift) remain active and visible until their scheduled home time.
+  Romano's 19:00–01:00 club shift) remain active and visible until their scheduled home time. A person
+  standing idle within 2.2 tiles of the player is drawn turned toward them, and turns back when the player
+  leaves; this is drawing only, so schedules, paths and the save never change.
 - **Friendship:** 0–100 points, shown as 5 hearts (20 each). Talking once a day +3; a gift once a day:
   loved +12, liked +6, neutral +2, disliked −4; finishing that NPC's quest +15. Hearts unlock voiced
   dialogue lines and one lightweight, non-compounding 3-heart favor per neighbor (a bounded 10% shop/soak

@@ -282,7 +282,7 @@ export function settle() { R.fxQueue = []; R.useT = -1e9; R.feel = []; }
 export function clearRenderCaches() { pxLights.clear(); pxEllipses.clear(); tintSils.clear(); }
 // Test hook: the bounded caches themselves (art, lights, ellipses), for their sizes and caps.
 export const renderCaches = () => ({ art: artCache, lights: pxLights, ellipses: pxEllipses });
-export function clearFx() { for (const p of R.particles.splice(0)) if (p.tier) FREE.push(p); LIVE.fill(0); R.pops.length = 0; settle(); R.lastT = R.biteAt = null; R.petAt = -1e9; R.gait = {}; }
+export function clearFx() { for (const p of R.particles.splice(0)) if (p.tier) FREE.push(p); LIVE.fill(0); R.pops.length = 0; settle(); R.lastT = R.biteAt = null; R.petAt = -1e9; R.gait = {}; R.sweatK = R.lastSweat = null; }
 // ---------- the particle pool (W4-S3-03, CD-WF4-04) ----------
 // 160 slots made once: 96 Tier-1 ambient (steam, smoke, mist), 48 Tier-2 action, 16 Tier-3 climax. R.particles lists
 // the live ones; a dead one is swap-removed and its slot goes back to the free list, so no frame allocates or filters.
@@ -594,7 +594,9 @@ export function draw(gm, ui) {
     const g = R.gait[id] || (R.gait[id] = { mv: false, f: n.face, at: -1e9 });
     if (g.mv && !n.moving) g.at = now;
     g.mv = n.moving; if (n.moving) g.f = n.face;
-    g.face = !R.reduced && now >= g.at && now - g.at < 180 ? g.f : n.face || 'down';
+    const settling = !R.reduced && now >= g.at && now - g.at < 180;
+    const look = lookFace(g, n, pl, now, !settling);
+    g.face = settling ? g.f : look || n.face || 'down';
     if (n.hidden || !inView(Math.floor(n.x), Math.floor(n.y))) continue;
     const p = PEOPLE[id], [step, breath] = gaitOf(id), face = R.gait[id].face;
     list.push({ y: n.y, sh: [n.x, n.y, 0.3], d: () => {
@@ -623,6 +625,12 @@ export function draw(gm, ui) {
     // W4-S1-03: the chapter's steward sets the stride and the breath; a tired walk is 0.7x the cadence.
     const G = GAIT[S.ch] || GAIT[1];
     let frame = pl.moving && !R.reduced ? walkFrame(pl.walk * TICK_MS / G[0] / (A.st === 'FATIGUED_WALK' ? 10 / 7 : 1)) : idleFrame(0, G[1]);
+    // W4-S1-14: a tired walk sheds a sweat bead from the brow every 90 ticks of the anim clock (none under reduced motion).
+    if (A.st === 'FATIGUED_WALK' && !R.reduced && Math.floor(A.tick / 90) !== R.sweatK) {
+      R.sweatK = Math.floor(A.tick / 90);
+      const sx = pl.x + (pl.face === 'left' ? -0.26 : 0.26), sy = pl.y - 1.08;
+      if (spawn(1, { x: sx, y: sy, vx: (pl.face === 'left' ? -1 : 1) * 0.008, vy: -0.012, life: 26, col: '#bfe4fa', s: 0.05, drop: true, round: true, ground: pl.y - 0.15 })) R.lastSweat = { tick: A.tick, x: sx, y: sy };
+    }
     if (!pxPeople) { if (acting || fishing) frame = since < 110 && prof === 'strike' ? 'use0' : 'use1'; }
     else if (fishing) frame = A.st === 'FISH_WAIT' || (A.st === 'FISH_CAST' && rest === 2) ? 'use4' : A.st === 'FISH_BITE' ? 'use3' : ['use2', 'use3', 'use4'][A.st === 'FISH_REEL' ? [1, 0, 2][rest] : rest];
     else if (acting) frame = prof === 'strike' ? (uf < 5 ? 'use' + uf : frame)
@@ -927,6 +935,25 @@ function drawBuildingCues(ctx, b, sp, u, S, cls, open) {
 // W4-S1-03 (WF-4 contract §1): each chapter's steward walks and breathes at their own pace, [ms per frame of the
 // 4-frame stride, ms per idle breath]: Ada grounded, Caleb sturdy, Nora brisk, Ray wiry, June lively, Sam relaxed.
 const GAIT = [, [145, 720], [155, 760], [135, 660], [130, 620], [125, 600], [130, 650]];
+// W4-S1-14 / W4-S2-05 proximity look-at (G06-P05), render only: n.face, the paths and the save never change. A person
+// standing idle within 2.2 tiles of the steward turns to face them and turns back when the steward leaves; a half turn
+// passes through the side facing the steward for 100 ms, so it never snaps front to back. The axis only changes
+// when the other one leads by 0.2 tile, so a diagonal approach doesn't flicker.
+const LOOK_R = 2.2, OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
+function lookFace(g, n, pl, now, free) {
+  if (!free || n.moving) { g.to = n.face || 'down'; g.look = null; return null; }
+  let want = null;
+  if (!R.noLookAt && !n.hidden && Math.hypot(pl.x - n.x, pl.y - n.y) <= LOOK_R) {
+    const dx = pl.x - n.x, dy = pl.y - n.y, ax = Math.abs(dx), ay = Math.abs(dy), side = g.look === 'left' || g.look === 'right';
+    want = (g.look ? (side ? ay > ax + 0.2 : ax <= ay + 0.2) : ay >= ax) ? (dy > 0 ? 'down' : 'up') : (dx > 0 ? 'right' : 'left');
+  }
+  const shown = want || n.face || 'down';
+  if (shown !== g.to) { g.from = g.to || n.face || 'down'; g.to = shown; g.turnAt = now; }
+  g.look = want;
+  // the in-between side looks toward the steward (it is the side they stand on, or were standing on)
+  if (!R.reduced && OPP[g.from] === g.to && now >= g.turnAt && now - g.turnAt < 100) return pl.x >= n.x ? 'right' : 'left';
+  return want;
+}
 // Named people get one of three gaits, fixed by name: steady, brisk, stately.
 const NPC_GAIT = [[140, 700], [125, 620], [160, 820]];
 const HOP = [1, 2, 3, 3, 2, 1], STEP_MS = { cow: 380, goat: 240, hen: 160 }, IDLE_MS = { cow: 2600, goat: 1900, hen: 1300 };
