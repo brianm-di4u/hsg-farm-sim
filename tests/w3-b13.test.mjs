@@ -15,6 +15,11 @@ const css = (t, sel, props, pseudo = null) => t.page.evaluate(([sel, props, pseu
   return Object.fromEntries(props.map((p) => [p, cs[p]]));
 }, [sel, props, pseudo]);
 const root = (t) => t.page.evaluate(() => ({ rm: document.documentElement.classList.contains('rm'), full: document.documentElement.classList.contains('motion-full') }));
+// W4-R13-01: wait until sel's own CSS transitions and finite animations have ended (state, not a fixed time; ruling 13).
+const settled = (t, sel) => t.page.waitForFunction((sel) => {
+  const el = document.querySelector(sel);
+  return !!el && el.getAnimations().every((a) => a.playState !== 'running' || a.effect.getComputedTiming().iterations === Infinity);
+}, sel, { timeout: 3000 });
 
 export const tests = [
   {
@@ -85,14 +90,15 @@ export const tests = [
       await chapter(t, 1);
       // A mouse press on a Settings tab drops it 2 px at once and inverts its bevel; letting go springs it back.
       await t.game('scene', 'settings');
-      await t.page.waitForTimeout(200);
+      t.expect(await t.waitForStable(), 'Settings has settled in'); // the game's isIdle(): the 130 ms open settle is over
       const sel = '#screen [data-act="motion"][data-arg="reduced"]';
       const look = () => css(t, sel, ['translate', 'boxShadow', 'filter']);
       const b = await t.page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
       await t.page.mouse.move(b[0], b[1]);
-      await t.page.waitForTimeout(120);
-      const hover = await look();
       const canHover = await t.page.evaluate(() => matchMedia('(hover: hover)').matches);
+      if (canHover) await t.page.waitForFunction((s) => document.querySelector(s).matches(':hover'), sel, { timeout: 3000 });
+      await settled(t, sel); // the hover tween has run its course
+      const hover = await look();
       if (canHover) t.equal(hover.filter, 'brightness(1.08)', 'a desktop hover brightens the control');
       await t.page.mouse.down();
       const down = await look();
@@ -100,7 +106,7 @@ export const tests = [
       t.expect(down.boxShadow !== hover.boxShadow && /inset/.test(down.boxShadow), `pressed: the bevel inverts (${hover.boxShadow} -> ${down.boxShadow})`);
       await t.page.mouse.move(2, 2);
       await t.page.mouse.up();
-      await t.page.waitForTimeout(150);
+      await settled(t, sel); // the release tween has run its course
       t.expect(['none', '0px', '0px 0px'].includes((await look()).translate), 'released: back to rest');
       await t.game('act', 'closeAll');
       // A refusal inside a screen (ui_refuse) nudges the focused control 2 px each way on whole pixels.

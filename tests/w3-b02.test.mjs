@@ -349,7 +349,8 @@ export const tests = [
       }, dx);
       const sweep = await walk(18); // entering the ring and walking at once: a sweep
       await walk(-18);
-      await t.page.waitForTimeout(120); // resting 80 ms+ in the ring
+      // resting 80 ms+ in the ring: wait for the game's own rest test (main.js reads pad.fineAt the same way)
+      await t.page.waitForFunction(() => { const p = window.__vovApp.pad; return p.fineAt != null && performance.now() - p.fineAt >= 80; }, null, { timeout: 3000 });
       const fine = await walk();
       const full = await walk(40);
       const speed = await t.page.evaluate(() => { document.getElementById('pad').dispatchEvent(new PointerEvent('pointerup', { pointerId: 3, bubbles: true })); return { pad: [window.__vovApp.pad.x, window.__vovApp.pad.y] }; });

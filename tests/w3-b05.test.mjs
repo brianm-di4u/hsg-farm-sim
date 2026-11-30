@@ -11,8 +11,9 @@ const backdropPoint = (t) => t.page.evaluate(() => {
   return p.left - s.left > 12 ? { x: s.left + 6, y: (p.top + p.bottom) / 2 } : { x: (p.left + p.right) / 2, y: p.bottom + 6 < s.bottom ? p.bottom + 6 : s.top + 4 };
 });
 const modal = async (t) => (await t.state()).modal;
-// Click a control inside the open screen (the HUD has its own Journal buttons under the scrim).
-const sclick = async (t, act, arg) => { await t.page.click(`#screen [data-act="${act}"][data-arg="${arg}"]`); await t.page.waitForTimeout(30); };
+// Click a control inside the open screen (the HUD has its own Journal buttons under the scrim), then wait until the
+// screen it opened has settled (the game's isIdle() hook: its 130 ms open settle is over), not for a fixed time.
+const sclick = async (t, act, arg) => { await t.page.click(`#screen [data-act="${act}"][data-arg="${arg}"]`); t.expect(await t.waitForStable(), `the screen opened by ${act} ${arg} settles`); };
 
 export const tests = [
   {
@@ -142,7 +143,7 @@ export const tests = [
       await t.page.keyboard.down('Space');
       await t.page.keyboard.down('Space');
       await t.page.keyboard.up('Space');
-      await t.page.waitForTimeout(30);
+      t.expect(await t.waitForStable(), 'the bin screen settles'); // two game frames, then isIdle()
       s = await t.state();
       t.equal(s.bin.length, 0, 'auto-repeat of a held Space ships nothing');
       await t.game('act', 'closeAll');

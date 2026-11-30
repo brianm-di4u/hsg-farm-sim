@@ -131,13 +131,21 @@ export const tests = [
       await t.game('step', 1);
       await spend(t, 30);
       await t.game('step', 1);
-      const c = await t.page.evaluate(() => { const e = document.querySelector('.m-chip'); return e && { text: e.textContent, anim: getComputedStyle(e).animationName, op: getComputedStyle(e).opacity }; });
+      // W4-R13-01: the chip's life is read on the page clock (seen now, removed later), not sampled after a fixed wait.
+      const c = await t.page.evaluate(() => {
+        const e = document.querySelector('.m-chip');
+        if (!e) return null;
+        window.__chip = { seen: performance.now(), gone: null };
+        new MutationObserver((rs, o) => { if (!e.isConnected) { window.__chip.gone = performance.now(); o.disconnect(); } }).observe(e.parentNode, { childList: true });
+        return { text: e.textContent, anim: getComputedStyle(e).animationName, op: getComputedStyle(e).opacity };
+      });
       t.expect(c && c.text === '(+$30)' && c.anim === 'none' && c.op === '1', `a still (+$30) chip (${JSON.stringify(c)})`);
-      await t.page.waitForTimeout(80);
+      // A roll would run on animation frames and hold the game's isIdle() hook until it ends; wait for that state.
+      t.expect(await t.waitForStable(), 'the HUD is idle');
       t.equal(await t.page.evaluate(() => [...new Set(window.__mLog)]), ['$130'], 'the balance changes at once, with no roll');
-      await t.page.waitForTimeout(500);
-      t.expect(!!(await t.page.$('.m-chip')), 'the still chip stays past 650 ms');
       await chipGone(t);
+      const life = await t.page.evaluate(() => window.__chip.gone - window.__chip.seen);
+      t.expect(life > 650, `the still chip stays past 650 ms (${Math.round(life)} ms from first seen to gone)`);
       await t.page.evaluate(() => { window.__vovApp.gm.S.energy = 10; });
       await t.game('step', 1);
       const low = await css(t, '.h-energy.low .bar', ['animationName', 'outlineStyle']);
@@ -252,7 +260,7 @@ export const tests = [
         return [...s.querySelectorAll('.cer > :not(.row)')].map((x) => getComputedStyle(x).animationName);
       });
       t.expect(r.every((x) => x === 'none'), `rows appear at once (${r.join()})`);
-      await t.page.waitForTimeout(400);
+      t.expect(await t.waitForStable(), 'the summary is idle'); // a roll would hold the game's isIdle() hook until it ends
       t.equal(await t.page.evaluate(() => window.__eLog), [], 'Earned does not roll');
       await t.game('act', 'closeAll');
       await motion(t, 'auto');
