@@ -466,18 +466,22 @@ export function helpScreen() {
     <h3>Controls</h3>
     <table class="keys">
       <tr><td>Move</td><td>${kb('up')} ${kb('left')} ${kb('down')} ${kb('right')} · touch pad · tap a tile to walk there</td></tr>
-      <tr><td>Use tool / item</td><td>${kb('use')} · <b>A</b> button · click or tap a tile next to you</td></tr>
+      <tr><td>Use tool / item</td><td>${kb('use')} · <b>A</b> button · click or tap a tile next to you · hold to keep working (hoe, water, chop, plant, harvest)</td></tr>
       <tr><td>Talk / interact</td><td>${kb('talk')} · <b>B</b> button</td></tr>
       <tr><td>Hotbar</td><td><span class="kbd">1</span>–<span class="kbd">8</span>, ${kb('prev')} ${kb('next')}, mouse wheel, tap a slot</td></tr>
       <tr><td>Eat selected</td><td>${kb('eat')}</td></tr>
       <tr><td>Pack · Journal · Menu</td><td>${kb('inv')} · ${kb('journal')} · ${kb('pause')}</td></tr>
-      <tr><td>Mute sound</td><td>${kb('mute')} · Menu → Mute sound</td></tr>
+      <tr><td>Mute sound</td><td>${kb('mute')} · Menu → Mute sound · Settings → Sound</td></tr>
+      <tr><td>In menus</td><td><span class="kbd">Esc</span> closes · <span class="kbd">Tab</span> moves between buttons · <span class="kbd">←</span> <span class="kbd">→</span> switch tabs</td></tr>
+      <tr><td>Skip the era wipe</td><td><span class="kbd">Space</span> · <span class="kbd">Enter</span> · click or tap</td></tr>
     </table>
     <h3>How to farm</h3>
-    <p>Hoe the soil in your field, plant seeds that grow in the current season, and water them with the jug every day (rain does it for you). Ripe crops wear a ring badge. Put what you want to sell in the shipping bin by your house: it is paid overnight. Sleep to end the day; staying up past 2:00 costs money.</p>
+    <p>Hoe the soil in your field, plant seeds that grow in the current season, and water them with the jug every day (rain does it for you). Ripe crops wear a ring badge. Sleep to end the day; staying up past 2:00 costs money.</p>
     <p>Energy drops as you work. Eat food, soak in a hot pool once a day, or sleep. A whetstone made from ridge novaculite makes your tools cheaper to use.</p>
+    <h3>Selling and storing</h3>
+    <p>The shipping bin by your house pays overnight. <b>Ship</b> sends a whole stack and <b>Ship 1</b> sends one. <b>Ship produce</b> sends your crops, fish and forage, but keeps what an open delivery quest needs while <b>Keep delivery-quest items</b> is on. In a chest, click a stack to move it all; Shift+Click, or turn on <b>Move 1</b>, to move one.</p>
     <h3>Eras</h3>
-    <p>Each chapter has five goals. When they are done, go to bed and choose <b>Sleep and turn the era</b>. A history card closes the chapter, the valley redraws in the next era, and the next generation of the Vale family takes over the farm. You can stay in a chapter as long as you like.</p>
+    <p>Each chapter has five goals. When they are done, go to bed and choose <b>Sleep and turn the era</b> (in Chapter 6, <b>Sleep and finish the story</b>). A history card closes the chapter, the valley redraws in the next era, and the next generation of the Vale family takes over the farm. You can stay in a chapter as long as you like.</p>
     <h3>What is real</h3>
     <p>History cards and lines marked with a source are real and cite where they come from. <span class="tag">Legend</span> marks stories that historians say are not true. The Vale family, every neighbor, all prices, crop times and recipes are <b>game content</b>, invented for play.</p>
   </div>`);
@@ -503,7 +507,7 @@ export function pauseScreen(canSave, saveNotice = '', isReplay = false) {
       <button class="btn" data-act="open" data-arg="settings">Settings</button>
       <button class="btn" data-act="open" data-arg="help">Help</button>
       <button class="btn" data-act="mutetoggle">${app.settings.mute ? 'Unmute sound' : 'Mute sound'}${mk ? ` <span class="kbd">${esc(keyName(mk))}</span>` : ''}</button>
-      <button class="btn" data-act="title">${canSave ? (isReplay ? 'Save replay & return to title' : 'Save and quit to title') : 'Quit to title'}</button>
+      <button class="btn" data-act="title">${canSave ? (isReplay ? 'Save replay & return to title' : 'Save and quit to title') : 'Quit to title (not saved)'}</button>
     </div>${!canSave ? `<p class="small muted">${esc(saveNotice || 'Saving is unavailable in this browser (storage blocked). Progress lasts until you close the page.')}</p>` : isReplay ? '<p class="small muted">Chapter replay: your story save stays untouched.</p>' : ''}</div>`);
 }
 
@@ -912,6 +916,21 @@ export function factHtml(id) {
 // ---------- settings ----------
 export const ACTIONS = { up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', use: 'Use tool / item', talk: 'Talk / interact', eat: 'Eat selected', prev: 'Previous hotbar slot', next: 'Next hotbar slot', inv: 'Pack', journal: 'Journal', pause: 'Menu / close', mute: 'Mute / unmute sound' };
 export function keyName(code) { return code.replace(/^Key/, '').replace(/^Digit/, '').replace('Arrow', '').replace('Space', 'Space').replace('Escape', 'Esc'); }
+// W5-S1-05: one labelled sub-row per setting, so each choice reads as its own pair or trio.
+const sub = (label, btns) => `<div class="sub" role="group" aria-label="${label}"><span class="sl">${label}</span><div class="tabs">${btns}</div></div>`;
+// W5-S1-05: the art style is fixed when the page starts, so a Graphics choice that differs from what is on screen
+// waits for a reload; ?art=0 keeps Simple whatever the setting says.
+const artOff = () => /[?&]art=0\b/.test(location.search);
+const gfxPending = () => (!artOff() && app.settings.gfx !== 'simple') !== PX.on;
+function gfxNote() {
+  const st = (t) => `<p class="small" role="status">${t}</p>`;
+  if (artOff() && app.settings.gfx !== 'simple') return st('This page link (?art=0) keeps Simple graphics.');
+  if (!gfxPending()) return '';
+  const name = app.settings.gfx === 'simple' ? 'Simple' : 'Pixel';
+  if (!app.storageOK) return st(`Storage is blocked, so ${name} graphics can't be kept after a reload.`);
+  if (!app.gm || app.ui.scene !== 'game') return st(`${name} graphics after a reload.`);
+  return st(`${name} graphics after a reload. ${app.canSave() ? 'Your game is saved first.' : 'Progress since your last save will be lost.'}`);
+}
 // W5-S5-04: while a key is awaited the row offers a tappable Cancel; `note` says what the last key press did.
 export function settingsScreen(waiting, note = '') {
   const s = app.settings;
@@ -920,10 +939,9 @@ export function settingsScreen(waiting, note = '') {
     <h3>Text size</h3><div class="tabs">${opt('text', '1', String(s.text), '100%')}${opt('text', '1.25', String(s.text), '125%')}${opt('text', '1.5', String(s.text), '150%')}</div>
     <h3>Motion</h3><div class="tabs">${opt('motion', 'auto', s.motion, 'Follow system')}${opt('motion', 'reduced', s.motion, 'Reduced')}${opt('motion', 'full', s.motion, 'Full')}</div>
     <h3>Touch controls</h3><div class="tabs">${opt('touch', 'auto', s.touch, 'Auto')}${opt('touch', 'on', s.touch, 'Always show')}${opt('touch', 'off', s.touch, 'Hide')}</div>
-    <h3>Sound</h3><div class="tabs">${opt('mute', 'off', s.mute ? 'on' : 'off', 'Sound on')}${opt('mute', 'on', s.mute ? 'on' : 'off', 'Muted')}${opt('vol', '0.25', String(s.volume), 'Quiet')}${opt('vol', '0.5', String(s.volume), 'Normal')}${opt('vol', '1', String(s.volume), 'Loud')}</div>
-    <h3>Ambience</h3><div class="tabs">${opt('amb', '0', String(s.ambVol), 'Off')}${opt('amb', '0.5', String(s.ambVol), 'Soft')}${opt('amb', '1', String(s.ambVol), 'Full')}</div>
-    <h3>Graphics</h3><div class="tabs">${opt('gfx', 'pixel', s.gfx || 'pixel', 'Pixel')}${opt('gfx', 'simple', s.gfx || 'pixel', 'Simple (faster)')}</div>
-    <h3>Assists</h3><div class="tabs">${opt('assist', 'on', s.assist ? 'on' : 'off', 'Wider fishing window')}${opt('assist', 'off', s.assist ? 'on' : 'off', 'Normal window')}${opt('contrast', 'on', s.contrast ? 'on' : 'off', 'High-contrast HUD')}${opt('contrast', 'off', s.contrast ? 'on' : 'off', 'Standard HUD')}</div>
+    <h3>Sound</h3>${sub('Mute', opt('mute', 'off', s.mute ? 'on' : 'off', 'Sound on') + opt('mute', 'on', s.mute ? 'on' : 'off', 'Muted'))}${sub('Volume', opt('vol', '0.25', String(s.volume), 'Quiet') + opt('vol', '0.5', String(s.volume), 'Normal') + opt('vol', '1', String(s.volume), 'Loud'))}${sub('Ambience', opt('amb', '0', String(s.ambVol), 'Off') + opt('amb', '0.5', String(s.ambVol), 'Soft') + opt('amb', '1', String(s.ambVol), 'Full'))}
+    <h3>Graphics</h3><div class="sub"><div class="tabs">${opt('gfx', 'pixel', s.gfx || 'pixel', 'Pixel')}${opt('gfx', 'simple', s.gfx || 'pixel', 'Simple (faster)')}</div>${gfxPending() ? (app.storageOK ? '<button class="btn sm" data-act="gfxreload">Reload to apply</button>' : '') : ''}</div>${gfxNote()}
+    <h3>Assists</h3>${sub('Fishing window', opt('assist', 'on', s.assist ? 'on' : 'off', 'Wider') + opt('assist', 'off', s.assist ? 'on' : 'off', 'Normal'))}${sub('HUD contrast', opt('contrast', 'on', s.contrast ? 'on' : 'off', 'High') + opt('contrast', 'off', s.contrast ? 'on' : 'off', 'Standard'))}
     <h3>Keys</h3>${note ? `<p class="small" role="status">${esc(note)}</p>` : ''}
     <table class="keys">${Object.entries(ACTIONS).map(([a, label]) => `<tr><td>${label}</td><td>${s.keys[a].map((k) => `<span class="kbd">${esc(keyName(k))}</span>`).join(' ')}</td><td>${waiting === a ? `<button class="btn sm" data-act="rebind" data-arg="${a}" aria-pressed="true">Press a key…</button> <button class="btn sm" data-act="rebindcancel">Cancel</button>` : `<button class="btn sm" data-act="rebind" data-arg="${a}">Change</button>`}</td></tr>`).join('')}</table>
     <div class="row" style="margin-top:8px"><button class="btn sm" data-act="resetkeys">Reset keys</button></div>

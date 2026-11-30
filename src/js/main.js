@@ -27,6 +27,9 @@ window.__vovScene = scene;
 // ---------- storage ----------
 const NEWER_SAVE_NOTICE = 'A save from a newer version was found; this visit will not overwrite it.';
 const CROSS_TAB_NOTICE = 'Another tab updated the saved game; this visit will not overwrite it. Reload to load the latest save.';
+// Whether the game on screen can be saved now (Pause's Save and quit, Settings' Reload to apply).
+function canSaveNow() { return app.storageOK && (app.saveMode === 'replay' ? app.saveReadOnlyReason !== 'newer-version' : !app.saveReadOnly); }
+app.canSave = canSaveNow;
 function saveBlockedNotice() {
   if (app.saveReadOnlyReason === 'newer-version') return NEWER_SAVE_NOTICE;
   if (app.saveReadOnlyReason === 'other-tab') return CROSS_TAB_NOTICE;
@@ -241,8 +244,7 @@ function openModal(name, data) {
     case 'help': ui.helpScreen(); break;
     case 'about': ui.aboutScreen(); break;
     case 'pause': {
-      const canSave = app.storageOK && (app.saveMode === 'replay' ? app.saveReadOnlyReason !== 'newer-version' : !app.saveReadOnly);
-      ui.pauseScreen(canSave, saveBlockedNotice(), app.saveMode === 'replay');
+      ui.pauseScreen(canSaveNow(), saveBlockedNotice(), app.saveMode === 'replay');
       break;
     }
     case 'confirmnew': ui.confirmNewGameScreen(data); break;
@@ -898,7 +900,9 @@ function onClick(e) {
     case 'vol': app.settings.volume = +arg; app.settings.mute = false; saveSettings(); applySettings(); play('coin'); refreshModal(); break;
     case 'assist': app.settings.assist = arg === 'on'; saveSettings(); applySettings(); refreshModal(); break;
     case 'contrast': app.settings.contrast = arg === 'on'; saveSettings(); applySettings(); refreshModal(); break;
-    case 'gfx': if (app.settings.gfx !== arg) { app.settings.gfx = arg; saveSettings(); ui.toast(`${arg === 'simple' ? 'Simple' : 'Pixel'} graphics from the next start (reload the page).`, 'good'); } refreshModal(); break;
+    // W5-S1-05: Settings shows Reload to apply beside Graphics while the choice waits for a reload (no toast).
+    case 'gfx': if (app.settings.gfx !== arg) { app.settings.gfx = arg; saveSettings(); } refreshModal(); break;
+    case 'gfxreload': if (app.gm && app.ui.scene === 'game') saveGame(); location.reload(); break;
     case 'rebind': app.ui.rebinding = arg; ui.say(`${ui.ACTIONS[arg]}: press a key, or Cancel.`); ui.refresh(() => ui.settingsScreen(arg)); break;
     case 'rebindcancel': rebindKey(app.ui.rebinding, 'Escape'); break;
     case 'resetkeys': app.settings.keys = JSON.parse(JSON.stringify(DEFAULT_KEYS)); saveSettings(); refreshModal(); break;
