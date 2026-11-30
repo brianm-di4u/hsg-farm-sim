@@ -51,6 +51,31 @@ export function muteColor(col, satDrop = 0.14, maxSat = 0.42, minL = 0.24, maxL 
   const [h, s, l] = hsl(col);
   return hex(h, Math.max(0, Math.min(maxSat, s - satDrop)), Math.max(minL, Math.min(maxL, l)));
 }
+// OKLab (Ottosson) lightness for the shading ramps (W3-S1-08). HSL multipliers (l * 0.64, l * 0.8, l * 0.34) give a
+// near-black colour almost no step between its outline, shadow and base, and a dark skin a shadow it barely differs
+// from; the ramps below keep their hue shifting but are checked against fixed perceptual steps (RAMP_STEP).
+const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const gam = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+function toOk(col) {
+  const n = parseInt(col.slice(1), 16), r = lin((n >> 16) / 255), g = lin(((n >> 8) & 255) / 255), b = lin((n & 255) / 255);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+function fromOk(L, A, B) {
+  // the same hue at lightness L, with chroma pulled in until it fits sRGB
+  for (let k = 1; ; k -= 0.05) {
+    const a = A * Math.max(0, k), b = B * Math.max(0, k);
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    const rgb = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+    if (k <= 0 || rgb.every((v) => v >= -1e-4 && v <= 1 + 1e-4)) return '#' + rgb.map((v) => Math.round(Math.max(0, Math.min(1, gam(Math.max(0, v)))) * 255).toString(16).padStart(2, '0')).join('');
+  }
+}
+export const okL = (col) => toOk(col)[0];
+const withL = (col, L) => { const [, a, b] = toOk(col); return fromOk(Math.max(0, Math.min(1, L)), a, b); };
+// Minimum OKLab lightness steps: garment shadow below its base, outline below its shadow, a dark colour's highlight
+// above its base; skin shadow and highlight steps (dark skins, base L < 0.55, get a warmer, longer umber highlight);
+// and the eye ink's gap below the skin it sits on.
+export const RAMP_STEP = Object.freeze({ shadow: 0.06, outline: 0.05, darkHi: 0.12, skinShadow: 0.1, skinHi: 0.06, skinDarkHi: 0.16, skinDarkBelow: 0.55, eye: 0.28 });
 // [shadow, base, highlight]: shadows cooler and a little more saturated, highlights warmer (16-bit hue shifting).
 // Muted L3 townsfolk omit the shadow saturation boost and stay within Layer 3's <= 42% S ceiling.
 export function ramp(col, muted = false) {
@@ -64,13 +89,23 @@ export function ramp(col, muted = false) {
       hex(turn(h, 55, 8), ms * 0.88, Math.min(0.80, ml + (1 - ml) * 0.24)),
     ];
   }
-  return [hex(turn(h, 250, 14), s * 1.08 + 0.04, l * 0.64), col, hex(turn(h, 55, 10), s * 0.92, l + (1 - l) * 0.3)];
+  const Lb = okL(col);
+  let sh = hex(turn(h, 250, 14), s * 1.08 + 0.04, l * 0.64), hi = hex(turn(h, 55, 10), s * 0.92, l + (1 - l) * 0.3);
+  // W3-S1-08: a near-black garment keeps a shadow plane you can see (mid and light colours already clear both steps)
+  if (okL(sh) > Lb - RAMP_STEP.shadow) sh = withL(sh, Math.max(0.03, Lb - RAMP_STEP.shadow));
+  if (Lb < 0.5 && okL(hi) < Lb + RAMP_STEP.darkHi) hi = withL(hi, Lb + RAMP_STEP.darkHi);
+  return [sh, col, hi];
 }
 // Skin takes a gentler ramp: the general hue shift turns a skin shadow into a saturated red-brown smear down the
-// side of the face.
-function skinRamp(col) {
-  const [h, s, l] = hsl(col);
-  return [hex((h + 356) % 360, s * 0.85, l * 0.8), col, hex(turn(h, 55, 6), s * 0.9, l + (1 - l) * 0.22)];
+// side of the face. W3-S1-08: the steps are perceptual and the same for every skin (a dark skin's shadow no longer
+// melts into its base, a light skin's highlight no longer vanishes), and SKINS[3..4] take a warmer umber key highlight.
+export function skinRamp(col) {
+  const [h, s, l] = hsl(col), Lb = okL(col), dark = Lb < RAMP_STEP.skinDarkBelow;
+  const sh = withL(hex((h + 356) % 360, s * 0.85, l * 0.8), Lb - RAMP_STEP.skinShadow);
+  let hi = dark ? hex(turn(h, 55, 10), s, l + (1 - l) * 0.22) : hex(turn(h, 55, 6), s * 0.9, l + (1 - l) * 0.22);
+  const want = dark ? Lb + RAMP_STEP.skinDarkHi + 0.1 * (RAMP_STEP.skinDarkBelow - Lb) : Lb + RAMP_STEP.skinHi;
+  if (okL(hi) < want) hi = withL(hi, Math.min(0.97, want));
+  return [sh, col, hi];
 }
 const PX_OUTLINE = '#22160f';
 const PX_OUTLINE_MUTED = '#423730'; // ~22% L softer outline for Layer 3 render-only townsfolk
@@ -81,7 +116,16 @@ let pxTmp = null;
 export function outlineOf(col, muted = false) {
   const [h, s, l] = hsl(col);
   if (muted) return hex(turn(h, 250, 16), Math.min(0.28, s * 0.72), Math.max(0.20, Math.min(0.25, 0.20 + l * 0.06)));
-  return hex(turn(h, 250, 20), Math.min(1, s * 1.1 + 0.05), Math.max(0.06, l * 0.34));
+  const o = hex(turn(h, 250, 20), Math.min(1, s * 1.1 + 0.05), Math.max(0.06, l * 0.34));
+  // W3-S1-08: the outline stays a step below the colour's shadow, so a near-black garment keeps its edge
+  const cap = okL(ramp(col)[0]) - RAMP_STEP.outline;
+  return okL(o) > cap ? withL(o, Math.max(0.02, cap)) : o;
+}
+// The eye ink on a given skin: EYE_INK, or a deeper ink of the same hue where the skin is too dark for EYE_INK to
+// read (W3-S1-08: SKINS[4]).
+export function eyeInkFor(skin) {
+  const Lb = okL(skin);
+  return Lb - okL(EYE_INK) >= RAMP_STEP.eye ? EYE_INK : withL(EYE_INK, Math.max(0.04, Lb - RAMP_STEP.eye));
 }
 function fillMask(out, img, row, col, color, cw, ch, dx = 1, dy = 1, y0 = 0, y1 = ch) {
   if (!pxTmp || pxTmp.width !== cw || pxTmp.height !== ch) { pxTmp = document.createElement('canvas'); pxTmp.width = cw; pxTmp.height = ch; }
@@ -129,7 +173,7 @@ export function composePx(imgs, look, skinHex, face, frame, cw, ch, perDir = 7) 
     for (let s = 0; s < n; s++) for (const [dx, dy] of [[2, 1], [0, 1], [1, 2], [1, 0]]) fillMask(g, im, row + s, col, oc, cw, ch, dx, dy);
   }
   const headCut = Math.round(ch * 0.62);
-  const sk = skinRamp(skinHex);
+  const sk = skinRamp(skinHex), eye = eyeInkFor(skinHex);
   for (const [im, row, n, tint] of parts) {
     // W3-S1-03 (file://-safe glint & split-eye relief): in perDir=13 atlases, row 12's head region holds
     // un-cleared white eye-glint clusters and k-means eye smears on chars-dress.png; fill head fixed pixels
@@ -137,7 +181,7 @@ export function composePx(imgs, look, skinHex, face, frame, cw, ch, perDir = 7) 
     if (perDir === 13 && im === base && row === 12 && imgs.trousers) {
       fillMask(g, base, 12, col, sk[1], cw, ch, 1, 1, 0, headCut);
       fillMask(g, base, 12, col, null, cw, ch, 1, 1, headCut, ch);
-      fillMask(g, imgs.trousers, 16, col, EYE_INK, cw, ch, 1, 1, 0, headCut);
+      fillMask(g, imgs.trousers, 16, col, eye, cw, ch, 1, 1, 0, headCut);
       continue;
     }
     const rp = !tint ? null : im === base && row === 0 ? sk : ramp(tint, muted);
@@ -288,7 +332,7 @@ export function composePx(imgs, look, skinHex, face, frame, cw, ch, perDir = 7) 
     const hrp = ramp(look.hair || '#2a1a12', muted);
     for (let s = 0; s < 3; s++) fillMask(g, base, 3 + s, col, hrp[s], cw, ch, 1, 1, 23, 26);
     for (let s = 0; s < 3; s++) fillMask(g, faceSrc, 13 + s, col, sk[s], cw, ch);
-    fillMask(g, faceSrc, 16, col, EYE_INK, cw, ch, 1, 1, 0, headCut);
+    fillMask(g, faceSrc, 16, col, eye, cw, ch, 1, 1, 0, headCut);
     for (const [im, row, n, tint] of parts) if (row === 24 || row === 27) { const rp = ramp(tint, muted); for (let s = 0; s < n; s++) fillMask(g, im, row + s, col, rp[s], cw, ch); }
   }
   const o = c;

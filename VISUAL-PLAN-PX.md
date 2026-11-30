@@ -22,7 +22,7 @@ comes straight from a generator. Everything goes through deterministic pack-time
   - a bounded selective outline (one shade per palette entry);
   - a shared palette per sprite sheet.
 - `tools/pack-px.py`: every image at exactly the size the game draws it. Sizes come from the drawn-size survey `tools/px-sizes.mjs`. Images are written as lossless PNG to `assets/px/<T>/`.
-- `tools/pack-chars-px.py`: Blender layer renders → a joint layer+shade label map → majority vote to the native cell. Eyes and mouth are weighted up so faces survive. Each (layer, shade) becomes a binary mask row, which the game fills with a hue-shifted ramp (`sprites.js` `ramp()`), plus a 1-px outline.
+- `tools/pack-chars-px.py`: Blender layer renders → a joint layer+shade label map → majority vote to the native cell. Eyes and mouth are weighted up so faces survive. Each (layer, shade) becomes a binary mask row, which the game fills with a hue-shifted ramp (`sprites.js` `ramp()` and `skinRamp()`, held to fixed OKLab lightness steps since W3-S1-08), plus a 1-px outline.
 
 Readback of loaded images is impossible under file://, so all pixel processing happens at pack time. Runtime pixel work uses only canvases made in code.
 

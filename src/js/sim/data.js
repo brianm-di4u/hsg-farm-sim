@@ -584,7 +584,9 @@ export const PEOPLE = {
     ] },
   sal: { ch: 4, name: 'Sal Romano', role: 'Croupier at a Central Avenue club', home: 'salHome',
     sched: [[360, 'salHome'], [720, 'street'], [900, 'store'], [1140, 'club'], [1500, 'salHome']],
-    look: { shirt: '#14121f', pants: '#14121f', hat: 'fedora', hair: '#1a1a1a', skin: 1 },
+    // W3-S1-08 (WF-3 CONTRACT §1 traits): a crisp white shirt (>= 42% L collar and cuffs) under the black tux vest, so
+    // Sal still reads at night outside the club; the vest and trousers keep the old #14121f.
+    look: { shirt: '#f2efe8', vest: '#14121f', pants: '#14121f', hat: 'fedora', hair: '#1a1a1a', skin: 1 },
     gifts: { love: ['pepper', 'cheese'], like: ['tomato', 'kind:fish', 'peanut'], dislike: ['greens'] },
     favor: { type: 'parcel', label: 'Back-room nuts & hardware parcel (once)', items: [['hickory', 3], ['hardware', 1]], line: 'A square deal for a square neighbor—roasted hickory nuts and spare hardware from the back room.' },
     thanks: 'You kept the late kitchen humming and showed up on the dot. Square deal, Ray—take your cut.',
