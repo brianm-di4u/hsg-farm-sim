@@ -1394,14 +1394,26 @@ function drawSoil(ctx, S, sx0, sy0, sx1, sy1, u) {
     if (!has(x, y + 1)) ctx.fillRect(x * u, (y + 1) * u - e * 1.6, u, e * 1.6);
     if (!has(x - 1, y)) ctx.fillRect(x * u, y * u, e, u);
     if (!has(x + 1, y)) ctx.fillRect((x + 1) * u - e, y * u, e, u);
-    // a 3x4 pixel droplet with a dark rim
+    // Watered (W2-S2-07, WF-2 contract: south-rim moisture highlight + droplet, thermal accent #58E0FF / #1C4A5C).
+    // Every crop sprite stands on y + 0.86, so the tile's front 2 art px are never under its own crop: the cue lives
+    // there, as cool-blue glints along the south furrow rim and a droplet whose body sits in the lower-left corner.
     if (st === 2 && PX.on) {
-      const q = PX.S, dx = x * u + Math.round(u * 0.78), dy = y * u + Math.round(u * 0.1);
-      ctx.fillStyle = '#2c5a78'; ctx.fillRect(dx, dy, 3 * q, 4 * q);
-      ctx.fillStyle = '#96cdeb'; ctx.fillRect(dx + q, dy, q, 3 * q); ctx.fillStyle = '#e6f6ff'; ctx.fillRect(dx + q, dy + q, q, q);
+      const q = PX.S, x0 = x * u, by = (y + 1) * u, th = SEMANTIC_ACCENTS.thermal;
+      ctx.fillStyle = th.col;
+      for (let dx = 5 * q; dx + 2 * q <= u - q; dx += 3 * q) ctx.fillRect(x0 + dx, by - 2 * q, 2 * q, q);
+      // the droplet: 3 art px wide, 4 tall, tip up (its tip may sit behind leaves; its round body never does)
+      ctx.fillStyle = th.ink;
+      ctx.fillRect(x0 + 2 * q, by - 4 * q, q, q); ctx.fillRect(x0 + q, by - 3 * q, 3 * q, 2 * q); ctx.fillRect(x0 + 2 * q, by - q, q, q);
+      ctx.fillStyle = th.col; ctx.fillRect(x0 + 2 * q, by - 3 * q, q, q);
+      ctx.fillStyle = '#d8f0ff'; ctx.fillRect(x0 + 2 * q, by - 2 * q, q, q);
     } else if (st === 2) {
-      ctx.fillStyle = 'rgba(150,205,235,0.9)';
-      ctx.beginPath(); ctx.moveTo(x * u + u * 0.82, y * u + u * 0.1); ctx.quadraticCurveTo(x * u + u * 0.92, y * u + u * 0.28, x * u + u * 0.82, y * u + u * 0.31); ctx.quadraticCurveTo(x * u + u * 0.72, y * u + u * 0.28, x * u + u * 0.82, y * u + u * 0.1); ctx.fill();
+      const x0 = x * u, by = (y + 1) * u, th = SEMANTIC_ACCENTS.thermal;
+      ctx.fillStyle = th.col;
+      for (let i = 0; i < 4; i++) ctx.fillRect(x0 + u * (0.3 + i * 0.17), by - u * 0.09, u * 0.1, Math.max(1, u * 0.035));
+      ctx.fillStyle = th.ink;
+      ctx.beginPath(); ctx.moveTo(x0 + u * 0.14, by - u * 0.26); ctx.quadraticCurveTo(x0 + u * 0.25, by - u * 0.06, x0 + u * 0.14, by - u * 0.02); ctx.quadraticCurveTo(x0 + u * 0.03, by - u * 0.06, x0 + u * 0.14, by - u * 0.26); ctx.fill();
+      ctx.fillStyle = th.col;
+      ctx.beginPath(); ctx.moveTo(x0 + u * 0.14, by - u * 0.2); ctx.quadraticCurveTo(x0 + u * 0.21, by - u * 0.07, x0 + u * 0.14, by - u * 0.045); ctx.quadraticCurveTo(x0 + u * 0.07, by - u * 0.07, x0 + u * 0.14, by - u * 0.2); ctx.fill();
     }
   }
 }

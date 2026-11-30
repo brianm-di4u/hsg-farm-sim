@@ -118,7 +118,7 @@ Exported canonically as `CONTRAST_LAYERS`, `SEMANTIC_ACCENTS`, and `PROTECTED_SP
 - **5-Semantic Dual-Encoding Accents (Zero Color-Only Cues)**:
   1. **Opportunity** (`#F4C542` / `#1A1612`): unseen `'!'` / met `'…'` bubbles, fishing bite `'!'`, `9×9 art-px` gold ring+star ripe badge, `5/5` golden farmhouse door beacon (`!S.finished`).
   2. **Ready / Valid** (`#7EE88A` / `#142618`): time-gated deliverable `'✓'`, open hearts-goal `'♥'` cue, valid target bracket.
-  3. **Thermal & Water** (`#58E0FF` / `#1C4A5C`): concentric 2-ring pixel fishing-ripple hotspots, south-rim watered-soil droplet, soak basin.
+  3. **Thermal & Water** (`#58E0FF` / `#1C4A5C`): concentric 2-ring pixel fishing-ripple hotspots, south-rim watered-soil glints + lower-corner droplet in the tile's front 2 art px (below the crop base, so stage-3/4 crops never cover them; W2-S2-07), soak basin.
   4. **Warning / Wilt / Refusal** (`#E85A3A` / `#C8AE74`): slumped dry-stalk wilted crop + `'x'`, amber-`'x'` non-field hoe bracket, low-energy & 7-day wilt warnings.
   5. **Active Commerce vs Heritage** (`#FFF2C2`/`#E8B84A` vs `#484E56` closed / `#7B7468` heritage): Class A storefront fascia + bracket + lantern vs Class B recessed bronze Bathhouse Row plaque.
 - **Protected Creative Spikes (`CD-WF6-04`, `CD-WF2-04`)**: `1931` Deco neon (`CLUB #FF4A6A` active `19:00–01:00`, `COURT #4FD8FF`, `RADIO #FFB040`), `1955` Kodachrome Drive-In/Motor Hotel (`#3FBFB5` / `#F26B5B`, removed from passive Bathhouse Row signboards), `vista-1..6.png`, and all six era-material 9-slice HUD borders (`stitch`, `grain`, `bead`, `double`, `chrome`, `led`). Pixel `body.hc` high-contrast CSS enforcement hands off cleanly to `WF-5` (`W6-S5-06`).

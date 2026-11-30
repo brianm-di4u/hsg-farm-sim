@@ -106,7 +106,7 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
 
 ## 5. Soil and crops
 
-- Till → `tilled`; water → `watered` (darker soil plus a droplet mark, so the state is not color-only).
+- Till → `tilled`; water → `watered` (darker soil plus cool-blue glints along the tile's south rim and a droplet in its lower-left corner, so the state is not color-only; both sit in the front of the tile, below where crops stand, so tall crops never hide them).
   Each morning: watered crops grow one day; tilled soil without a crop has a 20% chance to revert;
   `watered` resets to `tilled` unless it rained or a sprinkler covers the tile.
 - **Crop data** (`data.js`): `{ id, era: [chapters], seasons, days, regrow, seed, sell, energy? }`.
