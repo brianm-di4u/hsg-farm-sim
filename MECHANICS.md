@@ -192,8 +192,10 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   or an era turn) keeps its facts and the fictional-content note, and ends on a one-line spatial invitation
   (`CHAPTERS[n].invite`): the field south of the house, the farm path east to the farm gate on Gulpha Creek,
   and a landmark from that Farm Bridgehead sign's era notice (`ERA_NOTICE`). **Begin** on the chapter's first
-  day lands with an arrival toast naming the steward and the house in view, e.g. "Day 1 · Ada Vale steps out
-  of the log cabin. The farm path runs east to Gulpha Creek." (`arrivalLine`).
+  day lands with an arrival toast naming the steward and the house in view, then the farm-gate bridge and the
+  town east of it, which a phone's opening view does not reach (`W2-S5-09`; Chapter 1, with no town yet, names
+  the trade camp), e.g. "Day 1 · Ada Vale steps out of the log cabin. The farm path runs east over the Gulpha
+  Creek bridge to the trade camp." (`arrivalLine`).
 - **What changes at an era turn:** palette and tile style; town buildings, roads and lamps; the cast;
   crops and seeds (old crops cleared, unsold crops kept in the inventory, obsolete seeds refunded, from the pack and the chest alike); the
   shop; tools (era upgrade); farmhouse style (cabin → plank house → brick farmhouse → bungalow → ranch

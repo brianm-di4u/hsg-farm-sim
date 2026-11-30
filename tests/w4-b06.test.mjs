@@ -130,7 +130,7 @@ export const tests = [
       const shown = await beginAndHold(t);
       s = await t.state();
       const line = D.arrivalLine(1);
-      t.equal(line, 'Day 1 · Ada Vale steps out of the log cabin. The farm path runs east to Gulpha Creek.', 'the Chapter 1 arrival line');
+      t.equal(line, 'Day 1 · Ada Vale steps out of the log cabin. The farm path runs east over the Gulpha Creek bridge to the trade camp.', 'the Chapter 1 arrival line');
       t.equal(s.modal, null, 'Begin closes the card onto the farm');
       t.equal(s.toasts[s.toasts.length - 1], line, 'Begin lands with the arrival toast');
       t.equal(s.toasts.filter((m) => m === line).length, 1, 'exactly once');

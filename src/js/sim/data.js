@@ -103,7 +103,11 @@ export const ERA_NOTICE = {
   6: 'Farmers\' market tables fill downtown, restored bathhouses line the Row, and the lakeside path leads to the Lake Hamilton dock.',
 };
 // W2-S4-04: the Day-1 arrival toast after an intro card's Begin: the steward, the house in view, the way east.
-export const arrivalLine = (ch) => `Day 1 · ${CHAPTERS[ch].who} steps out of the ${CHAPTERS[ch].home}. The farm path runs east to Gulpha Creek.`;
+// W2-S5-09: it names the farm-gate bridge over Gulpha Creek (22..23, 13) and what lies past it, so a phone's opening
+// frame, which ends short of the creek, still says a town sits east along the path. Chapter 1 has no town yet (its
+// intro card says so): the path leads to the trade camp. Game directions, not historical claims.
+const ARRIVAL_EAST = [null, 'the trade camp', 'town', 'town', 'town', 'town', 'town'];
+export const arrivalLine = (ch) => `Day 1 · ${CHAPTERS[ch].who} steps out of the ${CHAPTERS[ch].home}. The farm path runs east over the Gulpha Creek bridge to ${ARRIVAL_EAST[ch]}.`;
 
 // W1-S1-14: each steward's commemorative family heirloom for the Vale Family Chronicle (game content: invented
 // family keepsakes drawn from each chapter's own work, not historical claims). Commemorative only: no stat buff
