@@ -28,6 +28,7 @@ export const tests = [
     async run(t) {
       await chapter(t, 1, { setup: { inv: [{ id: 'hoe' }, { id: 'radish', n: 1 }, { id: 'beans', n: 2 }, { id: 'corn', n: 99 }] } });
       await t.game('scene', 'bin');
+      t.expect(/Ship sends the whole stack and Ship 1 sends one/.test(await t.page.textContent('#screen')), 'the bin note names both buttons');
       // Size 1: no Ship 1 (Ship already sends the one item).
       t.expect(!(await t.page.$('#screen [data-act="ship1"][data-arg="1"]')), 'a single radish has no Ship 1');
       t.expect(await t.page.$('#screen [data-act="ship"][data-arg="1"]'), 'but has Ship');

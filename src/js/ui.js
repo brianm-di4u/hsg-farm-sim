@@ -566,7 +566,7 @@ export function binScreen(gm, keepQuest = false) {
   const sellable = S.inv.map((it, i) => ({ it, i })).filter(({ it }) => it && D.ITEMS[it.id].kind !== 'tool' && D.sellPrice(it.id, S.ch));
   const total = S.bin.reduce((a, e) => a + D.sellPrice(e.id, S.ch) * e.n, 0);
   show(`<div class="panel">${head('Shipping bin')}
-    <p class="small muted">Items in the bin are sold overnight. Ship sends the whole stack; Take back returns it.</p>
+    <p class="small muted">Items in the bin are sold overnight. Ship sends the whole stack and Ship 1 sends one; Take back returns it.</p>
     <div class="row spread"><h3>Your pack</h3><div class="row">${tog('keepquest', keepQuest, 'Keep delivery-quest items')}<button class="btn sm" data-act="shipall" data-focus>Ship produce</button></div></div>
     <ul class="list">${sellable.map(({ it, i }) => {
       const qTag = sim.isDeliveryQuestItem(S, it.id) ? ' <span class="tag">Quest</span>' : '';
