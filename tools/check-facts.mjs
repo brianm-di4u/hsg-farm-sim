@@ -58,6 +58,10 @@ for (const ch of D.CHAPTERS.slice(1)) {
   const attached = [...ch.introFacts, ...ch.closing];
   attached.forEach((id) => need(id, `chapter ${ch.n}`));
   ch.intro.forEach((t) => texts.push({ where: `chapter ${ch.n} intro`, t, facts: ch.introFacts, year: ch.year }));
+  // W2-S4-04: the intro card's spatial invitation, the farm gate's era notice and the Day-1 arrival toast
+  texts.push({ where: `chapter ${ch.n} invite`, t: ch.invite, facts: [], year: ch.year });
+  texts.push({ where: `chapter ${ch.n} era notice`, t: D.ERA_NOTICE[ch.n], facts: [], year: ch.year });
+  texts.push({ where: `chapter ${ch.n} arrival`, t: D.arrivalLine(ch.n), facts: [], year: ch.year });
 }
 for (const [id, p] of Object.entries(D.PEOPLE)) {
   for (const l of p.lines) {

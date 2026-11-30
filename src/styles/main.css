@@ -159,6 +159,8 @@ table.keys td { padding: 4px 6px; border-bottom: 1px solid rgba(0,0,0,.12); vert
 
 /* Cards */
 .card-era { text-transform: uppercase; letter-spacing: .1em; font-size: 0.8rem; color: var(--ui-muted); font-weight: 800; }
+/* W2-S4-04: the intro card's spatial invitation sits apart, just above Begin (regular weight: the pixel bold face garbles "fi") */
+.card-invite { border-top: 2px solid var(--ui-border); padding-top: 8px; margin-top: 10px; }
 
 /* High contrast: the tokens and the pixel frames come from hcTheme() (ui.applyTheme); Simple mode also gets thicker borders. */
 :root:not(.px) body.hc :is(.panel-s, .panel, .hotbar) { border-width: 3px; }

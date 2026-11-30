@@ -290,8 +290,11 @@ function introCard(ch, estate = null) {
   const paras = estate && estate.payout > 0
     ? [...C.intro, `Estate settlement: ${estate.count} ${estate.name.toLowerCase()}${estate.count > 1 ? 's' : ''} retired to a neighbor for $${estate.payout.toLocaleString('en-US')} (75% of purchase value).`]
     : C.intro;
-  openModal('card', { kicker: `Chapter ${ch} · ${C.year}`, title: C.title, paras, facts: C.introFacts, note: `You play ${C.who}. The Vale family, their neighbors and all prices are fictional game content.`, button: 'Begin' });
+  // W2-S4-04: the card ends on the chapter's spatial invitation, and Begin lands with the Day-1 arrival toast.
+  openModal('card', { kicker: `Chapter ${ch} · ${C.year}`, title: C.title, paras, facts: C.introFacts, note: `You play ${C.who}. The Vale family, their neighbors and all prices are fictional game content.`, invite: C.invite, button: 'Begin', after: 'arrive' });
 }
+// W2-S4-04: Begin on a chapter's first day names the steward and the house in view, and points east down the farm path.
+function arrive() { const S = app.gm?.S; if (S && S.day === 0 && app.ui.scene === 'game') ui.toast(D.arrivalLine(S.ch)); }
 function closingCard(from) {
   const C = D.CHAPTERS[from];
   const animals = app.gm?.S?.animals || [];
@@ -801,6 +804,7 @@ function cardNext() {
   const d = app.ui.data;
   closeModal();
   if (d && d.after === 'turn') doTurn();
+  else if (d && d.after === 'arrive') arrive();
 }
 const UI_VERB = { open: 'ui_open', close: 'ui_close', cardnext: 'ui_close', invtab: 'ui_tab', shoptab: 'ui_tab', jtab: 'ui_tab' };
 // W5-P-N03: a press and click both on the dimmed backdrop (outside the panel) closes these utility screens.

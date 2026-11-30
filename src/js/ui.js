@@ -973,14 +973,6 @@ export function fundScreen(gm) {
     <ul class="list" style="margin-top:8px">${steps}</ul>
     ${st && st.done ? '<p><b>Goal met. Thank you!</b></p>' : ''}</div>`);
 }
-const ERA_NOTICE = {
-  1: 'Fresh creek-bottom soil west of the bridge; trade camp across Gulpha Creek; hot springs steam up the eastern slope.',
-  2: 'Valley Street merchants buy produce daily; the creek mill grinds corn south of the lower bridge, and the cold spring runs north of the cabin.',
-  3: 'Central Avenue hotels and the visiting ballclub seek fresh produce; bronze plaques mark the Row along the promenade.',
-  4: 'Lake Hamilton fills the south bottoms; Central Avenue clubs keep late hours after dusk.',
-  5: 'Travelers pass daily along the avenue; the roadside stand catches evening trade and the lake shore opens south of town.',
-  6: 'Farmers\' market tables fill downtown, restored bathhouses line the Row, and the lakeside path leads to the Lake Hamilton dock.',
-};
 export function signScreen(kind, gm) {
   const ch = gm?.S?.ch || 1;
   if (typeof kind === 'string' && kind.startsWith('plaque:')) {
@@ -1015,7 +1007,7 @@ export function signScreen(kind, gm) {
       <p class="small"><b>West:</b> Vale homestead, shipping bin, field, and NW Cold Spring footpath (west of the cabin).</p>
       <p class="small"><b>East:</b> Gulpha Creek bridge to ${ch === 1 ? 'the trade camp, ridge trail, and hot springs' : ch === 2 ? 'Valley Street, Bathhouse Row, and hot springs' : 'Central Avenue, Bathhouse Row, and hot springs'}.</p>
       <p class="small"><b>South:</b> Creek bank${ch >= 4 ? ' and Lake Hamilton' : ch >= 2 ? ' and the south bridge to the creek mill' : ' and south footbridge'}.</p>
-      <p class="small muted"><b>Era notice:</b> ${esc(ERA_NOTICE[ch] || ERA_NOTICE[1])}</p></div>`);
+      <p class="small muted"><b>Era notice:</b> ${esc(D.ERA_NOTICE[ch] || D.ERA_NOTICE[1])}</p></div>`);
   } else if (kind === 'ridgeTrail') {
     show(`<div class="panel" style="max-width:32rem">${head('Ridge & Quarry Trailhead')}
       <p class="small"><b>${ch === 1 ? 'North-West' : 'North'}:</b> North Ridge, novaculite outcrops, and the old heritage quarry${ch >= 6 ? ' · mountain-bike trailhead' : ''}.</p>
@@ -1073,6 +1065,7 @@ export function cardScreen(card) {
     ${chronHtml}
     ${(card.facts || []).map(factHtml).join('')}
     ${card.note ? `<p class="small muted">${esc(card.note)}</p>` : ''}
+    ${card.invite ? `<p class="card-invite">${esc(card.invite)}</p>` : ''}
     <div class="row" style="justify-content:flex-end"><button class="btn primary" data-act="cardnext" data-focus>${esc(card.button || 'Continue')}</button></div></div>`);
   // W5-S4-04: the six stewards come in 120 ms apart
   if (card.chronicle) stagger('.chron-era', 120, 5);

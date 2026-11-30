@@ -188,6 +188,12 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   prompt offer **"Turn the era"**. Sleeping with that choice plays the closing **history card** (3–4
   sourced facts with sources), the valley vista wipe into the next palette, then the next chapter's
   opening card. The player can keep playing the old chapter as long as they like first.
+- **Opening card and Day-1 arrival (`W2-S4-04`):** every chapter's opening card (a new game, Chapter Select
+  or an era turn) keeps its facts and the fictional-content note, and ends on a one-line spatial invitation
+  (`CHAPTERS[n].invite`): the field south of the house, the farm path east to the farm gate on Gulpha Creek,
+  and a landmark from that Farm Bridgehead sign's era notice (`ERA_NOTICE`). **Begin** on the chapter's first
+  day lands with an arrival toast naming the steward and the house in view, e.g. "Day 1 · Ada Vale steps out
+  of the log cabin. The farm path runs east to Gulpha Creek." (`arrivalLine`).
 - **What changes at an era turn:** palette and tile style; town buildings, roads and lamps; the cast;
   crops and seeds (old crops cleared, unsold crops kept in the inventory, obsolete seeds refunded, from the pack and the chest alike); the
   shop; tools (era upgrade); farmhouse style (cabin → plank house → brick farmhouse → bungalow → ranch
