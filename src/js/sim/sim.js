@@ -322,6 +322,8 @@ export function blocked(gm, x, y) {
 export function placeOf(gm, name) {
   const S = gm.S;
   if (name === 'stand') { const k = Object.keys(S.objs).find((k) => S.objs[k].t === 'stand'); if (k) { const [x, y] = k.split(',').map(Number); return { x, y: y + 1 }; } }
+  // W1-S5-16: once Ada places the rental hut, Ezra lives there: his home is the hut's front tile (kept clear by place()).
+  if (name === 'ezraHome' && S.ch === 1) { const k = Object.keys(S.objs).find((k) => S.objs[k].t === 'hut'); if (k) { const [x, y] = k.split(',').map(Number); return { x, y: y + 1 }; } }
   return gm.world.places[name] || gm.world.places.street;
 }
 export const waterKind = (gm, x, y) => (gm.world.lake[y * W + x] ? 'lake' : 'creek');
@@ -916,7 +918,12 @@ function place(gm, x, y, id) {
   if (S.soil[k] && id !== 'sprinkler' && id !== 'drip') delete S.soil[k];
   S.cstats.placed[id] = (S.cstats.placed[id] || 0) + 1;
   gm.navVersion++; sound(gm, 'place');
-  if (id === 'hut') toast(gm, 'Ezra moves into the new hut. Rent: $8 a day.', 'good');
+  if (id === 'hut') {
+    toast(gm, 'Ezra moves into the new hut. Rent: $8 a day.', 'good');
+    // W1-S5-16: his home is now the hut (placeOf 'ezraHome'): a fresh path takes him there now if he is home, else when he next heads home.
+    const ez = S.npcs.ezra;
+    if (ez) { ez.path = null; ez.placeArrived = null; }
+  }
   checkQuests(gm);
   return { done: true };
 }

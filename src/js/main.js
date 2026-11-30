@@ -1146,6 +1146,7 @@ const hooks = {
         case 'fill': { const gmS = gm.S; for (const [id, n] of args[0]) sim.addItem(gmS, id, n); return true; }
         case 'objAt': { const o = sim.objAt(gm, args[0], args[1]); return o ? { ...o } : null; }
         case 'blocked': return sim.blocked(gm, args[0], args[1]);
+        case 'placeOf': return sim.placeOf(gm, args[0]);
         case 'hoeMisfire': return sim.hoeMisfire(gm, args[0], args[1]);
         case 'describe': return ui.describeTarget(gm);
         case 'sizeLog': return PA.SIZES ? PA.SIZES.log : null;

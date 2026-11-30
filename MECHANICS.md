@@ -95,7 +95,9 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   horizontal sweep/push for scythe/tiller) hand off to WF-4 (`W6-S5-05`).
 - **Seeds and items** are placed on the target tile (seed on tilled soil; sprinkler/chest/fence on free
   ground). A rental hut or roadside stand needs the tile in front of it (south) clear, and nothing that
-  blocks may be placed on that tile afterwards: Dr. Ambry visits the stand on that tile each evening.
+  blocks may be placed on that tile afterwards: Dr. Ambry visits the stand on that tile each evening, and
+  once Ada places the rental hut in Chapter 1, Ezra lives there (`placeOf('ezraHome')` is the hut's front tile,
+  not the east huts) and pays $8 rent each morning.
 - **Energy:** 100 max. Shown as a bar with a number. At 15 or less the player walks slower; at 0 tools
   stop working. Food items restore energy (eat from the inventory). A **hot-spring soak** (interact with a
   bath spot: free in Chapters 1–2, a game fee later) restores 30 energy once a day (40 on a steam-fog day:

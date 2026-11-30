@@ -530,7 +530,7 @@ export function inventoryScreen(gm, tab = 'items', pick = null) {
 // W5-S1-04: one functional line per recipe: what the good does, its energy, the open quest that wants it, its price.
 // W1-S4-08: the wood goods and the race tub say what they are for too, so every D.RECIPES row has an effect.
 const RUSE = {
-  fence: 'Place to edge a field or pen', chest: 'Place on your land: 24 storage slots, shared by every chest', hut: 'Place for Ezra: $8 rent a day', sprinkler: 'Place: waters the 4 soil tiles beside it each morning', drip: 'Place: waters the 8 soil tiles around it each morning', stand: 'Place: sells stocked goods overnight at +25%',
+  fence: 'Place to edge a field or pen', chest: 'Place on your land: 24 storage slots, shared by every chest', hut: 'Place for Ezra to live in: $8 rent a day', sprinkler: 'Place: waters the 4 soil tiles beside it each morning', drip: 'Place: waters the 8 soil tiles around it each morning', stand: 'Place: sells stocked goods overnight at +25%',
   shingles: 'Split from wood: worth more than the wood it takes', staves: 'Split from wood: worth more than the wood it takes', charcoal: 'Burned from wood: worth more than the wood it takes', tub: 'Race it in the Running of the Tubs',
 };
 function useLine(S, id) {
@@ -777,7 +777,8 @@ export function journalScreen(gm, tab = 'goals') {
       const p = D.PEOPLE[id];
       const qb = questBubbleState(S, id);
       const badge = qb && (qb.text === '!' || qb.text === '✓') ? ` <span class="tag">${esc(qb.text)}</span>` : '';
-      const where = n.hidden ? 'Indoors' : (PLACE_LABEL[n.place] || n.place);
+      // W1-S5-16: with Ada's rental hut placed, Ezra's home is that hut, not the east huts.
+      const where = n.hidden ? 'Indoors' : n.place === 'ezraHome' && S.ch === 1 && Object.values(S.objs).some((o) => o.t === 'hut') ? 'Rental hut' : (PLACE_LABEL[n.place] || n.place);
       return `<span class="vmap-npc"><b>${esc(p.name.split(' ')[0])}</b>${badge} · ${esc(where)}</span>`;
     }).join('');
     body = `<div class="vmap-wrap"><canvas class="vmap" width="360" height="264" role="img" aria-label="Valley map for Chapter ${S.ch}: ${esc(C.title)}"></canvas></div>

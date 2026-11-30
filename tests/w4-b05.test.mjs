@@ -130,4 +130,76 @@ export const tests = [
       }
     },
   },
+  {
+    name: 'W1-S5-16 Ezra lives in Ada\'s placed rental hut: home is its front tile, reachable from the farm door, rent stays $8',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 1, { time: 600, setup: { inv: [{ id: 'hoe' }, { id: 'wood', n: 50 }, { id: 'stone', n: 20 }] } });
+      const before = await t.game('act', 'placeOf', 'ezraHome');
+      const town = (await t.state()).places.ezraHome;
+      t.equal(`${before.x},${before.y}`, `${town.x},${town.y}`, 'before the hut, Ezra\'s home is the east huts');
+      await t.game('scene', 'inventory');
+      await click(t, 'invtab', 'craft');
+      t.expect(/Place for Ezra to live in: \$8 rent a day/.test(await t.page.textContent('#screen')), 'the hut\'s Crafting row says Ezra lives there, $8 rent a day');
+      await t.game('act', 'closeAll');
+      await t.game('act', 'craft', 'hut');
+      await t.game('act', 'teleport', 18, 9, 'down');
+      await t.game('act', 'selectItem', 'hut');
+      await t.game('act', 'use');
+      t.equal((await t.game('act', 'objAt', 18, 10))?.t, 'hut', 'hut placed at (18,10)');
+      const home = await t.game('act', 'placeOf', 'ezraHome');
+      t.equal(`${home.x},${home.y}`, '18,11', 'Ezra\'s home is now the hut\'s front tile');
+      t.equal(await t.game('act', 'blocked', 18, 11), false, 'and that tile is walkable');
+      // Ruling 5: the tile is reachable from the farm door (flood fill over walkable tiles).
+      const reach = await S(t, ([gx, gy]) => {
+        const g = window.__game, door = window.__vovApp.gm.world.places.farmDoor;
+        const seen = new Set([door.x + ',' + door.y]), q = [[door.x, door.y]];
+        while (q.length) {
+          const [x, y] = q.shift();
+          if (x === gx && y === gy) return true;
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+            if (seen.has(k) || g.act('blocked', nx, ny)) continue;
+            seen.add(k); q.push([nx, ny]);
+          }
+        }
+        return false;
+      }, [home.x, home.y]);
+      t.expect(reach, 'the hut\'s front tile is reachable from the farm door');
+
+      // At 18:30 he heads home: he walks to the hut, and the Journal map names it.
+      await t.game('setState', { time: 1109 });
+      let ez = null;
+      for (let i = 0; i < 40; i++) {
+        await t.game('step', 150);
+        ez = (await t.state()).npcs.find((n) => n.id === 'ezra');
+        if (ez.place === 'ezraHome' && ez.tx === 18 && ez.ty === 11) break;
+      }
+      t.expect(ez.place === 'ezraHome' && ez.tx === 18 && ez.ty === 11, `Ezra walks home to the hut's front tile (${ez.tx},${ez.ty}, ${ez.place})`);
+      await t.game('scene', 'journal');
+      await click(t, 'jtab', 'map');
+      const map = await t.page.textContent('#screen');
+      t.expect(/Ezra · (Rental hut|Indoors)/.test(map) && !/Ezra · East huts/.test(map), `the map shows Ezra at the rental hut (${(map.match(/Ezra · [A-Za-z ]+/) || [''])[0]})`);
+      await t.game('act', 'closeAll');
+
+      // The next dawn he starts the day there, and the rent is still $8.
+      const m = (await t.state()).money;
+      await t.game('act', 'sleepSkip');
+      let s = await t.state();
+      ez = s.npcs.find((n) => n.id === 'ezra');
+      t.equal(`${ez.tx},${ez.ty}`, '18,11', 'at dawn Ezra is home at the hut');
+      t.equal(s.summary.rent, 8, 'Ezra still pays $8 rent');
+      t.equal(s.money, m + 8, 'rent credited');
+      // A saved and reloaded game keeps him there (nothing new is saved: the home follows the placed hut).
+      await t.game('act', 'save');
+      await t.game('act', 'reloadSave');
+      const again = await t.game('act', 'placeOf', 'ezraHome');
+      t.equal(`${again.x},${again.y}`, '18,11', 'after a reload his home is still the hut');
+      // Chapter 2 has no Ezra and no hut: the town place is untouched.
+      await chapter(t, 2);
+      const c2 = await t.game('act', 'placeOf', 'ezraHome');
+      const pl2 = (await t.state()).places, town2 = pl2.ezraHome || pl2.street;
+      t.equal(`${c2.x},${c2.y}`, `${town2.x},${town2.y}`, 'outside Chapter 1 ezraHome is the world place');
+    },
+  },
 ];
