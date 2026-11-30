@@ -1173,6 +1173,11 @@
    "h": 32,
    "w": 31
   },
+  "icon-tiller": {
+   "file": "px/32/icon-tiller.png",
+   "h": 32,
+   "w": 32
+  },
   "icon-tomato": {
    "file": "px/32/icon-tomato.png",
    "h": 32,

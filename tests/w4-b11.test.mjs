@@ -4,6 +4,8 @@
 // these checks pin it on the live passers-by and on the composed sprites), and the pen's cow, goat and hen play the
 // 2-frame idle/step strips packed from generated sheets (tools/pack-px.py `frames`): the step cell on the lifted step
 // while walking, a weight shift while standing, the standing cell under reduced motion.
+// W3-S3-07: from Chapter 5 slot 1 (the Garden tiller) shows the packed assets/px/32/icon-tiller.png in the hotbar and
+// in the world swing; Chapters 1-4 keep the hoe.
 // Every check waits on game state: scenes are seeded, and the render clock is pinned with the `clock` hook.
 import { chapter } from './helpers.mjs';
 
@@ -144,6 +146,39 @@ export const tests = [
       t.expect(shop.length === 1 && shop[0].tag === 'SPAN' && shop[0].w === 56 && shop[0].h === 34 && shop[0].bg === 'assets/px/32/animal-cow.png' && /^0(px)? 0(px)?$/.test(shop[0].pos), `the Ch 2 shop shows the cow strip's 56x34 standing cell`);
       await t.shot('w4-b11-shop-cow');
       await t.game('act', 'closeAll');
+    },
+  },
+  {
+    name: 'W3-S3-07 slot 1 shows the packed icon-tiller from Chapter 5 (hotbar and swing) and the hoe before',
+    viewports: ['desktop'],
+    async run(t) {
+      const slot = () => t.page.evaluate(() => {
+        const b = document.querySelector('#hotbar .slot[data-arg="0"]'), im = b && b.querySelector('img:not(.pxnum)');
+        return { icon: im?.dataset?.icon || '', src: im?.getAttribute('src') || '' };
+      });
+      for (const ch of [1, 4, 5, 6]) {
+        await chapter(t, ch, { at: 'field', time: 600 });
+        await waitArt(t);
+        await t.game('act', 'select', 0);
+        await t.waitFrames(1);
+        const s = await slot();
+        const want = ch >= 5 ? 'tiller' : 'hoe';
+        t.equal(s.icon, want, `Ch ${ch}: slot 1 shows the ${want}`);
+        t.equal(s.src, `assets/px/32/icon-${want}.png`, `Ch ${ch}: slot 1's icon is the packed icon-${want}.png (${s.src.slice(0, 40)})`);
+        await t.game('act', 'teleport', 8, 19, 'down');
+        await t.game('act', 'clock', 1000);
+        await t.game('act', 'use');
+        await t.game('act', 'clock', 1080);
+        await t.game('act', 'render');
+        const sw = await t.page.evaluate(() => {
+          const sc = window.__vovScene, ic = sc.PA.iconSprite(sc.R.lastSwingIcon, 32);
+          return { id: sc.R.lastSwingIcon, w: ic && (ic.naturalWidth || ic.width), h: ic && (ic.naturalHeight || ic.height), src: ic && ic.src ? ic.src.replace(/^.*\/assets\//, 'assets/') : null };
+        });
+        t.equal(sw.id, want, `Ch ${ch}: the world swing draws the ${want}`);
+        t.expect(sw.src === `assets/px/32/icon-${want}.png` && Math.max(sw.w, sw.h) <= 32, `Ch ${ch}: the swing sprite is the packed ${sw.w}x${sw.h} icon-${want} (${sw.src})`);
+        if (ch === 5) await t.shot('w4-b11-ch5-tiller-swing');
+        await t.game('act', 'clock', null);
+      }
     },
   },
 ];

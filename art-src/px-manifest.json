@@ -237,6 +237,7 @@
     "icon-sweetcorn": {"origin": "painted", "packer": "pack-px.py", "icon_box": 32, "shipped_w": 25, "shipped_h": 32, "outline": "selout", "key_holes": true},
     "icon-sweetpotato": {"origin": "painted", "packer": "pack-px.py", "icon_box": 32, "shipped_w": 29, "shipped_h": 32, "outline": "selout", "key_holes": true},
     "icon-tea": {"origin": "painted", "packer": "pack-px.py", "icon_box": 32, "shipped_w": 31, "shipped_h": 32, "outline": "selout", "key_holes": true},
+    "icon-tiller": {"origin": "px-gen", "packer": "pack-px.py", "prompts": "art-src/px-prompts/batch-14.md", "icon_box": 32, "shipped_w": 32, "shipped_h": 32, "outline": "selout", "key_holes": true},
     "icon-tomato": {"origin": "painted", "packer": "pack-px.py", "icon_box": 32, "shipped_w": 29, "shipped_h": 32, "outline": "selout", "key_holes": true},
     "icon-trout": {"origin": "painted", "packer": "pack-px.py", "icon_box": 32, "shipped_w": 32, "shipped_h": 21, "outline": "selout", "key_holes": true},
     "icon-tub": {"origin": "painted", "packer": "pack-px.py", "icon_box": 32, "shipped_w": 32, "shipped_h": 25, "outline": "selout", "key_holes": true},

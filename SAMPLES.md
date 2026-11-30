@@ -227,7 +227,7 @@ characters are rendered from `art-src/blender/characters.py`. Since wave 3 (W3-B
 stewards and named people are pixel sprite sheets generated for this game with AI image tools (OpenAI image
 generation; prompts in `art-src/px-prompts/batch-12.md`, packed by `tools/pack-chars-px.py --native`); the
 townsfolk and Chapters 4-6 still use the Blender-rendered atlases. Since wave 4 (W4-B11, W3-S1-05) the cow, goat and hen are 2-frame idle/step
-strips generated the same way (prompts in `art-src/px-prompts/batch-14.md`, packed by `tools/pack-px.py`).
+strips, and the Chapter 5-6 Garden tiller has its own icon (W3-S3-07), generated the same way (prompts in `art-src/px-prompts/batch-14.md`, packed by `tools/pack-px.py`).
 
 ## Pixel-art campaign (2026-11-01): pixel fonts
 
