@@ -553,6 +553,22 @@ canvas.vmap { width: 100%; max-width: 540px; height: auto; aspect-ratio: 60 / 44
 @media (min-width: 390px) and (max-width: 699px) and (min-height: 501px) {
   :root[data-text-scale="1"] #hud:not(.stack) .h-yr { display: inline; margin-left: 4px; }
 }
+/* W6-S5-12: the portrait phone's top row is one even band: the date/clock panel, the purse/energy panel and the three
+   buttons share the buttons' 44 px height at 100% text (two text lines on a 14 px pitch inside the pixel frame, no
+   notch under the buttons), and stretch to one shared height when larger text needs more; the goals button below
+   is 44 px too. Landscape phones keep their own single-row HUD (max-height: 500px). */
+@media (max-width: 699px) and (min-height: 501px) {
+  #hud .hud-l, #hud .h-stats { min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
+  #hud .h-btns { align-self: stretch; align-items: center; }
+  :root[data-text-scale="1"] #hud :is(.hud-l, .h-stats) { height: 44px; padding-top: 0; padding-bottom: 0; }
+  :root.px[data-text-scale="1"] #hud :is(.hud-l, .h-stats) { --px-lh: 18px; border-width: 4px; border-image-width: 4px; padding: 0 6px; }
+  :root[data-text-scale="1"] #hud .h-quest { height: 44px; }
+}
+/* W6-S5-12: the goals tracker is a button that opens Journal Goals, and says so with a chevron at its right end (a
+   whole-pixel mask in the text colour, kept clear of the ellipsis by the button's own right padding). */
+#hud .h-quest { position: relative; padding-right: 22px; --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='5' height='7' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='2' height='1'/%3E%3Crect x='1' y='1' width='2' height='1'/%3E%3Crect x='2' y='2' width='2' height='1'/%3E%3Crect x='3' y='3' width='2' height='1'/%3E%3Crect x='2' y='4' width='2' height='1'/%3E%3Crect x='1' y='5' width='2' height='1'/%3E%3Crect x='0' y='6' width='2' height='1'/%3E%3C/svg%3E"); }
+#hud .h-quest::after { content: ''; position: absolute; right: 6px; top: 50%; width: 10px; height: 14px; margin-top: -7px; background: var(--ui-fg); pointer-events: none;
+  -webkit-mask: var(--chev) center / 10px 14px no-repeat; mask: var(--chev) center / 10px 14px no-repeat; }
 
 /* W2-S4-02: the Day-1 Break ground spotlight reads as one underlined goal ("Start here" carries the meaning, not colour). */
 .h-quest.spotlight .q-spot { text-decoration: underline; text-decoration-color: var(--ui-accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
