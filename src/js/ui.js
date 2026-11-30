@@ -222,6 +222,9 @@ export function hotbar(gm) {
 }
 const VERB = { hoe: 'Till', jug: 'Water', axe: 'Chop', pick: 'Mine', scythe: 'Cut', rod: 'Fish', seed: 'Plant', placeable: 'Place' };
 function verb(id) { const d = D.ITEMS[id]; return VERB[id] || VERB[d.kind] || (d.energy ? 'Eat · ' + keyName(app.settings.keys.eat[0]) : ''); }
+// W5-P-N06: a slot pick, even of the slot already selected, shows the faded nameplate again (a fresh copy restarts its
+// fade); a changed slot gets its new plate from hotbar() on the next frame.
+export function revealName() { const pl = qs('#hot-name'); if (pl) pl.replaceWith(pl.cloneNode(true)); }
 export function resetHud() { for (const k of Object.keys(last)) delete last[k]; }
 
 // ---------- prompt ----------

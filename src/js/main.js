@@ -144,7 +144,8 @@ function theme(ch) { ui.applyTheme(ch); setEra(ch); }
 // W4-S5-02: one hotbar selection path for digits, Q/R, the wheel and hotbar clicks; the voice climbs with the slot.
 // W5-S5-02: announced
 // W4-S4-06: one tick per actual change; the selected slot's own digit or click stays silent (still announced)
-function selectSlot(i) { const S = app.gm.S, it = S.inv[i]; if (S.sel !== i) play('ui_hotbar', i); S.sel = i; ui.say(`Slot ${i + 1}: ${it ? D.itemName(it.id, S) : 'empty'}`); }
+// W5-P-N06: every pick shows the nameplate again, so asking for the slot already held answers on screen too
+function selectSlot(i) { const S = app.gm.S, it = S.inv[i]; if (S.sel !== i) play('ui_hotbar', i); S.sel = i; ui.revealName(); ui.say(`Slot ${i + 1}: ${it ? D.itemName(it.id, S) : 'empty'}`); }
 // W5-S1-03: one-tap mute (M, or Menu > Mute sound); Settings keeps its own Sound on / Muted / volume controls.
 function toggleMute() {
   app.settings.mute = !app.settings.mute; saveSettings(); applySettings();
