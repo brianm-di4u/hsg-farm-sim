@@ -12,7 +12,7 @@ import { chapter } from './helpers.mjs';
 const GAME = new URL('../', import.meta.url);
 const readJson = (p) => JSON.parse(fs.readFileSync(new URL(p, GAME), 'utf8'));
 // The Chapter 4-6 sheets this batch has shipped so far, and where to stand in each chapter.
-const SHIPPED = [[4, 'radio']];
+const SHIPPED = [[4, 'radio'], [5, 'town']];
 const waitArt = (t) => t.page.waitForFunction(() => { const s = window.__game.getState(); return s.artPending === 0 && s.artLoaded > 0; }, null, { timeout: 15000 });
 
 export const tests = [

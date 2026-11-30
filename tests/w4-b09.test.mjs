@@ -191,7 +191,7 @@ export const tests = [
       const gate = JSON.parse(r.stdout).gates[0];
       t.log(gate.notes.join(' | '));
       t.expect(gate.id === 'atlas_batches' && gate.passed, `check-pipeline atlas_batches passes (${gate.failures.join('; ')})`);
-      const want = ['chars-ch1=shipped', 'chars-ch2=shipped', 'chars-ch3=shipped', 'chars-ch4=shipped', 'chars-ch5=pending', 'chars-ch6=pending', 'chars-folk=pending', 'portraits=pending'];
+      const want = ['chars-ch1=shipped', 'chars-ch2=shipped', 'chars-ch3=shipped', 'chars-ch4=shipped', 'chars-ch5=shipped', 'chars-ch6=pending', 'chars-folk=pending', 'portraits=pending'];
       t.equal(gate.notes[0], want.join(', '), 'all 8 batches are recorded: Chapters 1-3 ship (Decision 160) and the Chapter 4-6 sheets as W4-B27 packs them; the rest wait for W4-B28 (Decision 164)');
       const pxm = readJson('art-src/px-manifest.json'), man = readJson('assets/px/manifest.json')['32'];
       t.expect(pxm.pending['chars-folk'] && pxm.pending['chars-folk'].muted === true, 'the commuter sheet is recorded to pack muted');

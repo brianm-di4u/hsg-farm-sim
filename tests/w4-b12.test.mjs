@@ -7,7 +7,7 @@
 import { chapter, freeField } from './helpers.mjs';
 
 // The chapters whose native sheet ships (W3-B18: 1-3; W4-B27: 4-6, one chapter at a time).
-const NATIVE = [1, 2, 3, 4];
+const NATIVE = [1, 2, 3, 4, 5];
 // The shipped Ch 4-6 stewards' headwear the hat-clearance check measures on the native rig (June Vale, Ch 5, wears none).
 const NATIVE_HATS = [[4, 'fedora']];
 
