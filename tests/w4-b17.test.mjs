@@ -6,8 +6,9 @@
 //   Chapter 1 person (a native chars-ch1 cell, the same whatever the look) every opaque cell pixel must land on the
 //   canvas as an exact k x k block.
 // W5-S2-05: Help names the ripe badge as it is drawn (a gold ring with a star); the About credit stays true for the art
-//   that ships now (AI image tools for the Chapter 1-3 people, Blender renders for the characters still drawn from
-//   the Blender-px atlases).
+//   that ships now (AI image tools for the people drawn from the generated chapter sheets, Blender renders exactly while
+//   any character, a chapter's named people or the passing townsfolk, still draws from the Blender-px atlases;
+//   W4-B27 widened the check from the Ch 4 roster when the Chapter 4-6 sheets shipped).
 // Nothing here is random, and every wait is on state, never on time (rulings 9 and 13).
 import { chapter } from './helpers.mjs';
 
@@ -67,7 +68,7 @@ export const tests = [
       const sizes = t.vp.width >= 700 ? [[t.vp.width, t.vp.height, 'desktop']] : [[390, 844, 'portrait'], [844, 390, 'landscape']];
       for (const [width, height, label] of sizes) {
         await t.page.setViewportSize({ width, height });
-        // Ch 4 (Ora: drawn from the Blender-px atlases), then Ch 1 (Josiah: a native chars-ch1 cell)
+        // Ch 4 (Ora), then Ch 1 (Josiah: a native chars-ch1 cell)
         for (const [ch, at, who] of [[4, 'farmDoor', 'ora'], [1, 'tradeCamp', 'josiah']]) {
           await chapter(t, ch, { at, time: 700 });
           await waitArt(t);
@@ -118,14 +119,18 @@ export const tests = [
     async run(t) {
       await chapter(t, 4, { time: 700 });
       await waitArt(t);
-      // Which characters draw from the generated sheets and which from the Blender-px atlases, Ch 1 and Ch 4.
+      // Which characters draw from the generated sheets and which from the Blender-px atlases: the Ch 4 people as
+      // drawn here, every chapter whose sheet is not in the manifest, and a Ch 4 passer-by (the muted townsfolk).
       const sources = await t.page.evaluate(() => {
         const sc = window.__vovScene, roster = sc.CHARACTER_ICONIC_TRAITS, look = { shirt: '#808080', pants: '#404040', hat: 'none', skin: 1 };
-        const out = {};
-        for (const id of Object.keys(roster)) { const sp = sc.PA.personSprite(id, look, 'down', 'idle', 32); if (sp) out[id] = { ch: roster[id].ch, src: sp.source }; }
+        const out = {}, man = ART_MANIFEST_PX['32'];
+        for (const id of Object.keys(roster)) { const sp = sc.PA.personSprite(id, look, 'down', 'idle', 32); if (sp) out[id] = { ch: roster[id].ch, src: sp.source, shipped: !!man[roster[id].sheet] }; }
+        const folk = sc.PA.personSprite('folk4-0', { ...look, muted: true }, 'down', 'idle', 32);
+        out['folk4-0'] = { ch: 4, src: folk && folk.source, shipped: !!man['chars-folk'] };
         return out;
       });
-      const ch4Blender = Object.values(sources).some((s) => s.ch === 4 && s.src === 'blender-px');
+      const blenderIds = Object.entries(sources).filter(([, s]) => (s.ch === 4 && s.src === 'blender-px') || !s.shipped).map(([id]) => id);
+      const ch4Blender = blenderIds.length > 0;
       await t.game('scene', 'help');
       const help = await t.page.textContent('#screen');
       t.expect(/Ripe crops wear a gold ring with a star\./.test(help), 'Help describes the ripe badge as drawn: a gold ring with a star');
@@ -135,7 +140,7 @@ export const tests = [
       await t.game('scene', 'about');
       const about = await t.page.textContent('#screen');
       t.expect(/made for this game with AI image tools/.test(about), 'About credits AI image tools (CD-WF0-04, decision 4)');
-      t.equal(/Blender renders/.test(about), ch4Blender, `About names Blender renders exactly while characters still draw from the Blender-px atlases (Ch 4 Blender-px: ${ch4Blender})`);
+      t.equal(/Blender renders/.test(about), ch4Blender, `About names Blender renders exactly while characters still draw from the Blender-px atlases (${blenderIds.join(', ') || 'none'})`);
       t.expect(!/finished by hand|Painted art/i.test(about), 'no "finished by hand" and no retired painted-art credit');
       t.expect(!/research\/|\.md\)|\(game\)/.test(about.replace(/SAMPLES\.md/g, '')), 'no repo paths or (game) tags in About');
       await t.shot('w4-b17-about');

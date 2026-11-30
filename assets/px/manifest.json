@@ -648,6 +648,18 @@
    "rows": 4,
    "w": 1638
   },
+  "chars-ch4": {
+   "cell": [
+    42,
+    63
+   ],
+   "file": "px/32/chars-ch4.png",
+   "h": 315,
+   "perDir": 13,
+   "rows": 5,
+   "tiredRow": 4,
+   "w": 1638
+  },
   "chars-dress": {
    "cell": [
     42,

@@ -146,8 +146,9 @@ export const tests = [
           const s = traits[id].sheet;
           (bySheet[s] || (bySheet[s] = [])).push(traits[id].slot);
         }
-        // The synthetic-sheet checks use Chapter 4 (Ora Fenwick, slot 1, the same row as Josiah), whose sheet is not
-        // shipped, so its baseline is Blender-px and injecting chars-ch4 never touches a shipped sheet (W3-B18).
+        // The synthetic-sheet checks use Chapter 4 (Ora Fenwick, slot 1, the same row as Josiah). In this Chapter 1 page
+        // chars-ch4 is never loaded (only the current chapter's sheet is), so its baseline is Blender-px whether or not
+        // the sheet ships (W4-B27 ships it); the shipped manifest record is put back afterwards.
         const josiahLook = { shirt: '#6a5a3a', pants: '#4a3a2a', hat: 'cap-fur', hair: '#6a6a6a', skin: 1, beard: true };
         const shippedSource = PA.personSprite('josiah', josiahLook, 'down', 'idle', 32)?.source || null;
         const oraLook = { shirt: '#3c9a4a', pants: '#4a5675', hat: 'none', hair: '#c8a060', dress: true, apron: '#efe7d2', skin: 0 };
@@ -162,6 +163,7 @@ export const tests = [
         sg.fillStyle = '#e020c0';
         sg.fillRect(0 * cw + 6, 1 * ch + 20, 6, 6);
         sg.fillRect(26 * cw + 6, 1 * ch + 20, 6, 6);
+        const shippedRec = ART_MANIFEST_PX['32']['chars-ch4'];
         ART_MANIFEST_PX['32']['chars-ch4'] = { file: 'px/32/chars-ch4.png', w: syn.width, h: syn.height, cell: [cw, ch], perDir: 13, rows };
         ART.imgs.set('chars-ch4', syn);
         let natDown = null, natRight = null;
@@ -176,6 +178,7 @@ export const tests = [
           delete ART_MANIFEST_PX['32']['chars-ch4'];
         }
         const postSp = PA.personSprite('ora', oraLook, 'down', 'idle', 32);
+        if (shippedRec) ART_MANIFEST_PX['32']['chars-ch4'] = shippedRec;
         return {
           actorCount: ids.length,
           badTraits,

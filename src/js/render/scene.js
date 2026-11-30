@@ -652,7 +652,11 @@ export function draw(gm, ui) {
     else if (fishing) frame = A.st === 'FISH_WAIT' || (A.st === 'FISH_CAST' && rest === 2) ? 'use4' : A.st === 'FISH_BITE' ? 'use3' : ['use2', 'use3', 'use4'][A.st === 'FISH_REEL' ? [1, 0, 2][rest] : rest];
     else if (acting) frame = prof === 'strike' ? (uf < 5 ? 'use' + uf : frame)
       : prof === 'reach' ? (rest === 2 ? frame : ['use4', 'use3'][rest]) : prof === 'pour' ? ['use4', 'use3', 'use3'][rest] : ['use2', 'use3', 'use4'][rest];
-    const sp = PA.personSprite('player' + S.ch, look, pl.face, frame, u);
+    // W4-B27 (ruling 17): a tired walk draws the sheet's tired row (shoulders sagged, head down) where it ships one.
+    const tired = A.st === 'FATIGUED_WALK' && !acting && !fishing;
+    if (tired && (!R.tiredLook || R.tiredLook.base !== look)) R.tiredLook = { base: look, look: { ...look, tired: true } };
+    const sp = PA.personSprite('player' + S.ch, tired ? R.tiredLook.look : look, pl.face, frame, u);
+    R.tiredDrawn = tired;
     // A native Wave 3 sheet (Decision 94) blits its own use frames intact: no 62% slice, no body offset (CD-WF3-01).
     R.nat = !!sp && sp.source === 'wave3-atlas';
     const tool = acting && prof !== 'reach' && prof !== 'fish' ? A.tool : null;

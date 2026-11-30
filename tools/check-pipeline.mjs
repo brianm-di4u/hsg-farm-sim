@@ -292,14 +292,19 @@ runGate('atlas_batches', (fail, note) => {
         if (JSON.stringify(got) !== JSON.stringify(want)) fail.push(`${name}: actors [${got.join(', ')}] must be the Ch ${ch} roster in slot order [${want.join(', ')}]`);
         const badTool = (rec.actors || []).filter((a, i) => (i === 0) !== !!a.tool).map((a) => a.id);
         if (badTool.length) fail.push(`${name}: only the slot-0 steward has a tool sheet (${badTool.join(', ')})`);
+        // W4-B27 (ruling 17): a steward's tired walk ships as one extra row after the actors (manifest.json tiredRow)
+        const badTired = (rec.actors || []).filter((a, i) => i !== 0 && a.tired).map((a) => a.id);
+        if (badTired.length) fail.push(`${name}: only the slot-0 steward has a tired-walk sheet (${badTired.join(', ')})`);
       } else if (rec.muted !== true) fail.push(`${name}: the commuter sheet is packed muted (muted: true, the L3 -12..-15% S rule)`);
     }
     if (!shipped) continue;
     const e = m32[name], file = path.join(px32Dir, name + '.png');
     if (!e || !fs.existsSync(file)) { fail.push(`${name}: recorded as shipped but missing from assets/px/32/ or manifest.json["32"]`); continue; }
-    if (name !== 'portraits' && (JSON.stringify(e.cell) !== JSON.stringify(spec.cell) || e.perDir !== spec.perDir || e.rows !== (rec.actors || []).length)) {
-      fail.push(`${name}: manifest.json cell ${JSON.stringify(e.cell)} perDir ${e.perDir} rows ${e.rows}, want ${spec.cell.join('x')} / ${spec.perDir} / ${(rec.actors || []).length}`);
+    const nAct = (rec.actors || []).length, nTired = (rec.actors || []).filter((a) => a.tired).length;
+    if (name !== 'portraits' && (JSON.stringify(e.cell) !== JSON.stringify(spec.cell) || e.perDir !== spec.perDir || e.rows !== nAct + nTired)) {
+      fail.push(`${name}: manifest.json cell ${JSON.stringify(e.cell)} perDir ${e.perDir} rows ${e.rows}, want ${spec.cell.join('x')} / ${spec.perDir} / ${nAct + nTired}`);
     }
+    if (name !== 'portraits' && (nTired ? e.tiredRow !== nAct : e.tiredRow != null)) fail.push(`${name}: manifest.json tiredRow ${e.tiredRow}, want ${nTired ? nAct : 'none'} (the steward's tired walk follows the actors)`);
     if (e.w !== rec.shipped_w || e.h !== rec.shipped_h) fail.push(`${name}: px-manifest shipped ${rec.shipped_w}x${rec.shipped_h} != manifest.json ${e.w}x${e.h}`);
     const bytes = fs.statSync(file).size;
     if (name === 'portraits') portraits += bytes; else { overworld += bytes; if (name.startsWith('chars-ch')) shippedCh++; }

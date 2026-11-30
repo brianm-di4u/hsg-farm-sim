@@ -458,6 +458,9 @@ export function nativeCharCrop(id, look, face, frame, man) {
     slot = Math.abs(h) % rows;
   }
   const col = pxCellIndex(face, frame, perDir);
+  // W4-B27 (ruling 17, W4-S1-14): a steward's tired walk (look.tired) draws its own row of whole cells, the shoulder
+  // sag drawn into the art, when the sheet ships one (tiredRow); tool cells and sheets without it are unchanged.
+  if (look && look.tired && spec && spec.slot === 0 && entry.tiredRow != null && !/^use/.test(frame)) return { sheet, row: entry.tiredRow, col, cw, ch, flip: face === 'right' };
   return { sheet, row: slot % rows, col, cw, ch, flip: face === 'right' };
 }
 // The packed 3:4 portrait atlas (W3-S1-02, CD-WF5-04): 48x64 cells, one column per chapter, the chapter's three named

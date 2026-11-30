@@ -1,13 +1,17 @@
 // W3-B18 (wave 3, WF-3 character iconography under Owner Decision 94):
-// W3-S1-01 the pixel-native chapter sheets (chars-ch1..3 shipped; Ch 4-6 fall back to the Blender-px atlases),
+// W3-S1-01 the pixel-native chapter sheets (chars-ch1..3 shipped in W3-B18, chars-ch4..6 in W4-B27; a chapter
+//   whose sheet is not shipped falls back to the Blender-px atlases),
 // W3-S1-04 the retired 62% slices and CHAR_RIG.handSocket, W3-S1-02 the 48x64 / 96x128 portrait slots and atlas crop.
 import { chapter, freeField } from './helpers.mjs';
 
+// The chapters whose sheets ship (W3-B18: 1-3; W4-B27: 4-6, one chapter at a time) and the first one still waiting.
+const SHIPPED = [[1, 'tradeCamp'], [2, 'stage'], [3, 'bathhouse'], [4, 'radio']];
+const UNSHIPPED = [5, 'town', 'rusty'];
 const waitArt = (t) => t.page.waitForFunction(() => { const s = window.__game.getState(); return s.artPending === 0 && s.artLoaded > 0; }, null, { timeout: 15000 });
 
 export const tests = [
   {
-    name: 'W3-S1-01 Ch 1-3 people draw whole 42x63 cells from chars-ch1..3 (4-pose stride, 5 steward tool poses); Ch 4 falls back cleanly',
+    name: 'W3-S1-01 every shipped chapter's people draw whole 42x63 cells from chars-ch<N> (4-pose stride, 5 steward tool poses); an unshipped chapter falls back cleanly',
     viewports: ['desktop', 'mobile'],
     async run(t) {
       const audit = async (ch, at) => {
@@ -41,7 +45,7 @@ export const tests = [
           return { out, chibi: [sc.R.ts, sc.R.ts * 1.5] };
         }, ch);
       };
-      for (const [ch, at] of [[1, 'tradeCamp'], [2, 'stage'], [3, 'bathhouse']]) {
+      for (const [ch, at] of SHIPPED) {
         const { out, chibi } = await audit(ch, at);
         const ids = Object.keys(out);
         t.equal(ids.length, 4, `Ch ${ch} roster has its steward and three named people`);
@@ -56,16 +60,19 @@ export const tests = [
         t.expect(chibi[0] >= 30 && chibi[1] >= 45, `CD-WF6-03 chibi scale kept (${chibi.join('x')} CSS px)`);
       }
       await t.shot('w3-b18-ch3-native');
-      // Ch 4's sheet is not shipped yet: the loader falls back to the Blender-px atlases with no gap.
-      await chapter(t, 4, { at: 'radio', time: 600 });
-      await waitArt(t);
-      const ch4 = await t.page.evaluate(() => {
-        const PA = window.__vovScene.PA;
-        const sp = PA.personSprite('june', { shirt: '#f6c933', pants: '#1f2f5c', hat: 'none', hair: '#8a3a2a', dress: true, skin: 3 }, 'down', 'walk2', 32);
-        return { src: sp && sp.source, inMan: !!ART_MANIFEST_PX['32']['chars-ch4'] };
-      });
-      t.equal(ch4.src, 'blender-px', 'Ch 4 people fall back to the Blender-px atlases while chars-ch4 is unshipped');
-      t.equal(ch4.inMan, false, 'chars-ch4 is not in the manifest');
+      // A chapter whose sheet is not shipped yet: the loader falls back to the Blender-px atlases with no gap.
+      if (UNSHIPPED) {
+        const [ch, at, id] = UNSHIPPED;
+        await chapter(t, ch, { at, time: 600 });
+        await waitArt(t);
+        const r = await t.page.evaluate(([ch, id]) => {
+          const PA = window.__vovScene.PA;
+          const sp = PA.personSprite(id, { shirt: '#f6c933', pants: '#1f2f5c', hat: 'none', hair: '#8a3a2a', skin: 3 }, 'down', 'walk2', 32);
+          return { src: sp && sp.source, inMan: !!ART_MANIFEST_PX['32']['chars-ch' + ch] };
+        }, [ch, id]);
+        t.equal(r.src, 'blender-px', `Ch ${ch} people fall back to the Blender-px atlases while chars-ch${ch} is unshipped`);
+        t.equal(r.inMan, false, `chars-ch${ch} is not in the manifest`);
+      }
     },
   },
   {

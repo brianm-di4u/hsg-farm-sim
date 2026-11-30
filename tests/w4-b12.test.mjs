@@ -6,6 +6,11 @@
 //   on the Blender-px cells), held by its handle (TOOL_GRIP), and stays at least 4 art px clear of a tall hat.
 import { chapter, freeField } from './helpers.mjs';
 
+// The chapters whose native sheet ships (W3-B18: 1-3; W4-B27: 4-6, one chapter at a time).
+const NATIVE = [1, 2, 3, 4];
+// The shipped Ch 4-6 stewards' headwear the hat-clearance check measures on the native rig (June Vale, Ch 5, wears none).
+const NATIVE_HATS = [[4, 'fedora']];
+
 const waitArt = (t) => t.page.waitForFunction(() => { const s = window.__game.getState(); return s.artPending === 0 && s.artLoaded > 0; }, null, { timeout: 15000 });
 // The whole scene canvas, hashed (FNV-1a over its pixels), plus the ambient state the frame drew from.
 const frame = (t) => t.page.evaluate(() => {
@@ -97,17 +102,20 @@ export const tests = [
     name: 'W4-S1-05 every held tool is drawn at its CHAR_RIG socket (native and Blender-px rigs, all four facings, strike, pour, sweep and the Ch 5-6 tiller)',
     viewports: ['desktop'],
     async run(t) {
-      // ch: [rig, [state, tool, len, imp]...]: Ch 1 draws the native sheet, Ch 4 and Ch 5 the Blender-px cells.
+      // ch: [[state, tool, len, imp]...]. A chapter whose sheet ships draws the native rig (NATIVE); the Blender-px rig is
+      // checked on Ch 4 with its sheet taken out of the manifest for the run (W4-B27 ships chars-ch4..6).
       const plan = { 1: [['ACT_STRIKE', 'hoe', 15, 3], ['ACT_STRIKE', 'axe', 17, 4], ['ACT_POUR', 'jug', 15, 2], ['ACT_SWEEP', 'scythe', 14, 2]],
         4: [['ACT_STRIKE', 'hoe', 15, 3], ['ACT_STRIKE', 'pick', 17, 4], ['ACT_POUR', 'jug', 15, 2], ['ACT_SWEEP', 'scythe', 14, 2]],
         5: [['ACT_TILLER', 'hoe', 17, 3], ['ACT_STRIKE', 'axe', 17, 4]] };
-      for (const ch of [1, 4, 5]) {
+      for (const [ch, hide] of [[1, false], [4, false], [5, false], [4, true]]) {
         await chapter(t, ch);
         await waitArt(t);
         const [f] = await freeField(t);
         await t.game('act', 'teleport', f.x, f.y, 'down');
-        const out = await t.page.evaluate((specs) => {
+        const out = await t.page.evaluate(([specs, hide]) => {
           const app = window.__vovApp, sc = window.__vovScene, R = sc.R, A = app.gm.anim, S = app.gm.S, TK = sc.TICK_MS, T = 300000, bad = [], seen = new Set();
+          const man = ART_MANIFEST_PX['32'], key = 'chars-ch' + S.ch, rec = man[key];
+          if (hide) delete man[key];
           let drawn = 0, nat = null;
           window.__game.act('clock', T);
           for (const face of ['down', 'up', 'left', 'right']) for (const [st, tool, len, imp] of specs) {
@@ -126,10 +134,12 @@ export const tests = [
             }
           }
           window.__game.act('clock', null);
+          if (hide && rec) man[key] = rec;
           return { bad, drawn, nat, seen: [...seen] };
-        }, plan[ch]);
-        t.expect(out.drawn >= 40, `Ch ${ch}: tool frames drawn (${out.drawn})`);
-        t.equal(out.nat, ch === 1, `Ch ${ch} draws the ${ch === 1 ? 'native' : 'Blender-px'} rig`);
+        }, [plan[ch], hide]);
+        const nat = !hide && NATIVE.includes(ch);
+        t.expect(out.drawn >= 40, `Ch ${ch}${hide ? ' (sheet hidden)' : ''}: tool frames drawn (${out.drawn})`);
+        t.equal(out.nat, nat, `Ch ${ch}${hide ? ' (sheet hidden)' : ''} draws the ${nat ? 'native' : 'Blender-px'} rig`);
         t.equal(out.bad.length, 0, `Ch ${ch}: every held tool sits on its socket (${out.bad.slice(0, 6).join(' | ')})`);
         t.expect(out.seen.length === 4 * new Set(plan[ch].map((p) => p[0])).size, `Ch ${ch}: all four facings for each profile (${out.seen.join(' ')})`);
       }
@@ -157,18 +167,26 @@ export const tests = [
     name: 'W4-S1-05 every held tool stays at least 4 art px clear of a slouch hat, bonnet, fedora and toque, in all four facings',
     viewports: ['desktop'],
     async run(t) {
-      // Native rig: Caleb's slouch hat (Ch 2) and Nora's bonnet (Ch 3) on their own sheets. Blender-px rig: the Ch 4
-      // steward composed with each tall hat (slouch brim, bonnet, fedora, toque).
-      await chapter(t, 2);
-      await waitArt(t);
-      const pre2 = await t.page.evaluate(() => { const o = {}; for (const f of ['down', 'up', 'left', 'right']) for (const fr of ['idle', 'use0', 'use1', 'use2', 'use3', 'use4']) { const sp = window.__vovScene.PA.personSprite('player2', {}, f, fr, 32); o[f + '|' + fr] = { url: sp.c.toDataURL(), ox: sp.ox, oy: sp.oy, src: sp.source }; } return o; });
-      t.expect(Object.values(pre2).every((v) => v.src === 'wave3-atlas'), 'Ch 2 steward drawn from the native sheet');
+      // Native rig: Caleb's slouch hat (Ch 2), Nora's bonnet (Ch 3) and, as W4-B27 ships them, Ray's fedora (Ch 4) and
+      // Sam's cap (Ch 6), each on its own sheet (ruling 17: rerun against the native Ch 4-6 sheets). Blender-px rig:
+      // the Ch 4 steward composed with each tall hat (slouch brim, bonnet, fedora, toque).
+      const grab = async (ch) => {
+        await chapter(t, ch);
+        await waitArt(t);
+        const pre = await t.page.evaluate((id) => { const o = {}; for (const f of ['down', 'up', 'left', 'right']) for (const fr of ['idle', 'use0', 'use1', 'use2', 'use3', 'use4']) { const sp = window.__vovScene.PA.personSprite(id, {}, f, fr, 32); o[f + '|' + fr] = { url: sp.c.toDataURL(), ox: sp.ox, oy: sp.oy, src: sp.source }; } return o; }, 'player' + ch);
+        t.expect(Object.values(pre).every((v) => v.src === 'wave3-atlas'), `Ch ${ch} steward drawn from the native sheet`);
+        return pre;
+      };
+      const extra = [];
+      for (const [ch, hat] of NATIVE_HATS) extra.push({ id: 'player' + ch, hat, rows: 4, pre: await grab(ch) });
+      const pre2 = await grab(2);
       await chapter(t, 3);
       await waitArt(t);
-      const native = await t.page.evaluate(clearance, { rig: 'handSocket', sprites: [{ id: 'player2', hat: 'slouch', rows: 4, pre: pre2 }, { id: 'player3', hat: 'bonnet', rows: { down: 4, left: 4, right: 4, up: 12 } }] });
+      const native = await t.page.evaluate(clearance, { rig: 'handSocket', sprites: [{ id: 'player2', hat: 'slouch', rows: 4, pre: pre2 }, { id: 'player3', hat: 'bonnet', rows: { down: 4, left: 4, right: 4, up: 12 } }, ...extra] });
       await chapter(t, 4);
       await waitArt(t);
       const L4 = { shirt: '#c8452b', pants: '#1f2f5c', hair: '#1f1a16', skin: 2 };
+      // the Blender-px rig never draws the shipped sheet: synthetic ids off the roster always compose from the atlases
       const fallback = await t.page.evaluate(clearance, { rig: 'fallbackSocket', sprites: ['brim', 'bonnet', 'fedora', 'toque'].map((h) => ({ id: 'w4b12-' + h, hat: h, look: { ...L4, hat: h }, bare: { id: 'w4b12-none', look: { ...L4, hat: 'none' } } })) });
       for (const [name, r] of [['native', native], ['Blender-px', fallback]]) {
         t.expect(r.masks.every((m) => m.down > 20), `${name}: each hat is found facing down (${r.masks.map((m) => m.hat + ':' + m.down).join(' ')})`);

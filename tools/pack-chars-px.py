@@ -384,14 +384,19 @@ def place(cell_w, cell_h, fig, base=NAT_BASE):
 
 
 def native_actor(rec, gen):
-    """The 39 cells (3 directions x 13) of one actor as a 63 x (39*42) RGBA strip, plus a report."""
+    """The 39 cells (3 directions x 13) of one actor as a 63 x (39*42) RGBA strip, plus a report. A steward with a
+    `tired` sheet (W4-B27, ruling 17: the tired walk's shoulder sag, which CD-WF3-01 forbids slicing) also returns a
+    second strip in the same 13-per-direction layout: its idle and walk cells from the tired walk sheet, its use
+    cells empty. It shares the actor's palette and scale, so the sag is the drawn pose and nothing else moves."""
     cw, chh = NAT_CELL
     walk = cut_grid(os.path.join(gen, rec['walk']), 3, 5)
     tool = cut_grid(os.path.join(gen, rec['tool']), 3, 5) if rec.get('tool') else None
-    crops = [c for r in walk for c in r] + ([c for r in tool for c in r] if tool else [])
+    tired = cut_grid(os.path.join(gen, rec['tired']), 3, 5) if rec.get('tired') else None
+    crops = [c for r in walk for c in r] + ([c for r in tool for c in r] if tool else []) + ([c for r in tired for c in r] if tired else [])
     pal = actor_palette(crops, rec.get('colors', 16))  # 16 colours an actor: 6 sheets within the 240 KB budget
     scale = rec.get('scale', NAT_SCALE)  # one scale for every actor: art px per source px
     strip = np.zeros((chh, cw * 39, 4), np.uint8)
+    tstrip = np.zeros((chh, cw * 39, 4), np.uint8) if tired else None
     for d in range(3):
         flip = d == 2 and rec.get('flip_side')
         def cellfig(c):
@@ -403,9 +408,13 @@ def native_actor(rec, gen):
         frames += [cellfig(tool[d][k]) for k in range(5)] if tool else [np.zeros_like(stand)] * 5
         for k, f in enumerate(frames):
             strip[:, (d * 13 + k) * cw:(d * 13 + k + 1) * cw] = f
+        if tired:
+            tstand = cellfig(tired[d][0])
+            for k, f in enumerate([tstand, tstand] + [cellfig(tired[d][j]) for j in WALK_MAP]):
+                tstrip[:, (d * 13 + k) * cw:(d * 13 + k + 1) * cw] = f
     a = strip[..., 3] > 0
     ys = np.where(a.any(1))[0]
-    return strip, {'id': rec['id'], 'scale': round(scale, 4), 'top': int(ys[0]), 'bottom': int(ys[-1])}
+    return strip, {'id': rec['id'], 'scale': round(scale, 4), 'top': int(ys[0]), 'bottom': int(ys[-1]), 'tired': tstrip}
 
 
 def portrait_cells(path, n, pal_colors=32):
@@ -490,7 +499,7 @@ def pack_native(only=None):
     need = []
     for name, rec in sheets.items():
         for act in rec.get('actors', []):
-            need += [act['walk']] + ([act['tool']] if act.get('tool') else [])
+            need += [act['walk']] + ([act['tool']] if act.get('tool') else []) + ([act['tired']] if act.get('tired') else [])
         need += rec.get('sources', [])
     missing = [p for p in need if not os.path.exists(os.path.join(gen, p))]
     if missing:
@@ -516,17 +525,24 @@ def pack_native(only=None):
             mt[name] = {'file': f'px/32/{name}.png', 'w': int(atlas.shape[1]), 'h': int(atlas.shape[0]), 'cell': [pw, ph], 'grid': [cols, rows]}
             print(name, atlas.shape[1], atlas.shape[0], os.path.getsize(os.path.join(out_dir, name + '.png')), 'bytes')
             continue
-        rows = []
+        rows, tired = [], []
         for act in rec['actors']:
             strip, rep = native_actor(act, gen)
             rows.append(strip)
-            print(name, rep)
+            if rep['tired'] is not None:
+                tired.append(rep['tired'])
+            print(name, {k: v for k, v in rep.items() if k != 'tired'})
+        # the steward's tired walk goes in the row after the actors (manifest.json tiredRow; nativeCharCrop reads it)
+        tired_row = len(rows) if tired else None
+        rows += tired
         sheet = np.concatenate(rows, 0)
         if rec.get('muted'):  # the L3 commuter sheet: muted at pack time, so the runtime blits it as is
             sheet = mute_l3(sheet)
         sheet = limit_colors(sheet)
         PZ.save_png(sheet, os.path.join(out_dir, name + '.png'))
         mt[name] = {'file': f'px/32/{name}.png', 'w': int(sheet.shape[1]), 'h': int(sheet.shape[0]), 'cell': [cw, chh], 'perDir': 13, 'rows': len(rows)}
+        if tired_row is not None:
+            mt[name]['tiredRow'] = tired_row
         print(name, sheet.shape[1], sheet.shape[0], os.path.getsize(os.path.join(out_dir, name + '.png')), 'bytes')
     json.dump(pm, open(pm_path, 'w', encoding='utf-8'), indent=1, sort_keys=True)
     bad = [f'{k} {v.get("shipped_w")}x{v.get("shipped_h")} != packed {mt[k]["w"]}x{mt[k]["h"]}' for k, v in sheets.items()
@@ -557,7 +573,7 @@ def native_status():
         state = 'unrecorded' if rec is None else 'shipped' if name in pxm['assets'] else 'pending'
         files = []
         for act in (rec or {}).get('actors', []):
-            files += [act['walk']] + ([act['tool']] if act.get('tool') else [])
+            files += [act['walk']] + ([act['tool']] if act.get('tool') else []) + ([act['tired']] if act.get('tired') else [])
         files += (rec or {}).get('sources', [])
         have = [f for f in files if os.path.exists(os.path.join(gen, f))]
         png = os.path.join(out_dir, name + '.png')
