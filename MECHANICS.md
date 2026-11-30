@@ -125,7 +125,9 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   hotspot tiles per water zone (creek, and lake from Ch. 4; 4–6 on a steam-fog day, `FOG_RIPPLES`): ripple
   casts guarantee 0% empty casts, faster
   bites (0.75–2.0 s), and boosted rare-species odds. Calm open water has a 1.0–3.5 s bite window and a 15%
-  empty-cast rate that refunds 2 energy on a dry cast. On a bite a "!" appears and the player has 0.6 s
+  empty-cast rate that refunds 2 energy on a dry cast. For the 6 ticks (0.1 s) before a bite the bobber nibbles
+  (a 1 art-px twitch and a small water ring; a still ring under reduced motion), a tell only: it changes neither
+  the bite time nor the window. On a bite a "!" appears and the player has 0.6 s
   (0.9 s with the timing assist) to press Use. Success picks a fish from the water's table (creek, lake) by
   chapter and season, weighted (morning before 11:00 and creek-bridge proximity boost channel catfish). Miss = nothing.
 - **Livestock (lite):** Chapters 2–6 add one animal type (cow, cow, goat, hen, hen). A pen holds up to 4.

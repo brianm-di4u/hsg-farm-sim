@@ -3,6 +3,8 @@
 //   turns back when they leave (render only: n.face, NPC paths, schedules and the save never change); a tired walk
 //   (energy <= 15) plays the stride at 0.7x, the sim's own speed ratio, and sheds a sweat bead every 90 anim ticks
 //   (none under reduced motion).
+// W4-S2-05: on exactly the 6 ticks before a bite the bobber nibbles (a 1 art-px tremor and a water ring; under reduced
+//   motion one still ring); it only reads biteAt, so bite timing and the 36/54-tick reaction window are unchanged.
 // Every wait below is on game state (the paused game is stepped tick by tick); nothing waits on time (ruling 13).
 import { chapter } from './helpers.mjs';
 
@@ -153,6 +155,65 @@ export const tests = [
       await t.page.evaluate(() => { const A = window.__vovApp.gm.anim; for (let i = 0; i < 400 && !(A.tick % 90 === 8 && A.st === 'FATIGUED_WALK'); i++) window.__game.step(1); });
       await t.page.keyboard.up('ArrowRight');
       await t.shot('w4b13-sweat', { wait: false });
+    },
+  },
+  {
+    name: 'W4-S2-05 the bobber nibbles (1 art-px tremor and a water ring) on exactly the 6 ticks before a bite; a still ring under reduced motion; bite timing and f.win unchanged',
+    viewports: ['desktop'],
+    async run(t) {
+      // Cast at the Ch 1 creek, then make this cast a bite 14 ticks on (the nibble only reads biteAt; it never sets it).
+      const cast = async (reduced, assist = false) => {
+        await chapter(t, 1);
+        await t.game('act', 'fill', [['rod', 1]]);
+        await t.game('act', 'selectItem', 'rod');
+        await t.game('act', 'teleport', 21, 18, 'right');
+        await t.page.evaluate(([r, a]) => { window.__vovScene.R.reduced = r; window.__vovApp.gm.S.assist = a; }, [reduced, assist]);
+        return t.page.evaluate(() => {
+          const app = window.__vovApp, S = app.gm.S, A = app.gm.anim, R = window.__vovScene.R;
+          app.queue.push({ k: 'use' });
+          for (let i = 0; i < 20 && A.st !== 'FISH_WAIT'; i++) window.__game.step(1);
+          const f = S.fishing;
+          if (!f) return null;
+          f.empty = false; f.biteAt = f.t + 14;
+          const biteAt = f.biteAt, win = f.win, out = [];
+          for (let i = 0; i < 18 && S.fishing; i++) {
+            window.__game.step(1);
+            const b = R.lastBobber;
+            out.push({ left: biteAt - S.fishing.t, phase: S.fishing.phase, nibble: !!A.nibble, cue: b.nibble, dip: b.dip, ring: b.ring });
+          }
+          R.reduced = false;
+          return { biteAt, biteAtAfter: S.fishing ? S.fishing.biteAt : null, win, winAfter: S.fishing ? S.fishing.win : null, out };
+        });
+      };
+      const run = await cast(false);
+      t.expect(!!run, 'a cast entered FISH_WAIT');
+      const cue = run.out.filter((o) => o.cue >= 0);
+      t.equal(cue.map((o) => o.left), [6, 5, 4, 3, 2, 1], `the nibble shows on exactly the 6 ticks before the bite (${run.out.map((o) => o.left + ':' + o.cue).join(' ')})`);
+      t.expect(cue.every((o) => o.phase === 'wait' && o.nibble), 'all six while still waiting');
+      t.equal(run.out.find((o) => o.left === 0).phase, 'bite', 'the bite lands on biteAt, as before');
+      t.equal(cue.map((o) => o.dip), [1, 0, 1, 0, 1, 0], 'a 1 art-px tremor, starting on the first nibble tick');
+      t.expect(cue.every((o, i) => o.ring >= 3 && (i === 0 || o.ring >= cue[i - 1].ring)), `a water ring snaps out round the bobber in whole art px (${cue.map((o) => o.ring).join(',')})`);
+      t.expect(run.out.filter((o) => o.left > 6).every((o) => o.cue < 0 && !o.ring && o.dip === 0), 'nothing before the nibble');
+      t.equal([run.biteAtAfter, run.win, run.winAfter], [run.biteAt, 36, 36], 'biteAt untouched and the reaction window stays 36 ticks');
+      // Reduced motion: no tremor, a still ring (the same size every tick) on the same 6 ticks.
+      const still = await cast(true);
+      const sc = still.out.filter((o) => o.cue >= 0);
+      t.equal(sc.map((o) => o.left), [6, 5, 4, 3, 2, 1], 'reduced motion: the cue shows on the same 6 ticks');
+      t.expect(sc.every((o) => o.dip === 0) && new Set(sc.map((o) => o.ring)).size === 1 && sc[0].ring >= 4, `reduced motion: no tremor, one still ring (${sc.map((o) => o.ring).join(',')})`);
+      // The timing assist keeps its 54-tick window.
+      const assist = await cast(false, true);
+      t.equal([assist.win, assist.winAfter], [54, 54], 'the assist window stays 54 ticks');
+      // A capture on the third nibble tick.
+      await chapter(t, 1);
+      await t.game('act', 'fill', [['rod', 1]]);
+      await t.game('act', 'selectItem', 'rod');
+      await t.game('act', 'teleport', 21, 18, 'right');
+      await t.page.evaluate(() => {
+        const app = window.__vovApp, A = app.gm.anim; app.queue.push({ k: 'use' });
+        for (let i = 0; i < 20 && A.st !== 'FISH_WAIT'; i++) window.__game.step(1);
+        const f = app.gm.S.fishing; f.empty = false; f.biteAt = f.t + 9; window.__game.step(5);
+      });
+      await t.shot('w4b13-nibble', { wait: false });
     },
   },
 ];

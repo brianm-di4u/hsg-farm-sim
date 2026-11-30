@@ -781,12 +781,23 @@ export function draw(gm, ui) {
   if (S.fishing) {
     const f = S.fishing;
     // A bite plunges the bobber 5 art px, then it rides 2 art px down until the strike (W4-S2-03).
-    // FISH_WAIT nibbles 1 art px in the last 6 ticks before a bite (W4-S2-01).
-    const sb = R.biteAt != null && now >= R.biteAt ? now - R.biteAt : 1e9, nib = gm.anim && gm.anim.nibble && !R.reduced ? (Math.floor(now / 50) % 2) * q : 0;
+    // FISH_WAIT nibbles on the 6 ticks before a bite (W4-S2-01, W4-S2-05): counted on the sim's own f.t, so it shows
+    // on exactly those ticks and only reads biteAt (bite timing, odds and f.win are the sim's). A 1 art-px tremor on
+    // every other tick, from the first, and a water ring that snaps out round the bobber in whole art px; reduced
+    // motion keeps one still ring and no tremor.
+    const sb = R.biteAt != null && now >= R.biteAt ? now - R.biteAt : 1e9;
+    const nk = gm.anim && gm.anim.nibble && f.phase === 'wait' ? f.t - (f.biteAt - 6) : -1;
+    const nib = nk >= 0 && !R.reduced && nk % 2 === 0 ? q : 0, ring = nk < 0 ? 0 : R.reduced ? 5 : Math.round(3 + 4 * snapOut((nk + 1) / 6));
     const dip = f.phase === 'bite' ? (sb < 50 ? 5 : 2) * q : nib;
-    R.lastBobber = { phase: f.phase, dip: dip / q };
-    const bx = (f.x + 0.5) * u, by = (f.y + 0.5) * u + (f.phase === 'bite' || nib ? dip : PX.on ? 0 : Math.sin(now / 300) * u * 0.04);
+    R.lastBobber = { phase: f.phase, dip: dip / q, nibble: nk, ring };
+    const bx = (f.x + 0.5) * u, by = (f.y + 0.5) * u + (f.phase === 'bite' || nk >= 0 ? dip : PX.on ? 0 : Math.sin(now / 300) * u * 0.04);
     const [tx, ty] = R.rodTipPx || [pl.x * u + u * 0.25, (pl.y - 1.0) * u], my = Math.min(by, ty) - u * 0.3;
+    if (ring) {
+      ctx.globalAlpha = R.reduced ? 0.9 : 0.95 - nk * 0.08; ctx.fillStyle = ctx.strokeStyle = '#d8f0ff';
+      if (PX.on) pxRing(ctx, Math.floor(bx / q) * q + q, Math.floor(((f.y + 0.5) * u) / q) * q + 2 * q, ring * q, Math.max(1, Math.round(ring * 0.4)) * q);
+      else { ctx.lineWidth = Math.max(1, u * 0.03); ctx.beginPath(); ctx.ellipse(bx, (f.y + 0.5) * u + u * 0.06, ring * u / 32, ring * u / 80, 0, 0, 7); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
     // 1 art-px line in five Bresenham spans that sag between the rod tip and the bobber, a pixel bobber
     if (PX.on) {
       let p0 = [Math.floor(tx / q), Math.floor(ty / q)];
