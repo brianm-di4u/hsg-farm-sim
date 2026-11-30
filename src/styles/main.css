@@ -42,6 +42,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
    pinch (none), and every screen and panel takes vertical pans only (pan-y), so long panels scroll by touch. */
 #hud { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 8px; align-items: flex-start; padding: calc(8px + var(--safe-t)) calc(8px + var(--safe-r)) 8px calc(8px + var(--safe-l)); pointer-events: none; z-index: 5; font-family: var(--ui-font); touch-action: none; }
 #hud > * { pointer-events: auto; }
+/* W5-S3-05: on a monitor wider than 1440 px the HUD's two ends stay within 1440 px, centred, not at the screen's edges. */
+#hud { max-width: 1440px; margin: 0 auto; }
 .panel-s { background: var(--ui-bg); color: var(--ui-fg); border: 2px solid var(--ui-border); border-radius: var(--r); padding: 6px 10px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
 .hud-l { min-width: 9.5rem; }
 .h-date { font-weight: 700; font-size: 1.02rem; font-family: var(--ui-display); letter-spacing: .01em; }
@@ -105,7 +107,7 @@ body.modal-open :is(#hud, #hud > *, #hotbar) { pointer-events: none; }
 .screen { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(10,8,6,.55); padding: calc(12px + var(--safe-t)) calc(12px + var(--safe-r)) calc(12px + var(--safe-b)) calc(12px + var(--safe-l)); font-family: var(--ui-font); touch-action: pan-y; }
 .screen.title { background: transparent; display: flex; flex-direction: column; align-items: center; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; }
 .screen.title > .title-wrap { margin: auto 0; }
-.panel { background: var(--ui-bg); color: var(--ui-fg); border: 3px solid var(--ui-border); border-radius: 14px; width: min(46rem, 100%); max-height: calc(100vh - 24px - var(--safe-t) - var(--safe-b)); max-height: calc(100dvh - 24px - var(--safe-t) - var(--safe-b)); overflow: auto; touch-action: pan-y; padding: 16px 18px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+.panel { background: var(--ui-bg); color: var(--ui-fg); border: 3px solid var(--ui-border); border-radius: 14px; width: min(46rem, 100%); max-height: calc(100vh - 24px - var(--safe-t) - var(--safe-b)); max-height: calc(100dvh - 24px - var(--safe-t) - var(--safe-b)); overflow: auto; touch-action: pan-y; --pad-t: 16px; --pad-x: 18px; padding: var(--pad-t) var(--pad-x); box-shadow: 0 8px 30px rgba(0,0,0,.5); }
 .panel h2 { margin: 0 0 8px; font-size: 1.5rem; font-family: var(--ui-display); font-weight: 700; letter-spacing: .01em; }
 .panel h3 { margin: 12px 0 6px; font-size: 1.12rem; font-family: var(--ui-display); }
 .panel p { margin: 6px 0; line-height: 1.45; }
@@ -154,6 +156,16 @@ body.modal-open :is(#hud, #hud > *, #hotbar) { pointer-events: none; }
 .kbd { display: inline-block; min-width: 1.6em; padding: 0 5px; border: 1.5px solid var(--ui-fg); border-radius: 4px; font-family: var(--font-sans); font-size: 0.85em; text-align: center; }
 table.keys { border-collapse: collapse; width: 100%; }
 table.keys td { padding: 4px 6px; border-bottom: 1px solid rgba(0,0,0,.12); vertical-align: middle; }
+/* W5-S3-05: a long panel keeps its head (title, purse, Close) stuck to the top over the panel's own padding (sticky
+   insets count from the padding edge, hence -pad), while the
+   panel itself stays the scroll region; a 2 px rule under the head once the body has scrolled under it, and a soft
+   bottom fade only while more sits below (ui.panelEdges sets .scrolled, .more and --head-h). The fade never takes a
+   tap, and at the end of the panel it is gone, so the last row's controls are never under it. */
+.panel-head { position: sticky; top: calc(-1 * var(--pad-t)); z-index: 2; margin: calc(-1 * var(--pad-t)) calc(-1 * var(--pad-x)) 0; padding: var(--pad-t) var(--pad-x) 0; background: var(--ui-bg); }
+.panel.scrolled > .panel-head { box-shadow: 0 2px 0 var(--ui-border); }
+.screen > .panel { scroll-padding: calc(var(--head-h, 0px) + 4px) 0 28px; }
+.screen > .panel::after { content: ''; display: block; position: sticky; bottom: calc(-1 * var(--pad-t)); height: 28px; margin: -28px calc(-1 * var(--pad-x)) 0; background: linear-gradient(color-mix(in srgb, var(--ui-bg) 0%, transparent), var(--ui-bg)); pointer-events: none; opacity: 0; }
+.screen > .panel.more::after { opacity: 1; }
 
 /* Dialogue */
 .dialog { position: absolute; left: 50%; bottom: calc(14px + var(--safe-b)); transform: translateX(-50%); width: min(44rem, calc(100vw - 20px - var(--safe-l) - var(--safe-r))); z-index: 22; display: flex; gap: 12px; align-items: flex-start; }
@@ -198,7 +210,7 @@ table.keys td { padding: 4px 6px; border-bottom: 1px solid rgba(0,0,0,.12); vert
   .inv-bp { border-top: 2px solid var(--ui-border); }
   .dialog { bottom: calc(8px + var(--safe-b)); }
   .dialog .portrait { width: 48px; height: 64px; } /* W5-P-N05: the 1x slot; ui.js gives its canvas the same 48x64 (content box: any frame border adds outside) */
-  .panel { padding: 12px; }
+  .panel { --pad-t: 12px; --pad-x: 12px; }
 }
 
 /* ---------- visual pass: framed panels, inset slots, chunkier HUD ---------- */
@@ -457,7 +469,7 @@ table.keys td { padding: 4px 6px; border-bottom: 1px solid rgba(0,0,0,.12); vert
   .tb-a { width: 62px; height: 62px; margin-bottom: 10px; }
   .prompt { font-size: 0.82rem; padding: 4px 10px; }
 
-  .panel { max-height: calc(100vh - 16px - var(--safe-t) - var(--safe-b)); max-height: calc(100dvh - 16px - var(--safe-t) - var(--safe-b)); padding: 10px 14px; }
+  .panel { max-height: calc(100vh - 16px - var(--safe-t) - var(--safe-b)); max-height: calc(100dvh - 16px - var(--safe-t) - var(--safe-b)); --pad-t: 10px; --pad-x: 14px; }
   .dialog { bottom: calc(6px + var(--safe-b)); max-height: calc(100dvh - 12px - var(--safe-t) - var(--safe-b)); }
   .dialog .portrait { width: 48px; height: 64px; } /* W5-P-N05: the 1x slot; ui.js gives its canvas the same 48x64 (content box: any frame border adds outside) */
   .dialog .panel { max-height: calc(100dvh - 16px - var(--safe-t) - var(--safe-b)); padding: 8px 12px; }

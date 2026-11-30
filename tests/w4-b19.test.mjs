@@ -81,4 +81,126 @@ export const tests = [
       await t.shot('w4-b19-bin');
     },
   },
+  {
+    name: 'W5-S3-05 at 320x568, 390x844, 844x390, 1280x800 and 2560x1080: the HUD keeps within 1440 px, centred; a long panel keeps its head and Close in view, Tab never hides a control under the head, keys and touch still scroll it, and the bottom fade shows only while more sits below',
+    async run(t) {
+      const sizes = t.viewport === 'mobile' ? [[390, 844], [320, 568], [844, 390]] : [[1280, 800], [2560, 1080]];
+      await chapter(t, 1);
+      let longSeen = 0;
+      for (const [w, h] of sizes) {
+        const vp = `${w}x${h}`;
+        await t.page.setViewportSize({ width: w, height: h });
+        await t.game('scene', 'game');
+        await t.page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [w, h]);
+        await t.waitFrames(3);
+
+        // HUD: never wider than 1440 px, and centred when the window is wider.
+        const hud = await t.page.$eval('#hud', (e) => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right) }; });
+        const hw = Math.min(w, 1440), hl = Math.round((w - hw) / 2);
+        t.equal(hud, { l: hl, r: hl + hw }, `${vp}: the HUD spans ${hw} px, centred`);
+        const off = await t.page.evaluate(() => [...document.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.left < 0 || r.right > innerWidth + 1); }).map((b) => `${b.id || b.className}:${b.getAttribute('aria-label') || b.textContent.trim()}@${Math.round(b.getBoundingClientRect().left)}..${Math.round(b.getBoundingClientRect().right)}`));
+        // Under 360 px the in-play hotbar (8 slots of 44 px, not touched by this batch) is wider than the window: logged
+        // for the report, not judged here. Every screen below is judged at every size.
+        if (off.length) t.log(`${vp} in play, off-screen: ${off.join(' | ')}`);
+        if (w >= 360) await t.checkLayout();
+        if (w > 1440) await t.shot(`w4-b19-${vp}-hud`);
+
+        for (const name of ['inventory', 'chest', 'bin', 'settings', 'help', 'journal']) {
+          await open(t, name);
+          await t.checkLayout();
+          // Where the panel is, the head and its Close, the first row under the head, the last live control, the fade.
+          const geo = () => t.page.evaluate(() => {
+            const p = document.querySelector('#screen > .panel'), hd = p.querySelector(':scope > .panel-head'), c = hd && hd.querySelector('[data-act="close"]');
+            const box = (e) => e.getBoundingClientRect(), pr = box(p), inTop = pr.top + p.clientTop, inBot = inTop + p.clientHeight;
+            const hit = (e) => { const r = box(e); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); };
+            // The last live control in the panel's final half-screen of content (a panel whose end is plain text has none).
+            const btns = [...p.querySelectorAll('button:not([disabled])')].filter((b) => (!hd || !hd.contains(b)) && b.getClientRects().length && b.getBoundingClientRect().height > 0), lastB = btns[btns.length - 1];
+            const last = lastB && box(lastB).top - pr.top + p.scrollTop >= p.scrollHeight - p.clientHeight / 2 ? lastB : null;
+            const fade = getComputedStyle(p, '::after');
+            return { top: p.scrollTop, max: p.scrollHeight - p.clientHeight, head: !!hd && getComputedStyle(hd).position, headAt: hd ? Math.round(box(hd).top - inTop) : null,
+              closeIn: !!c && box(c).top >= inTop - 0.5 && box(c).bottom <= inBot + 0.5, closeHit: !!c && hit(c), firstBelow: !!hd && box(hd.nextElementSibling).top >= box(hd).bottom - 0.5,
+              lastHit: last ? hit(last) && box(last).bottom <= inBot + 0.5 : null, lastWhat: last ? (() => { const r = box(last), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return `${last.outerHTML.slice(0, 120)} @${Math.round(r.top)}..${Math.round(r.bottom)} in ${Math.round(inTop)}..${Math.round(inBot)} hit ${e ? e.outerHTML.slice(0, 120) : null}`; })() : null, more: p.classList.contains('more'), scrolled: p.classList.contains('scrolled'), fade: fade.opacity, fadeTaps: fade.pointerEvents !== 'none' };
+          });
+          const at0 = await geo();
+          t.equal([at0.head, at0.headAt, at0.closeHit, at0.firstBelow, at0.scrolled, at0.fadeTaps], ['sticky', 0, true, true, false, false], `${vp} ${name}: at the top the head sits at the top, its Close is clear, the first row starts under it, and the fade never takes a tap`);
+          if (at0.max <= 1) {
+            t.equal([at0.more, at0.fade], [false, '0'], `${vp} ${name}: a panel that fits shows no bottom fade`);
+            await t.shot(`w4-b19-${vp}-${name}`);
+            continue;
+          }
+          longSeen++;
+          t.equal([at0.more, at0.fade], [true, '1'], `${vp} ${name}: a long panel shows the bottom fade while more sits below`);
+          await t.shot(`w4-b19-${vp}-${name}`);
+          // Halfway, then at the end: the head stays at the top with Close clear; at the end the fade is gone and the
+          // last row's controls take their own taps.
+          await t.page.$eval('#screen > .panel', (p) => { p.scrollTop = Math.round((p.scrollHeight - p.clientHeight) / 2); });
+          await t.page.waitForFunction(() => document.querySelector('#screen > .panel.scrolled'), null, { timeout: 3000 }).catch(() => {});
+          const mid = await geo();
+          t.equal([mid.headAt, mid.closeIn, mid.closeHit, mid.more], [0, true, true, true], `${vp} ${name}: halfway down the head is still at the top with Close clear, and more sits below`);
+          await t.page.$eval('#screen > .panel', (p) => { p.scrollTop = p.scrollHeight; });
+          await t.page.waitForFunction(() => !document.querySelector('#screen > .panel.more'), null, { timeout: 3000 }).catch(() => {});
+          const end = await geo();
+          t.equal([end.headAt, end.closeIn, end.closeHit, end.scrolled, end.more, end.fade, end.lastHit === false ? false : true], [0, true, true, true, false, '0', true], `${vp} ${name}: at the end the head and Close are still in view, the fade is gone and the last row's controls are clear (${end.lastWhat})`);
+          await t.shot(`w4-b19-${vp}-${name}-end`);
+        }
+
+        // Keyboard, on Settings: Tab and Shift+Tab walk every control in page order, and each one focused lies fully
+        // in view under the head; Page Down from Close scrolls the panel.
+        await open(t, 'settings');
+        const long = await t.page.$eval('#screen > .panel', (p) => p.scrollHeight - p.clientHeight > 1);
+        if (!long) { t.log(`${vp}: Settings fits, keyboard scroll check skipped`); continue; }
+        const order = await t.page.evaluate(() => {
+          const s = document.getElementById('screen');
+          const f = [...s.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])')].filter((e) => e.offsetParent !== null);
+          f.forEach((e, i) => { e.dataset.b19 = i; });
+          return { n: f.length, at: f.indexOf(document.activeElement) };
+        });
+        const focused = () => t.page.evaluate(() => {
+          const a = document.activeElement, p = document.querySelector('#screen > .panel'), hd = p.querySelector(':scope > .panel-head');
+          const r = a.getBoundingClientRect(), inTop = p.getBoundingClientRect().top + p.clientTop, hb = hd ? hd.getBoundingClientRect().bottom : inTop, inBot = inTop + p.clientHeight;
+          return { i: a.dataset.b19 == null ? -1 : +a.dataset.b19, clear: (!!hd && hd.contains(a)) || (r.top >= hb - 0.5 && r.bottom <= inBot + 0.5) };
+        });
+        const walk = async (key, step) => {
+          const seen = [], hidden = [];
+          let cur = (await focused()).i;
+          for (let k = 0; k < order.n; k++) {
+            await t.page.keyboard.press(key);
+            const want = (cur + step + order.n) % order.n;
+            await t.page.waitForFunction((w) => document.activeElement && document.activeElement.dataset.b19 === String(w), want, { timeout: 2000 }).catch(() => {});
+            const f = await focused();
+            seen.push(f.i); if (!f.clear) hidden.push(f.i);
+            cur = f.i;
+          }
+          return { seen, hidden };
+        };
+        const fwd = await walk('Tab', 1);
+        t.equal(fwd.seen, Array.from({ length: order.n }, (_, k) => (order.at + 1 + k) % order.n), `${vp}: Tab walks every Settings control in page order`);
+        t.equal(fwd.hidden, [], `${vp}: no control reached by Tab is hidden under the head or below the panel`);
+        const back = await walk('Shift+Tab', -1);
+        t.equal(back.hidden, [], `${vp}: no control reached by Shift+Tab is hidden under the head or below the panel`);
+        await t.page.$eval('#screen > .panel', (p) => { p.scrollTop = 0; p.querySelector('[data-act="close"]').focus(); });
+        await t.page.waitForFunction(() => !document.querySelector('#screen > .panel.scrolled'), null, { timeout: 3000 }).catch(() => {});
+        await t.page.keyboard.press('PageDown');
+        const paged = await t.page.waitForFunction(() => document.querySelector('#screen > .panel').scrollTop > 40, null, { timeout: 3000 }).then(() => true, () => false);
+        t.expect(paged, `${vp}: Page Down with Close focused scrolls the panel`);
+        // The key scroll glides: wait until scrollTop holds for 5 frames.
+        await t.page.evaluate(() => new Promise((r) => { const p = document.querySelector('#screen > .panel'); let last = -1, same = 0; const f = () => { if (p.scrollTop === last) { if (++same >= 5) return r(); } else { same = 0; last = p.scrollTop; } requestAnimationFrame(f); }; f(); }));
+        // Touch: a drag that starts on the stuck head still scrolls the panel (the head is part of it).
+        if (t.viewport === 'mobile') {
+          const hb = await t.page.$eval('#screen > .panel h2', (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+          const top0 = await t.page.$eval('#screen > .panel', (p) => p.scrollTop);
+          await t.touchDrag(hb, [hb[0], hb[1] + Math.min(200, h / 3)], { steps: 10 });
+          const up = await t.page.waitForFunction((y) => document.querySelector('#screen > .panel').scrollTop < y - 20, top0, { timeout: 3000 }).then(() => true, () => false);
+          t.expect(up, `${vp}: a touch drag down on the head scrolls the panel back up`);
+        }
+      }
+      t.expect(longSeen >= (t.viewport === 'mobile' ? 6 : 1), `long panels were checked (${longSeen})`);
+      // A short screen keeps its plain look: no fade, no rule.
+      await t.page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
+      await t.page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, sizes[0]);
+      await open(t, 'pause');
+      const pause = await t.page.$eval('#screen > .panel', (p) => [p.classList.contains('more'), p.classList.contains('scrolled'), getComputedStyle(p, '::after').opacity]);
+      t.equal(pause, [false, false, '0'], 'the short Pause panel shows no fade and no head rule');
+    },
+  },
 ];

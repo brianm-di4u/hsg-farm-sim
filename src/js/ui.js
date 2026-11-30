@@ -382,6 +382,7 @@ export function show(html, cls = '') {
     } else s.innerHTML = html;
     dialogRole(s, cls);
     sc().forEach((e, i) => { if (tops[i]) e.scrollTop = tops[i]; });
+    watchEdges(s);
     const q = k && `[data-act="${CSS.escape(k)}"]`, f = q && (s.querySelector(q + (arg != null ? `[data-arg="${CSS.escape(arg)}"]` : '') + ':not([disabled])') || s.querySelector(q + ':not([disabled])'));
     (f || firstFocus(s))?.focus({ preventScroll: true });
     return;
@@ -392,7 +393,31 @@ export function show(html, cls = '') {
   s.innerHTML = html;
   s.hidden = false;
   dialogRole(s, cls);
+  watchEdges(s);
   firstFocus(s)?.focus({ preventScroll: true });
+}
+// W5-S3-05: the panel stays the one scroll region (touch pan-y, wheel, arrow keys, and refresh() keeping its
+// scrollTop); its .panel-head sticks to the top. .scrolled rules the head off once the body has moved under it, .more
+// shows the bottom fade only while more sits below (never over the last row at the end), and --head-h is the head's
+// height for scroll-padding-top, so a control focused by Tab never tucks under the head. Measured on open, refresh,
+// scroll, and any resize of the panel or its rows (the viewport, an opened <details>).
+let edgeRO = null;
+function panelEdges() {
+  const p = qs('#screen')?.querySelector(':scope > .panel');
+  if (!p) return;
+  const h = p.querySelector(':scope > .panel-head');
+  p.classList.toggle('scrolled', !!h && p.scrollTop > 0);
+  p.classList.toggle('more', p.scrollHeight - p.clientHeight - p.scrollTop > 1);
+  if (h) p.style.setProperty('--head-h', h.offsetHeight + 'px');
+}
+function watchEdges(s) {
+  if (!edgeRO && typeof ResizeObserver === 'function') {
+    edgeRO = new ResizeObserver(() => panelEdges());
+    s.addEventListener('scroll', panelEdges, { capture: true, passive: true });
+  }
+  const p = s.querySelector(':scope > .panel');
+  if (edgeRO) { edgeRO.disconnect(); if (p) [p, ...p.children].forEach((e) => edgeRO.observe(e)); }
+  panelEdges();
 }
 // W5-S5-02: every screen but the Title is a modal dialog, named by its own aria-label or its heading.
 function dialogRole(s, cls) {
@@ -417,11 +442,13 @@ export function hide() {
     g.querySelectorAll('.panel, .list').forEach((e, i) => { e.scrollTop = sc[i].scrollTop; });
     busyTo = performance.now() + 100; setTimeout(() => g.remove(), 110);
   }
+  edgeRO?.disconnect();
   s.hidden = true; s.innerHTML = ''; s.className = 'screen';
 }
 
 const closeBtn = '<button class="btn" data-act="close">Close <span class="kbd">Esc</span></button>';
-const head = (title, extra = '') => `<div class="row spread"><h2>${esc(title)}</h2><div class="row">${extra}${closeBtn}</div></div>`;
+// W5-S3-05: .panel-head stays stuck to the top of its panel while the rest scrolls under it (main.css).
+const head = (title, extra = '') => `<div class="row spread panel-head"><h2>${esc(title)}</h2><div class="row">${extra}${closeBtn}</div></div>`;
 
 export function titleScreen(hasSave, saveInfo, replayInfo = null) {
   show(`<div class="title-wrap">
