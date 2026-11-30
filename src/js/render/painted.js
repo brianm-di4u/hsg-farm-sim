@@ -12,7 +12,9 @@ import { SKINS } from '../sim/data.js';
 // The Ch 2-3 gristmill stands east of Gulpha Creek (x 24..28), so it is mirrored: its waterwheel hangs on the west wall
 // over the creek bank, fed by the millrace flume scene.js draws (W3-S3-03), not on the dry east side.
 const BLD = {
-  1: { tradeCamp: 'tent', margauxHome: 'tent2', josiahHome: 'cabin', hut2: 'hut', ezraHome: ['hut', 1] },
+  // W6-S4-06: Ezra's cabin stands roof to roof with hut2's; it keeps its mirror and wears the weathered remap (silvered
+  // logs, a mossy shake roof), so the pair no longer reads as one copied cabin.
+  1: { tradeCamp: 'tent', margauxHome: 'tent2', josiahHome: 'cabin', hut2: 'hut', ezraHome: ['hut-b', 1] },
   2: { bath1: 'plankbath', bath2: 'plankbath2', bath3: ['plankbath', 1], bath4: ['plankbath2', 1], store: 'plankstore', inn: 'plankhotel', stage: 'stage', drug: 'drug',
        h1: 'house2', h2: ['house2-b', 1], h3: 'house2-c', mill: ['mill', 1] },
   3: { freebath: 'vicbath-free', bathhouse: 'vicbath-1', bath3: 'vicbath-2', bath4: 'vicbath-3', store: 'brickstore', hattieHome: 'house3', hotel: 'grandhotel',
@@ -147,15 +149,34 @@ export function treeArt(kind, sea, snow = false) {
   if (kind === 'magnolia') return 'tree-magnolia';
   return null;
 }
-// Returns { c, ox, oy } with (ox, oy) the offset of the sprite's top-left from the base point, in pixels.
+// W6-S4-06: each oak and pine draws one cell of its packed variant strip (tools/pack-px.py STRIPS: the approved
+// canopy first, then pack-time palette remaps of it: other greens or autumn colours, sky flecks turned to leaf, a
+// grey-barked trunk), every cell the parent's own size, so footprints, collision and chopping are unchanged. The
+// cell is picked per tile by (2x + y) % cells and the mirror by (x*5 + y*3) % 2, which leaves about 4% of same-kind
+// trees within 3 tiles of each other looking alike (it was 47% with the mirror alone).
+const TREE_STRIP = { 'tree-oak-sp': 'tree-oak-sp-v', 'tree-oak-su': 'tree-oak-su-v', 'tree-oak-fa': 'tree-oak-fa-v', 'tree-oak-wi': 'tree-oak-wi-v',
+  'tree-oak-wi-snow': 'tree-oak-wi-snow-v', 'tree-pine': 'tree-pine-v', 'tree-pine-snow': 'tree-pine-snow-v' };
+export function treeCell(name, x, y) {
+  const s = TREE_STRIP[name], e = s && isPx(s) ? manifest()[s] : null;
+  if (!e || !e.cells) return null;
+  return { strip: s, e, i: (((2 * x + y) % e.cells) + e.cells) % e.cells };
+}
+// Returns { c, ox, oy } with (ox, oy) the offset of the sprite's top-left from the base point, in pixels; `name` is
+// the tree's own sprite name (its strip cell in `cell`).
 export function treeSprite(kind, sea, u, x = 0, y = 0, snow = false) {
   let name = treeArt(kind, sea, snow);
   if (snow && name && !img(name)) name = treeArt(kind, sea); // snow art still loading: the plain tree meanwhile
   if (!name || !img(name)) return null;
+  const flip = (x * 5 + y * 3) % 2 === 1;
+  const v = treeCell(name, x, y), sim = v && img(v.strip);
+  if (sim) {
+    const [cw, chh] = v.e.cell;
+    const c = cached(`tree|${v.strip}|${v.i}|${flip ? 1 : 0}`, cw, chh, (g) => { if (flip) { g.translate(cw, 0); g.scale(-1, 1); } g.drawImage(sim, v.i * cw, 0, cw, chh, 0, 0, cw, chh); });
+    return { c, ox: -Math.floor(cw / 2), oy: -chh, name, cell: v.i, flip };
+  }
   const vary = 0.88 + ((x * 7 + y * 13) % 9) / 36; // a little size variety
   const [w, h] = size(name, (TREE[kind] || TREE.oak).w * u * vary);
-  const flip = (x * 5 + y * 3) % 2 === 1;
-  return { c: scaled(name, w, h, flip), ox: -Math.floor(w / 2), oy: -h, name };
+  return { c: scaled(name, w, h, flip), ox: -Math.floor(w / 2), oy: -h, name, cell: 0, flip };
 }
 // Placed world props use their own prop-* sprites, packed at world size (tools/pack-px.py, W3-S3-12): never a 5-tile
 // bld-* building or a 32 px UI icon-* (CD-WF3-05). Without one the vector art in art.js is drawn instead.

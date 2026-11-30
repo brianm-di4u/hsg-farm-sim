@@ -78,7 +78,8 @@ export const tests = [
         const gm = window.__vovApp.gm, PA = window.__vovScene.PA, u = window.__vovScene.R.u;
         return ['ezraHome', 'hut2'].map((id) => { const b = gm.world.buildings.find((x) => x.id === id); const a = PA.buildingArt(1, b); const sp = PA.buildingSprite(1, b, u); return { id, w: b.w, art: a.name, spW: sp && sp.w }; });
       });
-      t.expect(ch1.every((h) => h.w === 5 && h.art === 'bld-hut' && h.spW >= 150), `Ch 1 ezraHome and hut2 draw the 5-tile log cabin (${JSON.stringify(ch1)})`);
+      // W6-S4-06 (W4-B23): ezraHome wears bld-hut-b, the same cabin's pack-time weathered remap, so the pair is not one copy.
+      t.expect(ch1.every((h) => h.w === 5 && h.art === (h.id === 'ezraHome' ? 'bld-hut-b' : 'bld-hut') && h.spW >= 150), `Ch 1 ezraHome and hut2 draw the 5-tile log cabin (${JSON.stringify(ch1)})`);
       t.equal(await t.page.evaluate(() => window.__vovScene.PA.PROP_IMG.hut), 'prop-hut', 'a placed hut draws prop-hut, never bld-hut');
       await t.game('act', 'teleport', 46, 13, 'up');
       await t.waitFrames(3);

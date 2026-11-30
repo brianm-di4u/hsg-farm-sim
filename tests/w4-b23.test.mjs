@@ -3,6 +3,9 @@
 //   energy panel and the three buttons are all 44 px tall at 100% text, and the goals button below them is 44 px too.
 //   The goals tracker (#h-quest) was already a <button> opening Journal Goals (W1-S3-06 72ecdec); it now shows a
 //   chevron at its right end, and is reached by Tab and opened with Enter.
+// W6-S4-06: oaks and pines draw one cell of a pack-time variant strip per tile (the approved crown, then palette remaps
+//   of it: other greens or autumn colours, sky flecks turned to leaf, grey bark), all with the parent's exact silhouette,
+//   so nearby trees rarely look alike; Ezra's Ch 1 cabin, roof to roof with hut2's, wears a weathered remap of it.
 // Seeded (7), paused, and every wait is on state (layout read in the page, the open screen), never on time (rulings 9, 13).
 import { chapter } from './helpers.mjs';
 
@@ -16,6 +19,7 @@ const hudGeo = (t) => t.page.evaluate(() => {
     chev: { content: ch.content, mask: /^url\(/.test(mask || '') ? 'url' : String(mask), w: parseFloat(ch.width), h: parseFloat(ch.height), right: parseFloat(ch.right), padR: parseFloat(cs.paddingRight), bg: ch.backgroundColor, fg: cs.color },
   };
 });
+const waitArt = (t) => t.page.waitForFunction(() => { const s = window.__game.getState(); return s.artPending === 0 && s.artLoaded > 0; }, null, { timeout: 15000 });
 const size = async (t, w, h) => {
   await t.page.setViewportSize({ width: w, height: h });
   await t.page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [w, h]);
@@ -90,6 +94,124 @@ export const tests = [
       } finally {
         await t.page.setViewportSize({ width: t.vp.width, height: t.vp.height });
       }
+    },
+  },
+  {
+    name: 'W6-S4-06 oaks and pines draw one of several pack-time remapped crowns per tile (same silhouette and footprint), and the two Ch 1 hillside cabins differ',
+    viewports: ['desktop'],
+    async run(t) {
+      await chapter(t, 1, { at: 'town', time: 660 });
+      await waitArt(t);
+      // 1. The strips: cell 0 is the approved sprite pixel for pixel; every other cell is a palette remap of it (the
+      //    same alpha mask, so the same silhouette and footprint) that changes a real share of its pixels.
+      const strips = await t.page.evaluate(async () => {
+        const man = ART_MANIFEST_PX['32'];
+        const load = (n) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = `assets/px/32/${n}.png`; });
+        const px = (im, sx, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, sx, 0, w, h, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
+        const out = {};
+        const pairs = { 'tree-oak-sp-v': 'tree-oak-sp', 'tree-oak-su-v': 'tree-oak-su', 'tree-oak-fa-v': 'tree-oak-fa', 'tree-oak-wi-v': 'tree-oak-wi', 'tree-oak-wi-snow-v': 'tree-oak-wi-snow', 'tree-pine-v': 'tree-pine', 'tree-pine-snow-v': 'tree-pine-snow', 'bld-hut-b': 'bld-hut', 'bld-hut-b-snow': 'bld-hut-snow' };
+        for (const [s, p] of Object.entries(pairs)) {
+          const e = man[s], pe = man[p];
+          if (!e || !pe) { out[s] = { missing: true }; continue; }
+          const [si, pi] = [await load(s), await load(p)];
+          const [cw, chh] = e.cell || [e.w, e.h], n = e.cells || 1;
+          const base = px(pi, 0, pe.w, pe.h), cells = [];
+          for (let i = 0; i < n; i++) {
+            const d = px(si, i * cw, cw, chh);
+            let sameAlpha = cw === pe.w && chh === pe.h, diff = 0, opaque = 0;
+            if (sameAlpha) for (let k = 0; k < d.length; k += 4) {
+              if ((d[k + 3] > 0) !== (base[k + 3] > 0)) sameAlpha = false;
+              if (d[k + 3] > 0) { opaque++; if (d[k] !== base[k] || d[k + 1] !== base[k + 1] || d[k + 2] !== base[k + 2]) diff++; }
+            }
+            cells.push({ sameAlpha, diff: opaque ? +(diff / opaque).toFixed(3) : 0 });
+          }
+          out[s] = { n, cell: [cw, chh], parent: [pe.w, pe.h], cells };
+        }
+        return out;
+      });
+      for (const [s, r] of Object.entries(strips)) {
+        t.expect(!r.missing, `${s} ships in the runtime manifest`);
+        if (r.missing) continue;
+        const isStrip = s.startsWith('tree-');
+        t.expect(r.n >= (isStrip ? 2 : 1), `${s} has ${r.n} cell(s)`);
+        t.equal(r.cell, r.parent, `${s} cells keep the parent's ${r.parent} size`);
+        t.expect(r.cells.every((c) => c.sameAlpha), `${s} cells keep the parent's exact silhouette (alpha mask)`);
+        if (isStrip) t.equal(r.cells[0].diff, 0, `${s} cell 0 is the approved sprite, unchanged`);
+        const changed = r.cells.slice(isStrip ? 1 : 0);
+        t.expect(changed.every((c) => c.diff >= 0.2), `${s} recoloured cells change at least 20% of their pixels (${changed.map((c) => c.diff)})`);
+      }
+
+      // 2. In the world: same-kind trees within 3 tiles of each other rarely draw the identical crown (cell + mirror),
+      //    in every chapter and season; each tree still draws at its parent's size, and its tile still blocks.
+      const near = await t.page.evaluate(() => {
+        const PA = window.__vovScene.PA, u = window.__vovScene.R.u, res = {};
+        for (const ch of [1, 2, 3, 4, 5, 6]) {
+          window.__game.scene({ era: ch, at: 'farmDoor' });
+          const S = window.__vovApp.gm.S;
+          const trees = Object.entries(S.objs).filter(([, o]) => o && o.t === 'tree').map(([k, o]) => { const [x, y] = k.split(',').map(Number); return { x, y, k: o.k || 'pine' }; });
+          for (const sea of ['sp', 'su', 'fa', 'wi']) for (const snow of [false, true]) {
+            let pairs = 0, same = 0, mirrorOnly = 0, sized = 0, blocks = 0;
+            const look = trees.map((tr) => { const sp = PA.treeSprite(tr.k, sea, u, tr.x, tr.y, snow); return sp && { ...tr, name: sp.name, cell: sp.cell, flip: sp.flip, w: sp.c.width, h: sp.c.height }; }).filter(Boolean);
+            const man = ART_MANIFEST_PX['32'];
+            for (const a of look) {
+              if (man[a.name] && man[a.name].w === a.w && man[a.name].h === a.h) sized++;
+              if (window.__game.act('blocked', a.x, a.y)) blocks++;
+            }
+            for (let i = 0; i < look.length; i++) for (let j = i + 1; j < look.length; j++) {
+              const a = look[i], b = look[j];
+              if (a.name !== b.name || Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) > 3) continue;
+              pairs++;
+              if (a.flip === b.flip) mirrorOnly++;
+              if (a.cell === b.cell && a.flip === b.flip) same++;
+            }
+            res[`${ch}-${sea}${snow ? '-snow' : ''}`] = { n: look.length, sized, blocks, pairs, same, mirrorOnly };
+          }
+        }
+        return res;
+      });
+      let P = 0, Sm = 0, M = 0;
+      for (const [k, r] of Object.entries(near)) {
+        t.equal([r.sized, r.blocks], [r.n, r.n], `${k}: every tree draws at its sprite's own size and its tile still blocks`);
+        P += r.pairs; Sm += r.same; M += r.mirrorOnly;
+      }
+      t.log(`near same-kind tree pairs: ${P}; identical looks ${Sm} (${(Sm / P * 100).toFixed(1)}%), with the mirror alone ${M} (${(M / P * 100).toFixed(1)}%)`);
+      t.expect(P > 1000, `enough nearby tree pairs were checked (${P})`);
+      t.expect(Sm / P <= 0.1, `at most 10% of nearby same-kind trees look identical (${(Sm / P * 100).toFixed(1)}%; mirror alone ${(M / P * 100).toFixed(1)}%)`);
+
+      // 3. The Ch 1 hillside cabins: hut2 keeps the approved cabin; Ezra's, roof to roof with it, wears the weathered remap.
+      await chapter(t, 1, { at: 'town', time: 660 });
+      await waitArt(t);
+      const huts = await t.page.evaluate(() => {
+        const gm = window.__vovApp.gm, PA = window.__vovScene.PA, u = window.__vovScene.R.u;
+        const read = (c) => { const k = document.createElement('canvas'); k.width = c.width || c.naturalWidth; k.height = c.height || c.naturalHeight; const g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0); return g.getImageData(0, 0, k.width, k.height).data; };
+        const [ez, h2] = ['ezraHome', 'hut2'].map((id) => { const b = gm.world.buildings.find((x) => x.id === id); const a = PA.buildingArt(1, b), sp = PA.buildingSprite(1, b, u); return { id, x: b.x, y: b.y, w: b.w, art: a.name, flip: a.flip, sw: sp.w, sh: sp.h, d: read(sp.c) }; });
+        // Against what Ezra's cabin drew before: the approved cabin, mirrored the same way.
+        const was = read(PA.scaled('bld-hut', ez.sw, ez.sh, ez.flip));
+        let diff = 0, n = 0;
+        if (was.length === ez.d.length) for (let k = 0; k < ez.d.length; k += 4) if (ez.d[k + 3] > 0) { n++; if (Math.abs(ez.d[k] - was[k]) + Math.abs(ez.d[k + 1] - was[k + 1]) + Math.abs(ez.d[k + 2] - was[k + 2]) > 30) diff++; }
+        const strip = ({ d, ...o }) => o;
+        return { ez: strip(ez), h2: strip(h2), adjacent: Math.abs(ez.x - h2.x) <= ez.w + 1 && ez.y === h2.y, diff: n ? +(diff / n).toFixed(3) : 0 };
+      });
+      t.equal([huts.h2.art, huts.ez.art], ['bld-hut', 'bld-hut-b'], 'hut2 keeps bld-hut; Ezra\'s cabin draws its weathered remap bld-hut-b');
+      t.equal([huts.ez.sw, huts.ez.sh], [huts.h2.sw, huts.h2.sh], 'both cabins keep the 5-tile cabin size');
+      t.expect(huts.diff >= 0.4, `Ezra's cabin no longer draws the mirrored copy of hut2's: ${huts.diff} of its pixels changed visibly`);
+      t.expect(huts.adjacent, 'the two cabins still stand side by side (layout unchanged)');
+      t.log(`cabins: ${JSON.stringify(huts)}`);
+      await t.game('act', 'goto', 'ezraHome', 'up');
+      await t.waitFrames(3);
+      await t.shot('w4-b23-ch1-cabins');
+      await chapter(t, 1, { at: 'springs', time: 420, day: 3 });
+      await waitArt(t);
+      await t.waitFrames(3);
+      await t.shot('w4-b23-springs-1807');
+      await chapter(t, 1, { at: 'town', time: 660 });
+      await waitArt(t);
+      await t.waitFrames(3);
+      await t.shot('w4-b23-ch1-town');
+      await chapter(t, 1, { at: 'field', time: 800, day: 17 });
+      await waitArt(t);
+      await t.waitFrames(3);
+      await t.shot('w4-b23-farm-1807-fall');
     },
   },
 ];

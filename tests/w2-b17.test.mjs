@@ -47,7 +47,7 @@ export const tests = [
       await t.waitFrames(3);
       wins = await nightWindows(t);
       const ch1Lit = new Set(wins.map((w) => w.art));
-      t.expect(!['bld-tent', 'bld-tent2', 'bld-hut'].some((n) => ch1Lit.has(n)), `Ch 1 tents and huts carry no window glows (${[...ch1Lit].join(', ')})`);
+      t.expect(!['bld-tent', 'bld-tent2', 'bld-hut', 'bld-hut-b'].some((n) => ch1Lit.has(n)), `Ch 1 tents and huts carry no window glows (${[...ch1Lit].join(', ')})`);
       alphas = await anchorAlpha(t, wins);
       floating = alphas.filter((a) => a.alpha !== null && a.alpha < 128);
       t.equal(floating.length, 0, `Ch 1 window anchors on opaque pixels (${JSON.stringify(floating)})`);

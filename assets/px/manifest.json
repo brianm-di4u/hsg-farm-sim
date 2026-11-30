@@ -290,6 +290,16 @@
    "h": 101,
    "w": 162
   },
+  "bld-hut-b": {
+   "file": "px/32/bld-hut-b.png",
+   "h": 101,
+   "w": 162
+  },
+  "bld-hut-b-snow": {
+   "file": "px/32/bld-hut-b-snow.png",
+   "h": 101,
+   "w": 162
+  },
   "bld-hut-snow": {
    "file": "px/32/bld-hut-snow.png",
    "h": 101,
@@ -1508,15 +1518,45 @@
    "h": 67,
    "w": 75
   },
+  "tree-oak-fa-v": {
+   "cell": [
+    75,
+    67
+   ],
+   "cells": 4,
+   "file": "px/32/tree-oak-fa-v.png",
+   "h": 67,
+   "w": 300
+  },
   "tree-oak-sp": {
    "file": "px/32/tree-oak-sp.png",
    "h": 87,
    "w": 75
   },
+  "tree-oak-sp-v": {
+   "cell": [
+    75,
+    87
+   ],
+   "cells": 4,
+   "file": "px/32/tree-oak-sp-v.png",
+   "h": 87,
+   "w": 300
+  },
   "tree-oak-su": {
    "file": "px/32/tree-oak-su.png",
    "h": 70,
    "w": 75
+  },
+  "tree-oak-su-v": {
+   "cell": [
+    75,
+    70
+   ],
+   "cells": 4,
+   "file": "px/32/tree-oak-su-v.png",
+   "h": 70,
+   "w": 300
   },
   "tree-oak-wi": {
    "file": "px/32/tree-oak-wi.png",
@@ -1528,6 +1568,26 @@
    "h": 88,
    "w": 75
   },
+  "tree-oak-wi-snow-v": {
+   "cell": [
+    75,
+    88
+   ],
+   "cells": 2,
+   "file": "px/32/tree-oak-wi-snow-v.png",
+   "h": 88,
+   "w": 150
+  },
+  "tree-oak-wi-v": {
+   "cell": [
+    75,
+    88
+   ],
+   "cells": 2,
+   "file": "px/32/tree-oak-wi-v.png",
+   "h": 88,
+   "w": 150
+  },
   "tree-pine": {
    "file": "px/32/tree-pine.png",
    "h": 122,
@@ -1537,6 +1597,26 @@
    "file": "px/32/tree-pine-snow.png",
    "h": 122,
    "w": 57
+  },
+  "tree-pine-snow-v": {
+   "cell": [
+    57,
+    122
+   ],
+   "cells": 4,
+   "file": "px/32/tree-pine-snow-v.png",
+   "h": 122,
+   "w": 228
+  },
+  "tree-pine-v": {
+   "cell": [
+    57,
+    122
+   ],
+   "cells": 4,
+   "file": "px/32/tree-pine-v.png",
+   "h": 122,
+   "w": 228
   },
   "trough": {
    "file": "px/32/trough.png",

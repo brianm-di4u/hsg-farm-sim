@@ -11,8 +11,8 @@ World placeables (W3-S3-12, CD-WF3-05): prop-* entries in art-src/px-manifest.js
 that painted source at their own world size (width_tiles / target_w), never shared with the bld-* or icon-* sprite
 of the same source; an "overlay" record composites a second packed source on top at pack time (prop-fund's coin).
 
-Derived sprites (W3-S4-04): STRIPS (rock-v, tuft-v, tuft-v-snow, bush-v) and BLD_REMAPS (bld-house6/house2/
-ranchhouse -b and -c, with -snow) are made from the packed T=32 parents, so they need no raw sources. They are rebuilt
+Derived sprites (W3-S4-04): STRIPS (rock-v, tuft-v, tuft-v-snow, bush-v; the W6-S4-06 tree-*-v strips) and BLD_REMAPS
+(bld-house6/house2/ranchhouse -b and -c, bld-hut-b, with -snow) are made from the packed T=32 parents, so they need no raw sources. They are rebuilt
 after any pack that touches a parent, or alone with --derived. The two parents nothing draws at runtime (deco-rocks,
 deco-bush) are kept packed in art-src/px-parents/, not in assets/px/32/ (W3-S5-04-R2, Owner Decision 153).
 
@@ -454,6 +454,34 @@ REMAPS = {
     # Props: a moss-capped rock, and summer grass gone to golden seed.
     'moss': [dict(hue=(0, 360), minC=0.0, L=(0.46, 1.0), to=135, setC=0.07, dL=-0.08, top=0.6)],
     'dry': [dict(hue=(90, 180), minC=0.02, L=(0.2, 0.95), to=85, c=1.0, dL=0.05)],
+    # Ch 1 town (W6-S4-06): ezraHome's cabin beside hut2's (the same 1807 cabin, mirrored) gets logs silvered by
+    # weather and a shake roof gone mossy, so the two side-by-side cabins no longer read as one copy.
+    'hut-weathered': [dict(hue=(20, 110), minC=0.01, L=(0.15, 0.85), to=95, c=0.7, dL=-0.02, top=0.5),
+                      dict(hue=(20, 110), minC=0.01, L=(0.15, 0.85), to=60, c=0.5, dL=0.05, below=0.5)],
+    # Trees (W6-S4-06): one oak or pine canopy repeated along the borders read as copy-paste. The tree strips add
+    # crowns in other natural greens (or autumn reds and golds) and a grey-barked trunk (the lower 35% band); in most
+    # recoloured cells the bright sky flecks in the crown turn to leaf, so the highlight pattern differs too.
+    'oak-deep': [dict(hue=(0, 360), minC=0.0, maxC=0.035, L=(0.82, 1.0), to=135, setC=0.09, dL=-0.22, top=0.3),
+                 dict(hue=(95, 175), minC=0.02, L=(0.25, 0.95), to=140, c=0.95, dL=-0.07, top=0.25)],
+    'oak-olive': [dict(hue=(95, 175), minC=0.02, L=(0.25, 0.95), to=120, c=0.85, dL=-0.03, top=0.25)],
+    'oak-olive-bark': [dict(hue=(0, 360), minC=0.0, maxC=0.035, L=(0.82, 1.0), to=135, setC=0.09, dL=-0.22, top=0.3),
+                       dict(hue=(95, 175), minC=0.02, L=(0.25, 0.95), to=120, c=0.85, dL=-0.03, top=0.25),
+                       dict(hue=(20, 100), minC=0.0, maxC=0.09, L=(0.2, 0.8), to=70, c=0.45, dL=0.03, below=0.35)],
+    'fall-rust': [dict(hue=(0, 360), minC=0.0, maxC=0.035, L=(0.82, 1.0), to=60, setC=0.11, dL=-0.18, top=0.3),
+                  dict(hue=(25, 95), minC=0.04, L=(0.3, 0.95), to=45, c=1.0, dL=-0.07, top=0.4)],
+    'fall-gold': [dict(hue=(25, 95), minC=0.04, L=(0.3, 0.95), to=78, c=1.0, dL=0.02, top=0.4)],
+    'fall-gold-bark': [dict(hue=(0, 360), minC=0.0, maxC=0.035, L=(0.82, 1.0), to=60, setC=0.11, dL=-0.18, top=0.3),
+                       dict(hue=(25, 95), minC=0.04, L=(0.3, 0.95), to=78, c=1.0, dL=0.02, top=0.4),
+                       dict(hue=(20, 100), minC=0.0, maxC=0.09, L=(0.2, 0.8), to=70, c=0.45, dL=0.03, below=0.35)],
+    # the bare winter oak: grey bark and boughs, its few kept leaves a darker russet
+    'oak-wi-grey': [dict(hue=(0, 360), minC=0.0, maxC=0.075, L=(0.2, 0.9), to=80, c=0.5, dL=0.04),
+                    dict(hue=(20, 110), minC=0.075, L=(0.2, 0.9), to=35, c=0.9, dL=-0.06)],
+    'pine-blue': [dict(hue=(0, 360), minC=0.0, maxC=0.035, L=(0.82, 1.0), to=135, setC=0.09, dL=-0.22, top=0.3),
+                  dict(hue=(100, 230), minC=0.01, L=(0.15, 0.9), to=172, c=0.9, dL=-0.02, top=0.0)],
+    'pine-olive': [dict(hue=(100, 230), minC=0.01, L=(0.15, 0.9), to=128, c=1.1, dL=0.02, top=0.0)],
+    'pine-olive-bark': [dict(hue=(0, 360), minC=0.0, maxC=0.035, L=(0.82, 1.0), to=135, setC=0.09, dL=-0.22, top=0.3),
+                        dict(hue=(100, 230), minC=0.01, L=(0.15, 0.9), to=128, c=1.1, dL=0.02, top=0.0),
+                        dict(hue=(20, 100), minC=0.0, maxC=0.09, L=(0.2, 0.8), to=70, c=0.45, dL=0.03, below=0.35)],
 }
 FROST = np.array([[244, 248, 252], [218, 230, 242], [182, 198, 216]], np.uint8)
 # Variant strips: name -> cells, each a packed sprite or (sprite, ops...), where an op is a REMAPS key or 'frost'
@@ -462,14 +490,25 @@ STRIPS = {'rock-v': ['rock', 'deco-rocks', ('rock', 'moss')],
           'tuft-v': ['tuft', ('tuft', 'dry')],
           'tuft-v-snow': [('tuft', 'dry', 'frost'), ('tuft', 'frost')],
           'bush-v': ['bush', 'deco-bush'],
-          'bush-v-snow': [('bush', 'frost'), ('deco-bush', 'frost')]}  # frosted corner bushes on snow days (W3-S2-05)
+          'bush-v-snow': [('bush', 'frost'), ('deco-bush', 'frost')],  # frosted corner bushes on snow days (W3-S2-05)
+          # W6-S4-06: tree variant strips, the parent first; the op 'snow' adds the snow-day caps (as SNOW_TREES does)
+          'tree-oak-sp-v': ['tree-oak-sp', ('tree-oak-sp', 'oak-deep'), ('tree-oak-sp', 'oak-olive'), ('tree-oak-sp', 'oak-olive-bark')],
+          'tree-oak-su-v': ['tree-oak-su', ('tree-oak-su', 'oak-deep'), ('tree-oak-su', 'oak-olive'), ('tree-oak-su', 'oak-olive-bark')],
+          'tree-oak-fa-v': ['tree-oak-fa', ('tree-oak-fa', 'fall-rust'), ('tree-oak-fa', 'fall-gold'), ('tree-oak-fa', 'fall-gold-bark')],
+          'tree-oak-wi-v': ['tree-oak-wi', ('tree-oak-wi', 'oak-wi-grey')],
+          'tree-oak-wi-snow-v': [('tree-oak-wi', 'snow'), ('tree-oak-wi', 'oak-wi-grey', 'snow')],
+          'tree-pine-v': ['tree-pine', ('tree-pine', 'pine-blue'), ('tree-pine', 'pine-olive'), ('tree-pine', 'pine-olive-bark')],
+          'tree-pine-snow-v': [('tree-pine', 'snow'), ('tree-pine', 'pine-blue', 'snow'), ('tree-pine', 'pine-olive', 'snow'),
+                               ('tree-pine', 'pine-olive-bark', 'snow')]}
 # Building remaps: name -> (parent, remap). Each also gets its snow-day variant, like every bld-*.
 BLD_REMAPS = {'bld-house6-b': ('bld-house6', 'house6-sage'), 'bld-house6-c': ('bld-house6', 'house6-putty'),
               'bld-house2-b': ('bld-house2', 'house2-white'), 'bld-house2-c': ('bld-house2', 'house2-red'),
-              'bld-ranchhouse-b': ('bld-ranchhouse', 'ranch-terracotta'), 'bld-ranchhouse-c': ('bld-ranchhouse', 'ranch-slate')}
+              'bld-ranchhouse-b': ('bld-ranchhouse', 'ranch-terracotta'), 'bld-ranchhouse-c': ('bld-ranchhouse', 'ranch-slate'),
+              'bld-hut-b': ('bld-hut', 'hut-weathered')}
 # Snow-day trees (W3-S2-05): snow caps on the packed evergreen and bare winter canopies.
 SNOW_TREES = {'tree-pine-snow': 'tree-pine', 'tree-oak-wi-snow': 'tree-oak-wi', 'tree-magnolia-snow': 'tree-magnolia'}
-DERIVED_PARENTS = {'rock', 'deco-rocks', 'tuft', 'bush', 'deco-bush', 'bld-house6', 'bld-house2', 'bld-ranchhouse', *SNOW_TREES.values()}
+DERIVED_PARENTS = {'rock', 'deco-rocks', 'tuft', 'bush', 'deco-bush', 'bld-house6', 'bld-house2', 'bld-ranchhouse', 'bld-hut',
+                   'tree-oak-sp', 'tree-oak-su', 'tree-oak-fa', *SNOW_TREES.values()}
 
 
 def remap(rgba, rules):
@@ -562,7 +601,7 @@ def make_derived(T, out_dir, mt):
             base, ops = (c, ()) if isinstance(c, str) else (c[0], c[1:])
             im = load_packed(out_dir, base)
             for op in ops:
-                im = frost(im) if op == 'frost' else remap(im, REMAPS[op])
+                im = frost(im) if op == 'frost' else snow_caps(im) if op == 'snow' else remap(im, REMAPS[op])
             imgs.append(im)
         sv, cw, chh = strip(imgs)
         PZ.save_png(sv, os.path.join(out_dir, name + '.png'))
