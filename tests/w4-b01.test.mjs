@@ -108,4 +108,77 @@ export const tests = [
       await t.game('act', 'closeAll');
     },
   },
+  {
+    name: 'W1-P-N04 chest lift (Owner Decision 169): axe/pick Use lifts any chest while another stays placed, last chest must be emptied first, Interact still opens',
+    async run(t) {
+      await chapter(t, 1, { time: 600, setup: { inv: [...TOOLS, { id: 'chest', n: 2 }] } });
+      const p = await plot(t);
+      t.expect(p, 'found a free plot on the farm');
+      // Place two chests side by side on guaranteed-free plot tiles (p.x, p.y+1) and (p.x+1, p.y+1), and put items in S.chest.
+      const y = p.y + 1;
+      await placeFrom(t, 'chest', p.x, y + 1, 'up');
+      await placeFrom(t, 'chest', p.x + 1, y + 1, 'up');
+      t.equal((await t.game('act', 'objAt', p.x, y))?.t, 'chest', 'first chest placed');
+      t.equal((await t.game('act', 'objAt', p.x + 1, y))?.t, 'chest', 'second chest placed');
+      await S(t, () => { const s = window.__vovApp.gm.S; s.chest = new Array(24).fill(null); s.chest[0] = { id: 'stone', n: 9 }; });
+
+      // Prompt: hoe shows Open chest (talk/E/B); axe and pick show Pick up (use/Space/A).
+      await t.game('act', 'teleport', p.x, y + 1, 'up');
+      await t.game('act', 'selectItem', 'hoe');
+      await t.game('act', 'render');
+      t.expect(/Open chest/.test(await t.page.textContent('#prompt')), 'with hoe selected, prompt offers Open chest');
+      await t.game('act', 'selectItem', 'axe');
+      await t.game('act', 'render');
+      t.expect(/Pick up/.test(await t.page.textContent('#prompt')), 'with axe selected, prompt offers Pick up');
+
+      // Interact still opens the chest even with axe selected.
+      await t.game('act', 'interact');
+      t.equal((await t.state()).modal, 'chest', 'Interact opens the chest while axe is selected');
+      await t.game('act', 'closeAll');
+
+      // Use with axe lifts chest #1 while chest #2 remains placed, preserving shared store items.
+      await t.game('act', 'use');
+      t.equal(await t.game('act', 'objAt', p.x, y), null, 'axe Use lifts chest #1 while chest #2 stays placed');
+      t.equal((await t.game('act', 'objAt', p.x + 1, y))?.t, 'chest', 'chest #2 stays placed');
+      const after1 = await S(t, () => { const s = window.__vovApp.gm.S; return { invChests: s.inv.filter((x) => x && x.id === 'chest').reduce((a, x) => a + x.n, 0), store: s.chest.filter(Boolean).map((x) => ({ ...x })) }; });
+      t.equal(after1.invChests, 1, 'lifted chest returns to pack');
+      t.equal(after1.store, [{ id: 'stone', n: 9 }], 'shared store contents stay intact');
+
+      // Re-place chest #1 and verify pick also lifts chest #2 while chest #1 remains placed.
+      await placeFrom(t, 'chest', p.x, y + 1, 'up');
+      await t.game('act', 'teleport', p.x + 1, y + 1, 'up');
+      await t.game('act', 'selectItem', 'pick');
+      await t.game('act', 'render');
+      t.expect(/Pick up/.test(await t.page.textContent('#prompt')), 'with pick selected, prompt offers Pick up');
+      await t.game('act', 'use');
+      t.equal(await t.game('act', 'objAt', p.x + 1, y), null, 'pick Use lifts chest #2 while chest #1 stays placed');
+
+      // Last placed chest with items inside: Use with axe or pick refuses with "Empty the chest first."
+      await t.game('act', 'teleport', p.x, y + 1, 'up');
+      await t.game('act', 'selectItem', 'axe');
+      await t.game('act', 'use');
+      t.equal((await t.game('act', 'objAt', p.x, y))?.t, 'chest', 'last placed chest is not lifted while non-empty (axe)');
+      t.expect((await t.state()).toasts.some((x) => /Empty the chest first/.test(x)), 'player is told to empty the chest first');
+      await t.game('act', 'selectItem', 'pick');
+      await t.game('act', 'use');
+      t.equal((await t.game('act', 'objAt', p.x, y))?.t, 'chest', 'last placed chest is not lifted while non-empty (pick)');
+
+      // Interact still opens the last chest (and Use with a non-axe/pick item still opens it too).
+      await t.game('act', 'interact');
+      t.equal((await t.state()).modal, 'chest', 'Interact opens the last chest while pick is selected');
+      await t.game('act', 'closeAll');
+      await t.game('act', 'selectItem', 'hoe');
+      await t.game('act', 'use');
+      t.equal((await t.state()).modal, 'chest', 'Use with hoe still opens the chest');
+      await t.game('act', 'closeAll');
+
+      // Once emptied, Use with pick lifts the last placed chest cleanly.
+      await S(t, () => { window.__vovApp.gm.S.chest = new Array(24).fill(null); });
+      await t.game('act', 'selectItem', 'pick');
+      await t.game('act', 'use');
+      t.equal(await t.game('act', 'objAt', p.x, y), null, 'emptied last placed chest lifts with pick');
+      const finalChests = await S(t, () => window.__vovApp.gm.S.inv.filter((x) => x && x.id === 'chest').reduce((a, x) => a + x.n, 0));
+      t.equal(finalChests, 2, 'both chests are back in the pack');
+    },
+  },
 ];

@@ -537,6 +537,9 @@ function use1(gm, at) {
   const t = at || target(gm);
   const npc = npcAt(gm, t.x, t.y);
   if (npc) return { talk: npc };
+  // W1-P-N04 (Owner Decision 169): with the axe or pick selected, Use lifts a placed chest (Interact still opens it).
+  const o = objAt(gm, t.x, t.y), sel = selected(S);
+  if (o && o.placed && o.t === 'chest' && sel && (sel.id === 'axe' || sel.id === 'pick')) return useItemAt(gm, t.x, t.y);
   const r = interactAt(gm, t.x, t.y);
   if (r) return r;
   return useItemAt(gm, t.x, t.y);
@@ -902,7 +905,9 @@ function mine(gm, x, y) {
 function pickUp(gm, x, y) {
   const S = gm.S, k = key(x, y), o = S.objs[k];
   if (o.t === 'hut' || o.t === 'stand') { toast(gm, 'That stays where it is.'); return { none: true }; }
-  if (o.t === 'chest' && S.chest.some(Boolean)) { toast(gm, 'Empty the chest first.'); return { none: true }; }
+  // W1-P-N04 (Owner Decision 169): any chest can be lifted while another stays placed; only the last placed chest must be empty.
+  const otherChest = o.t === 'chest' && Object.entries(S.objs).some(([ok, ob]) => ok !== k && ob && ob.t === 'chest');
+  if (o.t === 'chest' && !otherChest && S.chest.some(Boolean)) { toast(gm, 'Empty the chest first.'); return { none: true }; }
   if (!canFit(S, [[o.t, 1]])) return packFull(gm);
   delete S.objs[k]; addItem(S, o.t, 1); gm.navVersion++; sound(gm, 'pickup');
   return { done: true };

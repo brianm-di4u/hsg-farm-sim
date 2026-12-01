@@ -81,7 +81,7 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   1. a person in front → talk (or give the selected item, if it is a giftable item and the player holds
      Use for 0.4 s or presses G);
   2. an interactive object (bed, door, shipping bin, shop counter, sign, spring, mill, chest, pen,
-     crafting bench) → interact;
+     crafting bench) → interact (with the axe or pick selected, Use lifts a placed chest instead while Interact still opens it);
   3. otherwise the selected tool or item on the target tile.
 - **Tools** (energy cost, base): hoe 2 (till), watering jug 1 (holds 12, 20 from Chapter 3, refill at
   water; Chapters 3–4 offer one permanent **Brass-spout watering jug** shop upgrade that waters up to 2 tiles
@@ -145,7 +145,7 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
 
 - **Inventory:** 24 slots; slots 1–8 are the hotbar. Stacks up to 99 (tools 1). Items:
   `{ id, kind: tool|seed|crop|forage|fish|product|material|placeable|food|quest, name, sell, energy? }`.
-  The **chest** is one shared 24-slot store (`S.chest`): every placed chest opens the same slots.
+  The **chest** is one shared 24-slot store (`S.chest`): every placed chest opens the same slots. With the axe or pick selected, Use lifts a placed chest (as it does fences and sprinklers): any chest can be lifted while another stays placed, and only the last placed chest must be emptied first; Interact still opens the chest panel.
 - **Crafting** (from the inventory panel, or at the creek mill): recipe tables per chapter, supporting alternate
   ingredient sets (`r.alt`, e.g. preserves in Chapters 3, 4 and 6 from strawberries, tomatoes or blueberries),
   whetstone (2 novaculite + 1 stone), fence, chest, sprinkler, drip line, rental hut, cornmeal (at the mill),

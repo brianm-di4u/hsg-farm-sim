@@ -253,6 +253,8 @@ export function describeTargetAction(gm) {
       const np = D.nookPlaque(S.ch, o.k);
       if (np) return { action: 'talk', text: `Read marker: ${np.title}` };
     }
+    const sel = sim.selected(S);
+    if (o.t === 'chest' && o.placed && sel && (sel.id === 'axe' || sel.id === 'pick')) return { action: 'use', text: 'Pick up' };
     const m = { bin: 'Ship items', stand: 'Stock roadside stand', trough: 'Feed and collect', sign: 'Read the sign', fund: 'Restoration fund', chest: 'Open chest' }[o.t];
     if (m) return { action: 'talk', text: m };
   }
