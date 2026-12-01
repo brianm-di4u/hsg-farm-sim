@@ -219,6 +219,8 @@ export const tests = [
       await t.seed(9);
       await chapter(t, 3, { at: 'farmDoor', money: 777, setup: { chaptersReached: [1, 2, 3, 4, 5, 6] } });
       await t.game('act', 'save');
+      // Quitting the story to the title saves it once more; the story save is read after that.
+      await t.game('scene', 'title');
       const storyBefore = await t.page.evaluate(() => localStorage.getItem('vov-farm-save'));
       t.expect(!!storyBefore && JSON.parse(storyBefore).state.money === 777, 'a story save on Chapter 3 with $777');
       for (const ch of [1, 2, 3, 4, 5, 6]) {
