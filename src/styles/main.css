@@ -529,6 +529,21 @@ canvas.vmap { width: 100%; max-width: 540px; height: auto; aspect-ratio: 60 / 44
   :root { --hot-top: 58px; }
   :root.px { --hot-top: 70px; }
 }
+/* W5-S3-05 / Owner Decision 179 (ruling 18): below 360 px viewport width the in-game hotbar wraps to two rows of
+   four 44 px slots (204 px in Pixel mode, 192 px in Simple mode) so all 8 slots stay on screen at 320x568 with zero
+   horizontal overflow. Touch controls lift cleanly above it without overlapping the hotbar or each other, and
+   --hot-top / --hn-lift keep the nameplate and #prompt clear above both. */
+@media (max-width: 359px) {
+  .hotbar { display: grid; grid-template-columns: repeat(4, 44px); }
+  :root { --hot-top: 106px; }
+  :root.px { --hot-top: 118px; }
+  .pad { left: 10px; bottom: 124px; width: 116px; height: 116px; }
+  .pad .knob { width: 48px; height: 48px; margin: -24px; }
+  .abtns { right: 10px; bottom: 126px; gap: 8px; }
+  .tbtn { width: 56px; height: 56px; font-size: 1.15rem; }
+  .tb-a { width: 64px; height: 64px; margin-bottom: 12px; }
+  .touch-on { --hn-lift: calc(246px - var(--hot-top)); }
+}
 
 /* W5-S3-02: portrait phones lay the HUD out as a grid, never a content-driven staircase. The safe default (under
    360 px, 125%/150% text, or when ui.fitHud() finds the first row too wide) is two aligned rows of date/clock, then

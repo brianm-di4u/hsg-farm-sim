@@ -99,10 +99,35 @@ export const tests = [
         const hw = Math.min(w, 1440), hl = Math.round((w - hw) / 2);
         t.equal(hud, { l: hl, r: hl + hw }, `${vp}: the HUD spans ${hw} px, centred`);
         const off = await t.page.evaluate(() => [...document.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.left < 0 || r.right > innerWidth + 1); }).map((b) => `${b.id || b.className}:${b.getAttribute('aria-label') || b.textContent.trim()}@${Math.round(b.getBoundingClientRect().left)}..${Math.round(b.getBoundingClientRect().right)}`));
-        // Under 360 px the in-play hotbar (8 slots of 44 px, not touched by this batch) is wider than the window: logged
-        // for the report, not judged here. Every screen below is judged at every size.
-        if (off.length) t.log(`${vp} in play, off-screen: ${off.join(' | ')}`);
-        if (w >= 360) await t.checkLayout();
+        t.equal(off, [], `${vp} in play: every button stays on screen`);
+        await t.checkLayout();
+        if (w < 360) {
+          // Owner Decision 179 (ruling 18): below 360 px the in-game hotbar shows 2 rows of 4 >= 44 px slots, fully on screen and clear of touch controls, nameplate, prompt and HUD.
+          const narrow = await t.page.evaluate(() => {
+            const box = (e) => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height), ol: e.offsetLeft, ot: e.offsetTop }; };
+            const hit = (a, b) => a && b && a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+            const hb = document.getElementById('hotbar'), slots = [...hb.querySelectorAll('.slot')].map(box);
+            const cols = new Set(slots.map((s) => s.ol)).size, rows = new Set(slots.map((s) => s.ot)).size;
+            const minSlot = Math.min(...slots.map((s) => Math.min(s.w, s.h)));
+            const hot = box(hb), pad = document.getElementById('pad'), abtns = document.querySelector('.abtns'), hud = box(document.getElementById('hud'));
+            const padB = pad && !pad.closest('[hidden]') ? box(pad) : null;
+            const abB = abtns && !abtns.closest('[hidden]') ? box(abtns) : null;
+            const hn = document.getElementById('hot-name'), pr = document.getElementById('prompt');
+            const hnB = hn ? box(hn) : null, prB = pr && !pr.hidden ? box(pr) : null;
+            return { n: slots.length, cols, rows, minSlot, onScreen: hot.l >= 0 && hot.r <= innerWidth + 1 && hot.b <= innerHeight + 1,
+              padClear: !hit(padB, hot) && !hit(padB, abB), abtnsClear: !hit(abB, hot),
+              nameClear: !hnB || (!hit(hnB, hot) && !hit(hnB, padB) && !hit(hnB, hud)),
+              promptClear: !prB || (!hit(prB, hot) && !hit(prB, padB) && !hit(prB, abB) && !hit(prB, hud)) };
+          });
+          t.equal(narrow, { n: 8, cols: 4, rows: 2, minSlot: narrow.minSlot >= 44 ? narrow.minSlot : -1, onScreen: true, padClear: true, abtnsClear: true, nameClear: true, promptClear: true }, `${vp}: 2x4 hotbar with >=44 px slots, on screen and clear of touch/HUD/prompt (${JSON.stringify(narrow)})`);
+          await t.shot(`w4-b19-${vp}-hud`);
+        } else if (w === 390) {
+          const single = await t.page.evaluate(() => {
+            const slots = [...document.querySelectorAll('#hotbar .slot')].map((e) => ({ ol: e.offsetLeft, ot: e.offsetTop }));
+            return { cols: new Set(slots.map((s) => s.ol)).size, rows: new Set(slots.map((s) => s.ot)).size };
+          });
+          t.equal(single, { cols: 8, rows: 1 }, `${vp}: hotbar stays 1 row of 8 at >= 360 px`);
+        }
         if (w > 1440) await t.shot(`w4-b19-${vp}-hud`);
 
         for (const name of ['inventory', 'chest', 'bin', 'settings', 'help', 'journal']) {

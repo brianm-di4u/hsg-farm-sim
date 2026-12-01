@@ -57,7 +57,7 @@ export const tests = [
             }
             t.equal(H.quest.h, 44, `${vp}: the goals button is 44 px tall`);
             t.expect(H.quest.w >= H.hud.w - 16, `${vp}: the goals button spans the HUD (${H.quest.w}/${H.hud.w})`);
-            if (w >= 390) await t.checkLayout(); // under 390 px the 8-slot in-play hotbar is wider than the window (ruling 18, not this batch)
+            if (w !== 360) await t.checkLayout(); // below 360 px the hotbar wraps 2x4 (Decision 179); at 360 px the 1x8 pixel hotbar is 388 px wide
             await t.page.screenshot({ path: `${t.shotDir}/w4-b23-hud-${vp}.png`, clip: { x: 0, y: 0, width: w, height: Math.min(h, H.hud.b + 8) } });
           }
         }
