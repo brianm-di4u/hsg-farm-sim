@@ -1309,6 +1309,19 @@
    "h": 20,
    "w": 36
   },
+  "portraits": {
+   "cell": [
+    48,
+    64
+   ],
+   "file": "px/32/portraits.png",
+   "grid": [
+    6,
+    4
+   ],
+   "h": 256,
+   "w": 288
+  },
   "prop-chest": {
    "file": "px/32/prop-chest.png",
    "h": 28,

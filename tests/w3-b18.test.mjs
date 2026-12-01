@@ -132,6 +132,9 @@ export const tests = [
     async run(t) {
       await chapter(t, 1, { at: 'tradeCamp', time: 700 });
       await waitArt(t);
+      // W4-B28 ships the portrait atlas: take it out of this page so the fallback and the synthetic atlas below are
+      // what this test sees (tests/w4-b28 checks the shipped busts)
+      await t.page.evaluate(() => { delete ART_MANIFEST_PX['32'].portraits; window.__vovScene.ART.imgs.delete('portraits'); });
       await t.game('act', 'talk', 'josiah');
       await t.waitFrames(2);
       const dlg = await t.page.evaluate(() => {

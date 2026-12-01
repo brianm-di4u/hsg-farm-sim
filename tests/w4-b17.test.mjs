@@ -1,10 +1,11 @@
 // W4-B17 (wave 4, WF-5 ui_ecosystem), items W5-P-N05 and W5-S2-05.
 // W5-P-N05: every portrait slot is a whole multiple of the 48x64 bust and its canvas has the slot's own size, at
 //   390x844, 844x390 and desktop: Journal People 48x64, Dialogue 96x128 on desktop and 48x64 on phones and in compact
-//   landscape (CD-WF5-04). Until the portrait atlas ships (W4-B28) the slot shows the map sprite zoomed by a whole
-//   number only (CD-WF3-04): the whole figure at 1x in a 48x64 slot, head and shoulders at 3x in a 96x128 one. For a
-//   Chapter 1 person (a native chars-ch1 cell, the same whatever the look) every opaque cell pixel must land on the
-//   canvas as an exact k x k block.
+//   landscape (CD-WF5-04). Without a bust (before the portrait atlas has decoded, or for anyone off the roster) the slot
+//   shows the map sprite zoomed by a whole number only (CD-WF3-04): the whole figure at 1x in a 48x64 slot, head and
+//   shoulders at 3x in a 96x128 one. For a Chapter 1 person (a native chars-ch1 cell, the same whatever the look) every
+//   opaque cell pixel must land on the canvas as an exact k x k block. W4-B28 ships the portrait atlas, so this test
+//   takes it out of the page (hideBusts) to keep pinning that fallback; tests/w4-b28 checks the busts in the same slots.
 // W5-S2-05: Help names the ripe badge as it is drawn (a gold ring with a star); the About credit stays true for the art
 //   that ships now (AI image tools for the people drawn from the generated chapter sheets, Blender renders exactly while
 //   any character, a chapter's named people or the passing townsfolk, still draws from the Blender-px atlases;
@@ -13,6 +14,8 @@
 import { chapter } from './helpers.mjs';
 
 const waitArt = (t) => t.page.waitForFunction(() => { const s = window.__game.getState(); return s.artPending === 0 && s.artLoaded > 0; }, null, { timeout: 15000 });
+// The shipped portrait atlas (W4-B28) taken out of this page, so the slots draw the map-sprite fallback pinned here.
+const hideBusts = (t) => t.page.evaluate(() => { delete ART_MANIFEST_PX['32'].portraits; window.__vovScene.ART.imgs.delete('portraits'); window.__vovApp.portraitArt = -1; });
 
 // A portrait canvas: its backing size, its CSS content box, whether main.css's small-screen queries match, the largest
 // whole zoom k (2..4) at which every k x k block is one colour (1 if none), and, for a native-cell person, the zoom
@@ -72,6 +75,7 @@ export const tests = [
         for (const [ch, at, who] of [[4, 'farmDoor', 'ora'], [1, 'tradeCamp', 'josiah']]) {
           await chapter(t, ch, { at, time: 700 });
           await waitArt(t);
+          await hideBusts(t);
           await t.game('act', 'talk', who);
           await t.page.waitForSelector('.dialog .portrait');
           const p = await probe(t, '.dialog .portrait');
@@ -102,6 +106,7 @@ export const tests = [
         await t.page.setViewportSize({ width: 390, height: 844 });
         await chapter(t, 1, { at: 'tradeCamp', time: 700 });
         await waitArt(t);
+        await hideBusts(t);
         await t.game('act', 'talk', 'josiah');
         await t.page.waitForSelector('.dialog .portrait');
         await t.page.setViewportSize({ width: 1024, height: 768 });

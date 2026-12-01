@@ -28,4 +28,5 @@ Batches: `batch-1.md` (1807, 1871, farm cabin and plank house), `batch-2.md` (18
 generation while Gemini was in its usage-limit cooldown), `batch-12.md` (wave 3 W3-B18: the pixel-native character sheets and portrait
 rows, Owner Decision 94; packed by `tools/pack-chars-px.py --native`), `batch-13.md` (wave 3 W3-B19: the street
 hydrant, Owner Decision 152), `batch-14.md` (wave 4 W4-B11: the 2-frame cow, goat and hen strips, packed by
-`tools/pack-px.py` `frames`, and the Chapter 5-6 Garden tiller icon).
+`tools/pack-px.py` `frames`, and the Chapter 5-6 Garden tiller icon), `batch-15.md` (wave 4 W4-B27: the Chapter 4-6
+stewards' tool-pose and tired-walk sheets), `batch-16.md` (wave 4 W4-B28: the portrait rows and the townsfolk sheet).

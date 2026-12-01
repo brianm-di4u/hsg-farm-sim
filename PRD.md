@@ -189,11 +189,10 @@ Bathhouse Row's buildings and the item icons, and they keep the chibi scale. WF-
   `CD-WF6-03`). Characters are never shrunk to fit.
 - **Portraits:** one 48 × 64 (3:4) pixel bust per actor in `portraits.png` (a column per chapter, the three
   neighbours then the steward), drawn whole at exact 48 × 64 (Journal) and 96 × 128 (Dialogue) slots (`CD-WF3-04`).
-  The slots crop the map sprite only while the atlas is missing.
+  The slots crop the map sprite only while the atlas is missing or still decoding.
 - **Status:** the Chapter 1–3 sheets ship, signed off (Owner Decision 160). The Chapter 4–6 sheets (W4-B27) and the
-  townsfolk sheet and portrait atlas (W4-B28) are made in that style and ship after the owner's look (Decisions 94
-  and 164). Until then Chapters 4–6 draw from the older Blender-px atlases at the same scale, and portraits crop
-  the map sprite.
+  portrait atlas (W4-B28) are made in that style and wait for the owner's look (Decisions 94 and 164). The passing
+  townsfolk still compose from the older Blender-px atlases until their `chars-folk` sheet ships.
 
 ## 7. Audio
 WebAudio synthesized: till thud, water splash, chop, pick clink, pickup, coin, cast/bite/catch, door,
