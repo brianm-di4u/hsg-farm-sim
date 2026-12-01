@@ -1,6 +1,6 @@
 // Versioned saves. localStorage access is wrapped by the caller (main.js); this module only
 // serializes, migrates and validates.
-import { VERSION } from './sim.js';
+import { VERSION, chapterTargets } from './sim.js';
 import { DAY_START } from './data.js';
 
 export const SAVE_KEY = 'vov-farm-save';
@@ -88,6 +88,9 @@ export function validate(s) {
   s.flags = s.flags || {}; s.stats = s.stats || { shipped: 0, earned: 0, caught: 0, harvested: 0 };
   s.almanac = s.almanac || []; s.chronicle = Array.isArray(s.chronicle) ? s.chronicle : []; s.chaptersReached = s.chaptersReached || [s.ch];
   s.totalDays = s.totalDays ?? s.day;
+  // Owner Decision 165 (W4-B29): saves record each chapter's goal targets when it starts. One written before that (or
+  // whose chapter an older build started) is mid-chapter on the pre-wave-3 sums, and keeps them until its next era turn.
+  if (!s.goalTargets || s.goalTargets.ch !== s.ch) s.goalTargets = chapterTargets(s.ch, true);
   // A save marked soakClock 'total' is already right. In an old save soakDay === day means today's soak unless it was
   // written at wake-up (06:00: every save the old build made by itself, at a sleep or an era turn), when nothing can
   // have been done yet and it is a leak from an earlier chapter's day of that number.

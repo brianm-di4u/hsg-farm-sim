@@ -207,7 +207,7 @@ function playDay(gm, strat, stats) {
     if (isFinite(cheapest) && S.money < cheapest && !hasSeeds && !Object.keys(S.crops).length) stats.broke++; }
   harvestAll(gm);
   stats.reserve = 0;
-  for (const q of D.QUESTS) if (q.ch === S.ch && !S.quests[q.id].done && strat === 'steady') { if (q.type === 'buyhouse') stats.reserve = Math.max(stats.reserve, sim.shopPrice(S, 800) + 50); if (q.type === 'donate') stats.reserve = Math.max(stats.reserve, Math.min(800, q.n - S.cstats.donated)); }
+  for (const q of D.QUESTS) if (q.ch === S.ch && !S.quests[q.id].done && strat === 'steady') { if (q.type === 'buyhouse') stats.reserve = Math.max(stats.reserve, sim.shopPrice(S, 800) + 50); if (q.type === 'donate') stats.reserve = Math.max(stats.reserve, Math.min(800, sim.goalN(S, q) - S.cstats.donated)); }
   // Owner Decision 151: the 10% heart-favour discount reaches every shop price (sim.shopPrice) once a shop-favour
   // neighbour is at 3 hearts; count the days it is in force.
   if (sim.shopDiscount(S) > 0) stats.discDays[S.ch] = (stats.discDays[S.ch] || 0) + 1;
@@ -276,7 +276,7 @@ function playDay(gm, strat, stats) {
       if (q.type === 'deliver' && q.items.shingles) while (sim.count(S, 'shingles') < q.items.shingles && sim.canCraft(S, 'shingles')) sim.craft(gm, 'shingles');
       if (q.type === 'deliver' && q.items.tub && !sim.count(S, 'tub') && sim.canCraft(S, 'tub')) sim.craft(gm, 'tub');
       if (q.type === 'buyhouse') { if (S.money > sim.shopPrice(S, 800) + 20 && sim.count(S, 'stone') >= 20) sim.buy(gm, 'brickhouse', 1); }
-      if (q.type === 'donate' && S.money > 900) sim.donate(gm, Math.min(q.n - S.cstats.donated, S.money - 700));
+      if (q.type === 'donate' && S.money > 900) sim.donate(gm, Math.min(sim.goalN(S, q) - S.cstats.donated, S.money - 700));
       if (q.type === 'visit') { S.cstats.visited[q.place] = true; sim.checkQuests(gm); }
       if ((q.type === 'deliver' || q.type === 'variety') && sim.canDeliver(S, q)) { const t = S.time; if (q.at && S.time < q.at) S.time = q.at; talkAndHandIn(gm, q.giver); S.time = Math.max(t, S.time); }
     }

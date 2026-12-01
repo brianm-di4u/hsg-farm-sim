@@ -815,7 +815,7 @@ export function journalScreen(gm, tab = 'goals') {
   };
   const tabs = tabBar('jtab', tab, Object.entries(tabLabel));
   let body = '';
-  const qli = (q) => { const st = S.quests[q.id]; return `<li class="li ${st.done ? 'done' : ''}"><div class="grow"><b>${st.done ? '✓' : '◇'} ${esc(q.title)}</b> ${q.giver ? `<span class="small muted">· ${esc(D.PEOPLE[q.giver].name)}</span>` : ''}<div class="small">${esc(q.desc)}</div></div><span class="small">${st.done ? 'Done' : esc(sim.progressText(gm, q))}</span></li>`; };
+  const qli = (q) => { const st = S.quests[q.id]; return `<li class="li ${st.done ? 'done' : ''}"><div class="grow"><b>${st.done ? '✓' : '◇'} ${esc(q.title)}</b> ${q.giver ? `<span class="small muted">· ${esc(D.PEOPLE[q.giver].name)}</span>` : ''}<div class="small">${esc(sim.questDesc(S, q))}</div></div><span class="small">${st.done ? 'Done' : esc(sim.progressText(gm, q))}</span></li>`; };
   if (tab === 'goals') {
     const goals = sim.goalsFor(S.ch);
     const open = goals.filter((q) => !S.quests[q.id].done);
@@ -1068,15 +1068,15 @@ export function bedScreen(gm) {
 export function fundScreen(gm) {
   const S = gm.S, q = sim.QUEST['c6-fund'], st = S.quests['c6-fund'];
   const donated = S.cstats.donated || 0;
-  const hit = sim.fundMilestone(donated);
-  const steps = D.FUND_MILESTONES.map((m) => {
+  const hit = sim.fundMilestone(donated, S);
+  const steps = sim.fundMilestones(S).map((m) => {
     const ok = donated >= m.at;
     return `<li class="li ${ok ? 'done' : ''}"><div class="grow"><b>${ok ? '✓' : '◇'} ${esc(m.label)}</b><div class="small${ok ? '' : ' muted'}">${esc(m.note)}</div></div></li>`;
   }).join('');
   show(`<div class="panel" style="max-width:30rem">${head('Restoration fund')}
     ${factHtml('f-maurice')}
-    <p>Raised from you so far: <b>${money(donated)}</b> of the ${money(q.n)} goal.</p>
-    <div class="row">${[500, 1000, 5000].map((a) => `<button class="btn" data-act="donate" data-arg="${a}" ${S.money >= a ? '' : 'disabled'}>Give ${money(a)}</button>`).join('')}</div>
+    <p>Raised from you so far: <b>${money(donated)}</b> of the ${money(sim.goalN(S, q))} goal.</p>
+    <div class="row">${sim.fundGifts(S).map((a) => `<button class="btn" data-act="donate" data-arg="${a}" ${S.money >= a ? '' : 'disabled'}>Give ${money(a)}</button>`).join('')}</div>
     ${hit ? `<p class="small"><b>Latest update (${esc(hit.label)}):</b> ${esc(hit.note)}</p>` : ''}
     <ul class="list" style="margin-top:8px">${steps}</ul>
     ${st && st.done ? '<p><b>Goal met. Thank you!</b></p>' : ''}</div>`);

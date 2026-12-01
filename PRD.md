@@ -255,7 +255,9 @@ network requests, zero console errors.
 
 ## 11. Save and load
 Autosave every morning; manual save in the pause menu; Continue on the title. Versioned format with
-migrations (`MECHANICS.md` §10). The game works with storage blocked (a toast explains saves are off).
+migrations (`MECHANICS.md` §10). Each chapter's goal targets are saved when it starts, so a chapter already in
+progress keeps the targets it began with (a save from before wave 4 keeps the pre-wave-3 sums for its chapter;
+Owner Decision 165). The game works with storage blocked (a toast explains saves are off).
 
 ## 12. Acceptance criteria
 | # | Feature | Criterion |

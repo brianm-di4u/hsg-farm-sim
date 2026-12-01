@@ -240,7 +240,11 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   and that is newer (`savedAt`) than the one it loaded or wrote, or another tab's `storage` event, pauses
   autosave and asks "Saved in another tab" (Reload plays on from the newer save, Overwrite saves this game
   over it; Escape decides later and the next autosave asks again). A save without `savedAt` (older builds)
-  loads and saves as before. Autosave each morning; manual save from the pause menu. All storage
+  loads and saves as before. Each chapter's goal targets are recorded in the save when the chapter starts
+  (`S.goalTargets = { ch, n }`, Owner Decision 165), so a later retune never moves a chapter already in progress.
+  A save from before that field (or whose chapter an older build started) is mid-chapter on the pre-wave-3 sums
+  and keeps them until its next era turn: A paying farm and Depression-proof $3,000, the Restoration fund $2,000
+  with its $500 / $1,000 / $2,000 steps, lines and $250 / $500 / $1,000 gifts. Older builds ignore the field. Autosave each morning; manual save from the pause menu. All storage
   calls are wrapped in try/catch; the game runs without storage.
 
 ## 11. Test hooks

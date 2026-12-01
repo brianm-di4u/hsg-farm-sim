@@ -801,24 +801,46 @@ export const QUESTS = [
   { id: 'c6-spa', ch: 6, title: 'The restored Row', desc: 'Walk the Row and read the plaques.', type: 'visit', place: 'promenade', reward: { money: 30 }, facts: ['f-quapaw-spa', 'f-hale', 'f-ozark', 'f-garvan-210'] },
 ];
 
-// Chapter 6 Restoration Fund milestone reactions (game content).
+// Chapter 6 Restoration Fund milestone reactions (game content). FUND_REACTIONS is keyed by milestone, the legacy
+// milestones' lines included.
 export const FUND_MILESTONES = [
   { at: 5000, label: '$5,000', note: 'First milestone reached — folks along Bathhouse Row are talking about the stained-glass restoration.' },
   { at: 11000, label: '$11,000', note: 'Halfway to the goal — the downtown crowd is rallying behind the Maurice fund.' },
   { at: 22000, label: '$22,000', note: 'Full goal met! Bathhouse Row celebrates the Maurice restoration.' },
 ];
+// The fund box's gift buttons for that goal.
+export const FUND_GIFTS = [500, 1000, 5000];
+// Owner Decision 165 (W4-B29): the goal sums before W3-B16 (ec93dfd) raised them. A save from before W4-B29 recorded no
+// targets (sim.goalTargets), so the chapter it is in keeps these, with the fund's old milestones, reactions and gifts;
+// every chapter started from then on (and every new game) uses the sums in QUESTS.
+export const LEGACY_GOAL_N = { 'c2-earn': 3000, 'c4-earn': 3000, 'c6-fund': 2000 };
+export const LEGACY_FUND_MILESTONES = [
+  { at: 500, label: '$500', note: 'First milestone reached — folks along Bathhouse Row are talking about the stained-glass restoration.' },
+  { at: 1000, label: '$1,000', note: 'Halfway to the goal — the downtown crowd is rallying behind the Maurice fund.' },
+  { at: 2000, label: '$2,000', note: 'Full goal met! Bathhouse Row celebrates the Maurice restoration.' },
+];
+export const LEGACY_FUND_GIFTS = [250, 500, 1000];
 export const FUND_REACTIONS = {
   priya: {
+    500: 'Saw the first $500 hit the Maurice fund — folks on the Row are already buzzing about it.',
+    1000: 'Halfway to the Maurice restoration goal! Everyone at the brewery raised a glass to the Vale farm.',
+    2000: 'You made the full $2,000 restoration goal, Sam! Watching Bathhouse Row come back to life is something else.',
     5000: 'Saw the first $5,000 hit the Maurice fund — folks on the Row are already buzzing about it.',
     11000: 'Halfway to the Maurice restoration goal! Everyone at the brewery raised a glass to the Vale farm.',
     22000: 'You made the full $22,000 restoration goal, Sam! Watching Bathhouse Row come back to life is something else.',
   },
   marcus: {
+    500: 'Passing $500 on the restoration fund gave the whole market a lift today, Sam.',
+    1000: 'A thousand dollars toward the restoration fund — people at the market can\'t believe how fast it\'s climbing.',
+    2000: 'Two thousand raised and the restoration fund is met! Sam, my grandma would be so proud of this valley.',
     5000: 'Passing $5,000 on the restoration fund gave the whole market a lift today, Sam.',
     11000: 'Eleven thousand dollars toward the restoration fund — people at the market can\'t believe how fast it\'s climbing.',
     22000: 'Twenty-two thousand raised and the restoration fund is met! Sam, my grandma would be so proud of this valley.',
   },
   jo: {
+    500: 'Five hundred in the restoration fund already! Central Avenue\'s cheering for you.',
+    1000: 'You hit $1,000 on the restoration fund! The whole Row is pulling together now.',
+    2000: 'Goal met on the restoration fund! You\'ve given Bathhouse Row a future to match its past.',
     5000: 'Five thousand in the restoration fund already! Central Avenue\'s cheering for you.',
     11000: 'You hit $11,000 on the restoration fund! The whole Row is pulling together now.',
     22000: 'Goal met on the restoration fund! You\'ve given Bathhouse Row a future to match its past.',

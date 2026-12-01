@@ -152,6 +152,7 @@ export function enterChapter(gm, ch, opts = {}) {
     S.npcs[id] = { pts: 0, talkDay: -1, giftDay: -1, x: at.x + 0.5, y: at.y + 0.9, path: null, place: p.sched[0][1], hidden: true, face: 'down' };
   }
   for (const q of D.QUESTS) if (q.ch === ch) S.quests[q.id] = { done: false };
+  S.goalTargets = chapterTargets(ch);
   if (ch === 1) {
     // DIS-03: clear the Day-1 facing tile (4,15) and pre-till a compact 3x2 starter plot (3..5,17..18),
     // keeping row y=16 un-tilled so existing economy/input tests find clear grass on row 16.
@@ -1323,9 +1324,29 @@ export function craft(gm, id) {
   checkQuests(gm);
   return true;
 }
-export function fundMilestone(donated) {
+// Owner Decision 165 (W4-B29): the chapter's goal targets, recorded in the save when the chapter starts
+// (S.goalTargets = { ch, n: { questId: target } }), so a later retune never moves a chapter already in progress. A save
+// from before W4-B29 has none; save.validate gives the chapter it is in the pre-wave-3 sums (legacy = true).
+export function chapterTargets(ch, legacy = false) {
+  const n = {};
+  for (const q of D.QUESTS) if (q.ch === ch && typeof q.n === 'number') n[q.id] = legacy && D.LEGACY_GOAL_N[q.id] != null ? D.LEGACY_GOAL_N[q.id] : q.n;
+  return { ch, n };
+}
+export function goalN(S, q) {
+  const t = S && S.goalTargets;
+  return t && t.ch === S.ch && t.n && typeof t.n[q.id] === 'number' ? t.n[q.id] : q.n;
+}
+// The goal text with the save's own target in it (the descriptions name the current sums).
+export function questDesc(S, q) {
+  const n = goalN(S, q);
+  return n === q.n ? q.desc : q.desc.replace('$' + q.n.toLocaleString('en-US'), '$' + n.toLocaleString('en-US'));
+}
+const legacyFund = (S) => goalN(S, QUEST['c6-fund']) === D.LEGACY_GOAL_N['c6-fund'];
+export const fundMilestones = (S) => (S && legacyFund(S) ? D.LEGACY_FUND_MILESTONES : D.FUND_MILESTONES);
+export const fundGifts = (S) => (S && legacyFund(S) ? D.LEGACY_FUND_GIFTS : D.FUND_GIFTS);
+export function fundMilestone(donated, S) {
   let hit = null;
-  for (const m of D.FUND_MILESTONES) if (donated >= m.at) hit = m;
+  for (const m of fundMilestones(S)) if (donated >= m.at) hit = m;
   return hit;
 }
 export function donate(gm, amt) {
@@ -1336,7 +1357,7 @@ export function donate(gm, amt) {
   const after = S.cstats.donated;
   toast(gm, `Donated $${amt} to the restoration fund.`, 'good'); sound(gm, 'donate_chime');
   let reached = null;
-  for (const m of D.FUND_MILESTONES) if (before < m.at && after >= m.at) reached = m;
+  for (const m of fundMilestones(S)) if (before < m.at && after >= m.at) reached = m;
   if (reached) {
     S.cstats.fundStage = Math.max(S.cstats.fundStage || 0, reached.at);
     emit(gm, 'fundMilestone', { at: reached.at, label: reached.label });
@@ -1387,9 +1408,10 @@ export function talk(gm, id) {
       toast(gm, `${p.name.split(' ')[0]}'s 3-heart favor unlocked: ${p.favor.label}.`, 'good');
     }
   }
-  // Reactive Chapter 6 Restoration Fund progress reactions ($5,000 / $11,000 / $22,000).
+  // Reactive Chapter 6 Restoration Fund progress reactions ($5,000 / $11,000 / $22,000; $500 / $1,000 / $2,000 for a
+  // chapter kept on the pre-wave-3 goal, Owner Decision 165).
   if (S.ch === 6) {
-    const fm = fundMilestone(S.cstats?.donated || 0);
+    const fm = fundMilestone(S.cstats?.donated || 0, S);
     const react = fm && D.FUND_REACTIONS[id] && D.FUND_REACTIONS[id][fm.at];
     if (react && fm.at > (n.fundReacted || 0)) {
       n.fundReacted = fm.at;
@@ -1614,22 +1636,22 @@ export function questProgressItems(gm, q) {
   return e.map(([it, k]) => ({ id: it, name: deliverItemLabel(it), have: Math.min(k, (got[it] || 0) + count(gm.S, it)), need: k }));
 }
 export function questProgress(gm, q) {
-  const S = gm.S, cs = S.cstats;
+  const S = gm.S, cs = S.cstats, n = goalN(S, q);
   switch (q.type) {
-    case 'plant': return [cs.planted, q.n];
-    case 'ship': return [cs.shippedKind[q.kind] || 0, q.n];
-    case 'craft': return [cs.crafted[q.item] || 0, q.n];
-    case 'place': return [cs.placed[q.item] || 0, q.n];
-    case 'collect': return [cs.collected[q.item] || 0, q.n];
-    case 'catch': return [cs.caught[q.item] || 0, q.n];
-    case 'species': return [Object.keys(cs.caught).length, q.n];
-    case 'earn': return [S.chapterEarned, q.n];
-    case 'donate': return [cs.donated, q.n];
+    case 'plant': return [cs.planted, n];
+    case 'ship': return [cs.shippedKind[q.kind] || 0, n];
+    case 'craft': return [cs.crafted[q.item] || 0, n];
+    case 'place': return [cs.placed[q.item] || 0, n];
+    case 'collect': return [cs.collected[q.item] || 0, n];
+    case 'catch': return [cs.caught[q.item] || 0, n];
+    case 'species': return [Object.keys(cs.caught).length, n];
+    case 'earn': return [S.chapterEarned, n];
+    case 'donate': return [cs.donated, n];
     case 'visit': return [cs.visited[q.place] ? 1 : 0, 1];
     case 'buyhouse': return [S.houseStyle === 'brick' ? 1 : 0, 1];
     case 'hearts': {
-      if (q.npc === '*') { const c = Object.values(S.npcs).filter((n) => hearts(n.pts) >= q.n).length; return [c, q.count]; }
-      return [hearts((S.npcs[q.npc] || { pts: 0 }).pts), q.n];
+      if (q.npc === '*') { const c = Object.values(S.npcs).filter((np) => hearts(np.pts) >= n).length; return [c, q.count]; }
+      return [hearts((S.npcs[q.npc] || { pts: 0 }).pts), n];
     }
     case 'deliver': {
       // W6-S3-06: goods already handed over count with the ones in the pack.
@@ -1639,7 +1661,7 @@ export function questProgress(gm, q) {
       const need = items ? items.reduce((a, x) => a + x.need, 0) : e.reduce((a, [, k]) => a + k, 0);
       return items ? [have, need, items] : [have, need];
     }
-    case 'variety': { const ids = new Set([...Object.keys(gotOf(S, q)), ...S.inv.filter((it) => it && D.ITEMS[it.id].kind === 'crop').map((it) => it.id)]); return [Math.min(q.n, ids.size), q.n]; }
+    case 'variety': { const ids = new Set([...Object.keys(gotOf(S, q)), ...S.inv.filter((it) => it && D.ITEMS[it.id].kind === 'crop').map((it) => it.id)]); return [Math.min(n, ids.size), n]; }
   }
   return [0, 1];
 }
