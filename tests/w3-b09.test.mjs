@@ -62,31 +62,95 @@ export const tests = [
       await t.page.waitForFunction(() => window.__game.getState().audioContextState === 'running', null, { timeout: 4000 });
       await hide(t, true);
       await t.page.waitForFunction(() => window.__game.getState().audioContextState === 'suspended', null, { timeout: 4000 });
-      // The tab comes back and the first click lands in the same task, before ctx.resume() has resolved.
-      const at = await t.page.evaluate(async () => {
+      // 1. Live browser resume: the tab returns and the first click lands in the same task, before ctx.resume() resolves.
+      // Wait on the game's own audio state (audioResuming / audioLastFlush), never wall-clock polling (ruling 16).
+      const liveStart = await t.page.evaluate(() => {
         const g = window.__game, p0 = g.getState().audioPlayed;
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
         document.dispatchEvent(new Event('visibilitychange'));
-        const t0 = performance.now();
         document.querySelector('#h-quest').click();
         const s = g.getState();
-        const out = { p0, p1: s.audioPlayed, state: s.audioContextState, last: s.audioLog[s.audioLog.length - 1] };
-        // How long resume took: poll the state every 1 ms (up to 4 s).
-        out.ms = await new Promise((r) => { const f = () => (g.getState().audioContextState === 'running' || performance.now() - t0 > 4000 ? r(performance.now() - t0) : setTimeout(f, 1)); f(); });
-        await new Promise((r) => setTimeout(r, 300));
-        out.p2 = g.getState().audioPlayed;
-        return out;
+        return { p0, p1: s.audioPlayed, state: s.audioContextState, resuming: s.audioResuming, last: s.audioLog[s.audioLog.length - 1] };
       });
-      t.equal(at.state, 'suspended', 'the context is still resuming when the click lands');
-      t.equal(at.p1, at.p0, 'nothing could play yet');
-      t.equal(at.last, 'ui_open', 'the click asked for its open voice');
-      t.log(`resume took ${at.ms.toFixed(1)} ms; played ${at.p2 - at.p0}`);
-      t.expect(at.ms < 4000, 'the context resumed');
-      // Fresh (resume within 150 ms): the held cue plays once. Stale: it is dropped, never played late. Never twice.
-      if (at.ms <= 130) t.equal(at.p2, at.p0 + 1, `resumed in ${at.ms.toFixed(0)} ms: the held cue played once`);
-      else if (at.ms >= 170) t.equal(at.p2, at.p0, `resumed after ${at.ms.toFixed(0)} ms: the stale cue was dropped`);
-      else t.expect(at.p2 - at.p0 <= 1, 'at most once');
+      t.equal(liveStart.state, 'suspended', 'the context is still resuming when the click lands');
+      t.equal(liveStart.resuming, true, 'audio state reports resume in flight');
+      t.equal(liveStart.p1, liveStart.p0, 'nothing could play yet');
+      t.equal(liveStart.last, 'ui_open', 'the click asked for its open voice');
+      await t.page.waitForFunction(() => {
+        const s = window.__game.getState();
+        return !s.audioResuming && s.audioContextState === 'running' && s.audioLastFlush !== null;
+      }, null, { timeout: 4000 });
+      const liveDone = await t.state();
+      const fl = liveDone.audioLastFlush;
+      t.log(`live resume flush: id=${fl.id}, age=${fl.age} ms, fresh=${fl.fresh}, played=${liveDone.audioPlayed - liveStart.p0}`);
+      t.equal(fl.id, 'ui_open', 'flushed cue matches the queued open voice');
+      if (fl.fresh) t.equal(liveDone.audioPlayed, liveStart.p0 + 1, `fresh resume (${fl.age} ms <= 150 ms): held cue played once`);
+      else t.equal(liveDone.audioPlayed, liveStart.p0, `stale resume (${fl.age} ms > 150 ms): stale cue dropped`);
+      await t.waitFrames(2);
+      t.equal((await t.state()).audioPlayed, liveDone.audioPlayed, 'live resume cue never plays a second time');
       await t.game('act', 'closeAll');
+
+      // 2. Deterministic resume contract (ruling 16): gate the real AudioContext.prototype.resume promise and control
+      // performance.now across the flush so BOTH fresh (40 ms <= 150 ms), stale (200 ms > 150 ms), and multi-cue
+      // deduplication are asserted on every run with zero wall-clock flake.
+      const det = await t.page.evaluate(async () => {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const origResume = AC.prototype.resume;
+        const origNow = performance.now.bind(performance);
+        let fakeNow = null, realDone = null, release = null;
+        AC.prototype.resume = function () {
+          const p = origResume.call(this);
+          realDone = p;
+          return new Promise((res, rej) => { release = () => p.then(res, rej); });
+        };
+        performance.now = () => (fakeNow == null ? origNow() : fakeNow);
+        const setHidden = (on) => {
+          Object.defineProperty(document, 'hidden', { configurable: true, get: () => on });
+          document.dispatchEvent(new Event('visibilitychange'));
+        };
+        const waitState = (pred) => new Promise((res, rej) => {
+          const t0 = origNow();
+          const poll = () => (pred() ? res() : origNow() - t0 > 4000 ? rej(new Error('timeout')) : requestAnimationFrame(poll));
+          poll();
+        });
+        const cycle = async (baseT, deltaMs, trigger) => {
+          const g = window.__game;
+          fakeNow = null;
+          setHidden(true);
+          await waitState(() => g.getState().audioContextState === 'suspended');
+          const p0 = g.getState().audioPlayed;
+          realDone = null; release = null;
+          fakeNow = baseT;
+          setHidden(false);
+          trigger();
+          const mid = g.getState();
+          await realDone;
+          fakeNow = baseT + deltaMs;
+          release();
+          await waitState(() => !g.getState().audioResuming && g.getState().audioLastFlush !== null);
+          const done = g.getState();
+          fakeNow = null;
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const later = g.getState().audioPlayed;
+          g.act('closeAll');
+          return { p0, pMid: mid.audioPlayed, stateMid: mid.audioContextState, pDone: done.audioPlayed, pLater: later, flush: done.audioLastFlush };
+        };
+        try {
+          const fresh = await cycle(10000, 40, () => document.querySelector('#h-quest').click());
+          const stale = await cycle(20000, 200, () => document.querySelector('#h-quest').click());
+          const dedupe = await cycle(30000, 50, () => {
+            window.dispatchEvent(new KeyboardEvent('keydown', { code: window.__vovApp.gm.S.sel === 1 ? 'Digit1' : 'Digit2', bubbles: true }));
+            document.querySelector('#h-quest').click();
+          });
+          return { fresh, stale, dedupe };
+        } finally {
+          AC.prototype.resume = origResume;
+          performance.now = origNow;
+        }
+      });
+      t.equal([det.fresh.stateMid, det.fresh.pMid, det.fresh.pDone, det.fresh.pLater, det.fresh.flush], ['suspended', det.fresh.p0, det.fresh.p0 + 1, det.fresh.p0 + 1, { id: 'ui_open', age: 40, fresh: true, played: true }], 'fresh resume (40 ms <= 150 ms): plays once and never twice');
+      t.equal([det.stale.stateMid, det.stale.pMid, det.stale.pDone, det.stale.pLater, det.stale.flush], ['suspended', det.stale.p0, det.stale.p0, det.stale.p0, { id: 'ui_open', age: 200, fresh: false, played: false }], 'stale resume (200 ms > 150 ms): drops the cue and never plays late');
+      t.equal([det.dedupe.stateMid, det.dedupe.pMid, det.dedupe.pDone, det.dedupe.pLater, det.dedupe.flush], ['suspended', det.dedupe.p0, det.dedupe.p0 + 1, det.dedupe.p0 + 1, { id: 'ui_open', age: 50, fresh: true, played: true }], 'two cues queued while resuming: plays only the latest cue once');
     },
   },
   {

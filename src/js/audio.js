@@ -21,6 +21,8 @@ const A = {
   mute: false,
   played: 0,
   suspended: false,
+  resuming: false,
+  lastFlush: null,
   hasLimiter: false,
   hasSoftClip: false,
   noiseBufferCount: 0,
@@ -189,8 +191,12 @@ function flushPending() {
   const p = pendingCue;
   pendingCue = null;
   if (A.mute || A.suspended || !live || live.ctx.state !== 'running') return;
-  if (performance.now() - p.at > RESUME_FRESH_MS) return;
+  const age = performance.now() - p.at;
+  const fresh = age <= RESUME_FRESH_MS;
+  A.lastFlush = { id: p.id, age: +age.toFixed(1), fresh, played: false };
+  if (!fresh) return;
   fireCue(p.id, p.arg);
+  A.lastFlush.played = true;
 }
 
 function requestResume() {
@@ -200,11 +206,14 @@ function requestResume() {
     return Promise.resolve();
   }
   if (!resuming && typeof live.ctx.resume === 'function') {
+    A.resuming = true;
     resuming = live.ctx.resume().then(() => {
       resuming = null;
+      A.resuming = false;
       flushPending();
     }).catch(() => {
       resuming = null;
+      A.resuming = false;
       pendingCue = null;
     });
   }
@@ -498,6 +507,7 @@ export function play(id, arg) {
     pendingCue = null;
     fireCue(id, arg);
   } else if (live.ctx.state === 'suspended') {
+    A.lastFlush = null;
     pendingCue = { id, arg, at: performance.now() };
     requestResume();
   }
