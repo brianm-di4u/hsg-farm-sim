@@ -91,6 +91,11 @@ export const CHAPTERS = [null,
     invite: 'Your field lies south of the restored farmhouse, and the farm path runs east to the farm gate on Gulpha Creek, where the Farm Bridgehead points the way to the farmers\' market and the Lake Hamilton dock.',
     closing: ['f-majestic-fire', 'f-47-springs', 'f-4400-years', 'f-great-american-spa'] },
 ];
+// Owner Decision 166 (W4-B29): a Chapter Select replay starts with the purse a story arrival brings to that chapter:
+// the mean money on arrival (family gift and livestock settlement included) of the steady player in
+// `node tools/balance.mjs 6`, to the nearest $100. Chapter 1 has no arrival, so it is its starting money. balance.mjs
+// re-measures the arrivals and fails its gate when one of these drifts more than 10% from them.
+export const REPLAY_PURSE = [null, 150, 1300, 3500, 4000, 12900, 20700];
 
 // W2-S4-04: what the Farm Bridgehead sign at the farm gate (21,14) says of each era (ui.js signScreen). Each intro
 // card's invite points to that sign and names a landmark from this notice. Game directions, not historical claims.

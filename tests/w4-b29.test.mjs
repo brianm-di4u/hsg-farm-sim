@@ -6,9 +6,14 @@
 //   The two fixtures are real saves written by a scratch build of pipeline/wave-2 (b6ca85f, the last build before
 //   W3-B16 raised the sums), made outside .worktrees: Ch 6 with $1,500 given at the fund box (3 x $500) and a night
 //   slept; Ch 4 with $2,376 earned from tomatoes shipped overnight.
+// W4-OD166-01: a Chapter Select replay starts with the purse a story arrival brings to that chapter (data.js
+//   REPLAY_PURSE, the steady player's mean money on arrival in `node tools/balance.mjs 6`), not the chapter's starter
+//   money, and still never touches the story save. Story pacing does not move (97.8 days, Chapter 6 19.0).
 // Every check is deterministic: a fixed run seed, a paused clock, nothing random or ambient counted, no fixed waits of
 // its own (click() is the shared helper).
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import * as D from '../src/js/sim/data.js';
 import * as sim from '../src/js/sim/sim.js';
 import * as save from '../src/js/sim/save.js';
@@ -181,6 +186,65 @@ export const tests = [
       await t.game('act', 'interact');
       const gifts = await t.page.$$eval('[data-act="donate"]', (b) => b.map((x) => +x.dataset.arg));
       t.equal(JSON.stringify(gifts), JSON.stringify([500, 1000, 5000]), 'and the fund box gives $500 / $1,000 / $5,000');
+    },
+  },
+  {
+    name: 'W4-OD166-01 replay purses are the story arrivals tools/balance.mjs measures, and replays pace like the story (Node)',
+    viewports: ['desktop'],
+    async run(t) {
+      const r = spawnSync(process.execPath, [fileURLToPath(new URL('../tools/balance.mjs', import.meta.url)), '6'], { encoding: 'utf8' });
+      const out = r.stdout || '';
+      t.equal(r.status, 0, `node tools/balance.mjs 6 exits 0 (${(r.stderr || '').trim().split('\n').slice(-3).join(' / ')})`);
+      t.expect(/all six chapters: 97\.8 days/.test(out), 'story pacing is unchanged: all six chapters 97.8 days');
+      t.expect(/ch6: income\/day \$[\d.,]+ · days to finish goals 19 ok/.test(out), 'and Chapter 6 19.0 days');
+      const line = out.split('\n').find((l) => l.includes('story arrival purse (mean)')) || '';
+      for (let ch = 2; ch <= 6; ch++) {
+        const m = line.match(new RegExp(`ch${ch} \\$([\\d,.]+)`));
+        const arrive = m ? +m[1].replace(/,/g, '') : NaN;
+        t.expect(Math.abs(sim.replayPurse(ch) - arrive) <= arrive * 0.1, `Ch ${ch}: replay purse $${sim.replayPurse(ch)} is within 10% of the story arrival $${arrive}`);
+      }
+      t.equal(sim.replayPurse(1), D.CHAPTERS[1].startMoney, 'Ch 1 (no arrival) replays with its starting money');
+      for (let ch = 1; ch <= 6; ch++) {
+        const m = out.match(new RegExp(`ch${ch} replay days: .*-> replay purse ([\\d.]+) `));
+        const days = m ? +m[1] : NaN;
+        t.expect(days >= 12 && days <= 28, `Ch ${ch}: a replay from its purse takes ${days} days (12-28)`);
+      }
+      t.expect(/Power-Budget Gate: PASS/.test(out), 'the balance gate passes');
+    },
+  },
+  {
+    name: 'W4-OD166-01 Chapter Select starts each replay with a story arrival\'s purse and never touches the story save',
+    viewports: ['desktop'],
+    async run(t) {
+      await t.seed(9);
+      await chapter(t, 3, { at: 'farmDoor', money: 777, setup: { chaptersReached: [1, 2, 3, 4, 5, 6] } });
+      await t.game('act', 'save');
+      const storyBefore = await t.page.evaluate(() => localStorage.getItem('vov-farm-save'));
+      t.expect(!!storyBefore && JSON.parse(storyBefore).state.money === 777, 'a story save on Chapter 3 with $777');
+      for (const ch of [1, 2, 3, 4, 5, 6]) {
+        await t.game('scene', 'title');
+        await click(t, 'open', 'chapters');
+        await click(t, 'chapter', String(ch));
+        await t.game('pause');
+        const s = await t.state();
+        t.equal(s.ch, ch, `Chapter Select starts Chapter ${ch}`);
+        t.equal(s.saveMode, 'replay', `Ch ${ch}: in the replay slot`);
+        t.equal(s.money, D.REPLAY_PURSE[ch], `Ch ${ch}: the replay starts with $${D.REPLAY_PURSE[ch].toLocaleString('en-US')}`);
+        if (ch > 1) t.expect(s.money > D.CHAPTERS[ch].startMoney, `Ch ${ch}: more than the $${D.CHAPTERS[ch].startMoney} starter money`);
+        t.equal(JSON.parse(await t.page.evaluate(() => localStorage.getItem('vov-farm-replay'))).state.money, D.REPLAY_PURSE[ch], `Ch ${ch}: the replay slot holds that purse`);
+        t.equal(await t.page.evaluate(() => localStorage.getItem('vov-farm-save')), storyBefore, `Ch ${ch}: the story save is byte-for-byte untouched`);
+      }
+      await t.shot('w4-b29-ch6-replay-purse');
+      // Playing and quitting the replay still saves only the replay (W4-B16's wording stays).
+      await t.game('act', 'sleepSkip');
+      await t.game('scene', 'pause');
+      t.equal(await t.page.textContent('#screen [data-act="title"]'), 'Save replay & return to title', 'Pause still offers "Save replay & return to title"');
+      await click(t, 'title');
+      t.equal(await t.page.evaluate(() => localStorage.getItem('vov-farm-save')), storyBefore, 'the story save is untouched after a replay night and quit');
+      await click(t, 'continue');
+      const s = await t.state();
+      t.equal(s.ch, 3, 'Continue resumes the story on Chapter 3');
+      t.equal(s.money, 777, 'with its own $777');
     },
   },
 ];

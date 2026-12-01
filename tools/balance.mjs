@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Runs the real economy and growth sim (src/js/sim/*) in Node with scripted players and reports
-// income per day, days to reach each era, and energy pressure against the PRD §9 target bands.
+// income per day, days to reach each era, and energy pressure against the PRD §9 target bands, and (Owner Decision 166)
+// the purse each story arrival brings and how long a Chapter Select replay of each chapter takes.
 //   node tools/balance.mjs [seeds=6]
 // The bots act through the same rule functions the game uses (till, plant, water, harvest, chop,
 // mine, cast/reel, buy, craft, talk, give, sleep). Walking is modelled as a time cost per action.
@@ -324,7 +325,7 @@ function playDay(gm, strat, stats) {
 
 function run(seed, strat, maxDays = 260) {
   const gm = sim.newGame({ seed });
-  const res = { seed, strat, chapterDays: [], income: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] }, broke: 0, energy: [], finished: false };
+  const res = { seed, strat, chapterDays: [], income: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] }, broke: 0, energy: [], finished: false, arrive: {} };
   const stats = { water: 0, till: 0, planted: 0, fish: 0, spent: 0, broke: 0, energyUsed: [], standItems: 0, brassCh: null, discDays: {}, days: {} };
   let dayInCh = 0;
   for (let d = 0; d < maxDays; d++) {
@@ -337,6 +338,7 @@ function run(seed, strat, maxDays = 260) {
       res.chapterDays.push(dayInCh); dayInCh = 0;
       const r = sim.turnEra(gm); gm.events.length = 0;
       if (!r || r.to == null) { res.finished = true; break; }
+      res.arrive[r.to] = gm.S.money; // the purse a story arrival brings (family gift and livestock settlement included)
     } else if (strat !== 'steady' && dayInCh >= 21 && ch < 6) { res.chapterDays.push(dayInCh); dayInCh = 0; sim.QUESTS; for (const q of sim.goalsFor(ch)) gm.S.quests[q.id].done = true; sim.turnEra(gm); gm.events.length = 0; }
     else if (strat !== 'steady' && dayInCh >= 21 && ch === 6) break;
   }
@@ -345,6 +347,15 @@ function run(seed, strat, maxDays = 260) {
   res.energy = stats.energyUsed;
   res.stats = stats;
   return res;
+}
+
+// Owner Decision 166 (W4-B29): a Chapter Select replay of `ch` played the steady way from `money`: the days until every
+// goal of that one chapter is done, counted like a story chapter's.
+function replay(seed, ch, money, maxDays = 300) {
+  const gm = sim.newGame({ seed, era: ch, money });
+  const stats = { water: 0, till: 0, planted: 0, fish: 0, spent: 0, broke: 0, energyUsed: [], standItems: 0, brassCh: null, discDays: {}, days: {} };
+  for (let d = 1; d <= maxDays; d++) { playDay(gm, 'steady', stats); if (sim.goalsDone(gm.S)) return d; }
+  return maxDays;
 }
 
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
@@ -432,6 +443,22 @@ for (const [name, v, lo, hi, unit] of rows) {
   console.log(`  ${name.padEnd(36)} ${unit === '$' ? '$' : ''}${fmt(v)}${unit === '%' ? '%' : ''}  (target ${lo}–${hi})  ${ok ? 'ok' : 'OUT'}`);
 }
 for (let ch = 1; ch <= 6; ch++) { const d = st.map((r) => r.chapterDays[ch - 1]); console.log(`  ch${ch} days per seed: ${d.join(', ')}`); }
+// Owner Decision 166: Chapter Select replays start with a story arrival's purse (data.js REPLAY_PURSE). The steady
+// player replays each chapter on the same seeds from the old starter purse and from the replay purse.
+console.log('\nChapter Select replays (Owner Decision 166), steady, same seeds');
+const arrive = {};
+for (let ch = 2; ch <= 6; ch++) arrive[ch] = mean(st.map((r) => r.arrive[ch]));
+console.log('  story arrival purse (mean): ' + [2, 3, 4, 5, 6].map((ch) => `ch${ch} $${fmt(arrive[ch])}`).join(' · '));
+console.log('  replay purse (data.js):     ' + [1, 2, 3, 4, 5, 6].map((ch) => `ch${ch} $${fmt(sim.replayPurse(ch))}`).join(' · '));
+for (let ch = 1; ch <= 6; ch++) {
+  const before = [], after = [];
+  for (let s = 1; s <= SEEDS; s++) { before.push(replay(1000 + s * 17, ch, D.CHAPTERS[ch].startMoney)); after.push(replay(1000 + s * 17, ch, sim.replayPurse(ch))); }
+  const story = mean(st.map((r) => r.chapterDays[ch - 1] ?? NaN));
+  console.log(`  ch${ch} replay days: starter purse $${fmt(D.CHAPTERS[ch].startMoney)} ${fmt(mean(before))} (${before.join(', ')}) -> replay purse ${fmt(mean(after))} (${after.join(', ')}) · story ${fmt(story)} ${band(mean(after), 12, 28)}`);
+  if (!(mean(after) >= 12 && mean(after) <= 28)) gateFailures.push(`ch${ch} replay mean days ${fmt(mean(after))} outside 12–28`);
+  const want = ch === 1 ? D.CHAPTERS[1].startMoney : arrive[ch];
+  if (!(Math.abs(sim.replayPurse(ch) - want) <= want * 0.1)) gateFailures.push(`ch${ch} replay purse $${fmt(sim.replayPurse(ch))} is more than 10% from the story arrival $${fmt(want)}`);
+}
 for (const r of st) if (r.stuck) console.log('  stuck: ' + r.stuck);
 console.log('  steady stats (seed 1): ' + JSON.stringify({ ...st[0].stats, energyUsed: undefined, discDays: undefined, days: undefined }));
 // Power-budget invariant: maxEnergy stays at D.MAX_ENERGY (no unbudgeted heirloom +maxEnergy stacking).
@@ -441,5 +468,5 @@ if (gateFailures.length) {
   console.error('\nPower-Budget Gate: FAIL\n  - ' + gateFailures.join('\n  - '));
   process.exitCode = 1;
 } else {
-  console.log('\nPower-Budget Gate: PASS (all 7 PRD §9 bands, 6/6 chapters 12–28d, 0 negative-ROI shop seasons)');
+  console.log('\nPower-Budget Gate: PASS (all 7 PRD §9 bands, 6/6 chapters 12–28d, 0 negative-ROI shop seasons, 6/6 replay purses and replays matched to the story)');
 }

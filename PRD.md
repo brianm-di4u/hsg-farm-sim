@@ -53,8 +53,10 @@ neighbors change with it. Every chapter ends with a short, sourced history card.
   sleeping never replays the finale.
 - **Chapter select** (unlocked per save after reaching a chapter): launches cleanly without a blocking
   overwrite dialog into an isolated replay storage key (`vov-farm-replay`) so the Story save
-  (`vov-farm-save`) and previously reached chapters (`CD-WF0-07`, `CD-WF1-07`) remain untouched. *(Kept
-  small: it loads that chapter with starter money.)*
+  (`vov-farm-save`) and previously reached chapters (`CD-WF0-07`, `CD-WF1-07`) remain untouched. A replay
+  starts with the purse a story arrival brings to that chapter (Owner Decision 166, `REPLAY_PURSE` in `data.js`:
+  $150 / $1,300 / $3,500 / $4,000 / $12,900 / $20,700 for Chapters 1–6, the steady player's mean money on arrival
+  in `tools/balance.mjs`), so a replay paces like the story chapter; it keeps the chapter's starting kit.
 
 ## 3. Rules
 Complete rules are in `MECHANICS.md` (time, calendar, weather, tiles, tools, energy, crops, foraging,
@@ -239,6 +241,8 @@ counts below are for the bot. Results are in REPORT.md.
 | Energy used on a full farm day (steady strategy) | 70–100% |
 | Forage-and-fish-only strategy income ÷ crops-only strategy (mean of chapters) | 35–80% |
 | Days a player can't afford seeds (starting cash, steady) | 0 |
+| Days to finish a Chapter Select replay of each chapter, steady strategy, from its replay purse | 12–28 |
+| Replay purse ÷ the story's mean arrival purse, Chapters 2–6 (Owner Decision 166) | within ±10% |
 
 ### WF-1 Retrofit Power-Budget Contract (Wave 2 Gate)
 Every Wave 2 mechanic must respect these hard power-budget bounds (`CD-WF1-03`, `W1-P-N05`):

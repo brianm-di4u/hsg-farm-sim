@@ -135,7 +135,7 @@ $259/570/248 · $655/772/309 · $869/1109/391 · $546/876/458.
 
 **Pacing levers (W3-B16):** most chapters end when their summer crop comes in (day 12–14), so the money
 goals carry the pacing: A paying farm (Chapter 2) asks $4,000, Depression-proof (Chapter 4) $12,000, and the
-Chapter 6 Restoration fund $22,000 (players arrive with about $16,000–19,000). Before the retune the run
+Chapter 6 Restoration fund $22,000 (players arrive with about $17,000–24,000, mean $20,700; W4-B29 measure). Before the retune the run
 was 77.8 days with Chapter 6 at 10.2 days.
 
 **Outliers and near-edges (named, not hidden):**
@@ -143,8 +143,9 @@ was 77.8 days with Chapter 6 at 10.2 days.
   cheap and the creek is close; from chapter 2 on, fishing falls to 35–53% of farming.
 - **Chapter 6 depends on when the big harvests land:** the fund is met on a harvest day, so seeds take 11,
   13, 21 or 28 days (mean 19). Chapter 2 runs 15–21 days for the same reason.
-- **A Chapter 6 replay from Chapter Select starts with $1,200**, so its $22,000 fund takes far longer than
-  the story chapter, which arrives with the family's savings.
+- ~~**A Chapter 6 replay from Chapter Select starts with $1,200**, so its $22,000 fund takes far longer than
+  the story chapter.~~ Fixed in W4-B29 (Owner Decision 166): a replay starts with a story arrival's purse
+  ($20,700 for Chapter 6), and the steady bot's Chapter 6 replay takes 20 days (story 19; 123 from $1,200).
 - **Chapters 1 and 5 sit at 13 days** for every seed, one day above the floor, because their last goal is
   a summer crop.
 
@@ -178,7 +179,8 @@ machine, not the game. The final run waited for the CPU to stay under 50% before
 - ~~Chapter 4 has no full palette swap.~~ Fixed in the visual pass: each era has its own world tint, road
   surface, light colour, display face and painted buildings.
 - Each person has 5–6 lines; after a few weeks they repeat. No weekday or festival-day schedules.
-- Chapter select replaces the current save (no separate slot).
+- ~~Chapter select replaces the current save (no separate slot).~~ Replays have their own slot
+  (`vov-farm-replay`, Owner Decision 96).
 - ~~Blocky lake shoreline; tufa reads like pavement.~~ Fixed in the visual pass: the shore and banks are smooth
   contours, and the tufa is painted travertine with terraces and algae. The visual gaps that remain are listed in
   `VISUAL-REPORT.md`.

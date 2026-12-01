@@ -32,6 +32,9 @@ export function newGame(opts = {}) {
   return gm;
 }
 
+// Owner Decision 166 (W4-B29): what a Chapter Select replay of `ch` starts with (data.js REPLAY_PURSE).
+export const replayPurse = (ch) => D.REPLAY_PURSE[ch] ?? D.CHAPTERS[ch].startMoney;
+
 export function attach(S) {
   const gm = { S, world: null, nav: makeNav(), navVersion: 0, events: [], anim: { tick: 0 } };
   rebuildWorld(gm);

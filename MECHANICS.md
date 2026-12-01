@@ -217,7 +217,8 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   settlement payout narrated at the turn; the closing card's note names the next steward, says the fields lie
   fallow and lists what stays); the lake level (Chapter 4+); era-keyed procedural WebAudio
   ambient mood and transition chime (no music tracks per `CD-WF6-02`). Money carries over at 100% (it's
-  the family farm), as do the Almanac, commemorative `S.chronicle` chapter ledger (zero passive stat-buff
+  the family farm; a Chapter Select replay, which has no earlier chapter, starts with a story arrival's purse
+  instead, `REPLAY_PURSE`, Owner Decision 166), as do the Almanac, commemorative `S.chronicle` chapter ledger (zero passive stat-buff
   stacking per `CD-WF1-03`), collection log, whetstone and placed farm objects (huts and stands retire, placed or stored in the pack or chest).
   Each era turn adds one Chronicle entry: steward, year, days, money earned, that chapter's harvests and catches,
   and a commemorative family heirloom (`HEIRLOOMS`, e.g. Ada's flatboat pole). The Journal's Goals tab lists the
@@ -233,7 +234,8 @@ The **state is one serializable object** (`S`), owned by `sim.js`. Rendering and
   (extra yield, bite timing) use the running stream in the state, so a replay from the same state is exact.
 - **Save:** `localStorage['vov-farm-save']` = `{ v: 1, savedAt, state }` (Story save),
   `localStorage['vov-farm-replay']` (isolated Chapter Select replay slot so Story progress and
-  `chaptersReached` stay untouched per `CD-WF0-07` & `CD-WF1-07`), and `vov-farm-settings`. `save.js`
+  `chaptersReached` stay untouched per `CD-WF0-07` & `CD-WF1-07`; a replay starts with the purse a story arrival
+  brings to that chapter: $150 / $1,300 / $3,500 / $4,000 / $12,900 / $20,700 for Chapters 1–6, Owner Decision 166), and `vov-farm-settings`. `save.js`
   migrates older versions step by step (`migrations[v] = (s) => s'`), validates shape, and locks saves
   written by a newer version (`v > VERSION`, `CD-WF0-01`) read-only with an explicit player notice so
   newer saves are never overwritten. Two tabs never clobber each other: a Story save this tab didn't write

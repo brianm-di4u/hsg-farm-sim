@@ -213,7 +213,9 @@ function newGame(opts = {}) {
   const seed = opts.seed ?? app.seed ?? ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
   app.saveMode = opts.replay ? 'replay' : 'story';
   const prev = readSave(save.SAVE_KEY);
-  const gm = sim.newGame({ seed, era: opts.era || 1, money: opts.money });
+  // Owner Decision 166: a Chapter Select replay starts with a story arrival's purse, not the chapter's starter money.
+  const money = opts.money ?? (opts.replay ? sim.replayPurse(opts.era || 1) : undefined);
+  const gm = sim.newGame({ seed, era: opts.era || 1, money });
   if (prev && prev.chaptersReached) for (const c of prev.chaptersReached) if (!gm.S.chaptersReached.includes(c)) gm.S.chaptersReached.push(c);
   const skip = opts.skipIntro ?? !!window.__TEST__;
   startGame(gm, !skip);
