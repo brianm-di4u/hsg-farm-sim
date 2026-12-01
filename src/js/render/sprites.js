@@ -404,7 +404,7 @@ export const WAVE3_CHAR_SPEC = Object.freeze({
   feetY: 54,
   headRatio: Object.freeze([0.38, 0.42]),
   chibiMinCss: Object.freeze([30, 45]),
-  maxOverworldBytes: 280 * 1024, // Owner Decision 181 (was 240 KB)
+  maxOverworldBytes: 320 * 1024, // Owner Decisions 181 and 182 (was 240 KB)
   sheets: Object.freeze(['chars-ch1', 'chars-ch2', 'chars-ch3', 'chars-ch4', 'chars-ch5', 'chars-ch6', 'chars-folk']),
   perDir: 13,
   ownerGate: 'Decision 94 (OQ-WF6-01): owner visual sign-off required before Wave 3 character atlases ship',
