@@ -3,6 +3,7 @@
 // W3-S2-05-R2 snow-day buildings: snow only inside each sprite's declared roof outline (px-manifest roof_outlines).
 // W3-P-HYD-01 the street hydrant regenerated from an image model (closes the CD-WF3-07 interim exception).
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -145,9 +146,10 @@ export const tests = [
       const prompts = fs.readFileSync(new URL(rec.prompts || 'art-src/px-prompts/batch-13.md', GAME), 'utf8');
       t.expect(/`street-hydrant\.png` \(shipped/.test(prompts) && prompts.includes('fire hydrant'), `its prompt is recorded in ${rec.prompts}`);
       // Not the W2-B18 painted repack any more.
-      const old = spawnSync('git', ['show', '4dbdf6c:assets/px/32/street-hydrant.png'], { cwd: fileURLToPath(GAME) }).stdout;
+      // SHA-256 of the repack at 4dbdf6c, recorded so a shallow clone (CI) needs no git history.
+      const OLD_SHA256 = '7b854732d8727c33cece34969724084ef1e648ba562e80ddb9b455f176f7e5e8';
       const cur = fs.readFileSync(new URL('assets/px/32/street-hydrant.png', GAME));
-      t.expect(old.length > 0 && !old.equals(cur), 'street-hydrant.png differs from the painted repack it replaces');
+      t.expect(crypto.createHash('sha256').update(cur).digest('hex') !== OLD_SHA256, 'street-hydrant.png differs from the painted repack it replaces');
       const px = await t.page.evaluate(async (fn) => (0, eval)(fn)(['assets/px/32/street-hydrant.png']), PIXELS.toString());
       const s = px['assets/px/32/street-hydrant.png'];
       t.expect(s && s.w === 16 && s.h === 22, `street-hydrant is 16x22 (${s && s.w}x${s && s.h})`);

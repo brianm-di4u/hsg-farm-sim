@@ -101,6 +101,9 @@ export const tests = [
       await t.game('act', 'completeGoals');
       await t.page.evaluate(() => { window.__vovApp.queue.push({ k: 'use' }); window.__vovApp.held.add('ArrowLeft'); window.__vovApp.pad.x = 1; });
       await t.game('act', 'turnEra');
+      // Hold the wipe's clock mid-sweep: from 400 ms in, a fresh Space skips the wipe (W5-S4-04) unless a test holds
+      // the clock, and on a slow machine the keys below arrive later than that.
+      await t.game('act', 'animAt', 200);
       let s = await t.state();
       t.expect(s.wipe, 'the era wipe is running');
       const pre = await t.page.evaluate(() => ({ q: window.__vovApp.queue.length, held: window.__vovApp.held.size, pad: window.__vovApp.pad.x }));

@@ -265,7 +265,10 @@ export const tests = [
     async run(t) {
       await chapter(t, 3);
       t.expect(await t.waitForStable(), 'idle before opening');
-      const r = await t.page.evaluate(() => {
+      // Wait for idle and open the screen in one task: no frame (and no background art load) can come in between.
+      const r = await t.page.evaluate(async () => {
+        for (let i = 0; i < 600 && !window.__game.isIdle(); i++) await new Promise((res) => setTimeout(res, 16));
+        if (!window.__game.isIdle()) return { anim: 'not idle before opening', idle: false, ghost: -1 };
         window.__game.scene('settings');
         const s = document.getElementById('screen'), o = { anim: getComputedStyle(s).animationName + '/' + getComputedStyle(s.firstElementChild).animationName, idle: window.__game.isIdle() };
         window.__game.act('closeAll');
