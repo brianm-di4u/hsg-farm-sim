@@ -307,7 +307,9 @@ export const tests = [
       t.expect(/game content/i.test(helpTxt), 'Help retains fictional-content disclosure (CD-WF6-05)');
       await t.game('scene', 'about');
       const aboutTxt = await t.page.textContent('#screen');
-      t.expect(/AI image tools/i.test(aboutTxt) && /Blender renders/i.test(aboutTxt) && !/Painted art/i.test(aboutTxt) && !/finished by hand/i.test(aboutTxt), 'About obeys CD-WF0-04 plain AI/Blender credit');
+      // W4-B28: Blender renders are credited exactly while the townsfolk still compose from the Blender-px atlases
+      const folkShips = await t.page.evaluate(() => !!ART_MANIFEST_PX['32']['chars-folk']);
+      t.expect(/AI image tools/i.test(aboutTxt) && /Blender renders/i.test(aboutTxt) === !folkShips && !/Painted art/i.test(aboutTxt) && !/finished by hand/i.test(aboutTxt), `About obeys CD-WF0-04 plain credit (AI image tools${folkShips ? '; no Blender renders now every character comes from the generated sheets' : ' and Blender renders'})`);
       await chapter(t, 1, { at: 'tradeCamp', time: 600 });
       await t.game('scene', 'card');
       const introTxt = await t.page.textContent('#screen');

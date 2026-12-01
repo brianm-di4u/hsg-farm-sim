@@ -458,6 +458,14 @@ export function nativeCharCrop(id, look, face, frame, man) {
     let h = 0;
     for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
     slot = Math.abs(h) % rows;
+    // W4-B28 (ruling 17): a commuter sheet with rows per era (manifest eraRows) draws a passer-by from its own chapter's
+    // rows only (look.era), its looks taken in turn by the passer-by's number; an era without rows has no native cell.
+    if (entry.eraRows) {
+      const er = look && entry.eraRows[look.era];
+      if (!er || !er.length) return null;
+      const n = /-(\d+)$/.exec(id);
+      slot = er[(n ? +n[1] : Math.abs(h)) % er.length];
+    }
   }
   const col = pxCellIndex(face, frame, perDir);
   // W4-B27 (ruling 17, W4-S1-14): a steward's tired walk (look.tired) draws its own row of whole cells, the shoulder

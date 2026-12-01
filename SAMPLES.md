@@ -228,7 +228,7 @@ stewards and named people are pixel sprite sheets generated for this game with A
 generation; prompts in `art-src/px-prompts/batch-12.md`, packed by `tools/pack-chars-px.py --native`). Since W4-B27
 (Owner Decision 164) the Chapter 4-6 people are made the same way, with the stewards' tool poses and tired walk (prompts
 in `art-src/px-prompts/batch-15.md`), and since W4-B28 the dialogue and journal portraits of all 24 people (prompts in
-`art-src/px-prompts/batch-16.md`); the passing townsfolk still use the Blender-rendered atlases. Since wave 4 (W4-B11, W3-S1-05) the cow, goat and hen are 2-frame idle/step
+`art-src/px-prompts/batch-16.md`) and the passing townsfolk, one sheet with rows per era (same prompts file). Since wave 4 (W4-B11, W3-S1-05) the cow, goat and hen are 2-frame idle/step
 strips, and the Chapter 5-6 Garden tiller has its own icon (W3-S3-07), generated the same way (prompts in `art-src/px-prompts/batch-14.md`, packed by `tools/pack-px.py`).
 
 ## Pixel-art campaign (2026-11-01): pixel fonts

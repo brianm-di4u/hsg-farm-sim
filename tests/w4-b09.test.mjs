@@ -191,10 +191,10 @@ export const tests = [
       const gate = JSON.parse(r.stdout).gates[0];
       t.log(gate.notes.join(' | '));
       t.expect(gate.id === 'atlas_batches' && gate.passed, `check-pipeline atlas_batches passes (${gate.failures.join('; ')})`);
-      const want = ['chars-ch1=shipped', 'chars-ch2=shipped', 'chars-ch3=shipped', 'chars-ch4=shipped', 'chars-ch5=shipped', 'chars-ch6=shipped', 'chars-folk=pending', 'portraits=shipped'];
+      const want = ['chars-ch1=shipped', 'chars-ch2=shipped', 'chars-ch3=shipped', 'chars-ch4=shipped', 'chars-ch5=shipped', 'chars-ch6=shipped', 'chars-folk=shipped', 'portraits=shipped'];
       t.equal(gate.notes[0], want.join(', '), 'all 8 batches are recorded: Chapters 1-3 ship (Decision 160), the Chapter 4-6 sheets as W4-B27 packs them and the portraits as W4-B28 packs them; the townsfolk wait for the overworld budget (Decision 164)');
       const pxm = readJson('art-src/px-manifest.json'), man = readJson('assets/px/manifest.json')['32'];
-      t.expect(pxm.pending['chars-folk'] && pxm.pending['chars-folk'].muted === true, 'the commuter sheet is recorded to pack muted');
+      t.expect(pxm.assets['chars-folk'] && pxm.assets['chars-folk'].muted === true, 'the commuter sheet is recorded and packed muted');
       // no loose per-actor PNG ships: every character file in assets/px/32/ is one of the batches or the Blender-px layer atlases
       const chars = Object.keys(man).filter((n) => n.startsWith('chars') || n.startsWith('portrait') || /-(walk|tool)$/.test(n));
       t.expect(chars.every((n) => /^chars-(ch[1-6]|folk|trousers|dress|overlay)$/.test(n) || n === 'portraits'), `only batch atlases ship (${chars.join(', ')})`);
@@ -204,8 +204,8 @@ export const tests = [
       if (st.error) { t.log(`python not available here (${st.error.code}); the packer checks are in the batch report`); return; }
       t.equal(st.status, 0, `pack-chars-px.py --status exits 0 (${st.stderr.trim()})`);
       t.expect(want.every((w) => new RegExp('^' + w.split('=')[0] + '\\s+' + w.split('=')[1], 'm').test(st.stdout)), `--status lists each batch and its state (${st.stdout.trim().split('\n').length} lines)`);
-      const folk = spawnSync(py, ['-I', 'tools/pack-chars-px.py', '--native', '--only', 'chars-folk'], { cwd: fileURLToPath(GAME), encoding: 'utf8' });
-      t.expect(folk.status === 1 && /no actors or sources recorded yet for chars-folk/.test(folk.stderr), 'packing chars-folk before its actors are chosen refuses and writes nothing');
+      // W4-B28 shipped chars-folk, the last batch with no actors recorded, so the "nothing recorded yet" refusal has no
+      // sheet left to try; the missing-source refusal still guards every batch (CD-WF3-07)
     },
   },
 ];

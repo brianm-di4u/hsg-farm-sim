@@ -544,6 +544,14 @@ def pack_native(only=None):
         mt[name] = {'file': f'px/32/{name}.png', 'w': int(sheet.shape[1]), 'h': int(sheet.shape[0]), 'cell': [cw, chh], 'perDir': 13, 'rows': len(rows)}
         if tired_row is not None:
             mt[name]['tiredRow'] = tired_row
+        # W4-B28 (ruling 17): the commuter sheet's rows per era (actor `ch`); nativeCharCrop picks a passer-by's row
+        # from its own chapter's rows, so each era has its own townsfolk
+        eras = {}
+        for i, act in enumerate(rec['actors']):
+            if act.get('ch'):
+                eras.setdefault(str(act['ch']), []).append(i)
+        if eras:
+            mt[name]['eraRows'] = eras
         print(name, sheet.shape[1], sheet.shape[0], os.path.getsize(os.path.join(out_dir, name + '.png')), 'bytes')
     json.dump(pm, open(pm_path, 'w', encoding='utf-8'), indent=1, sort_keys=True)
     bad = [f'{k} {v.get("shipped_w")}x{v.get("shipped_h")} != packed {mt[k]["w"]}x{mt[k]["h"]}' for k, v in sheets.items()

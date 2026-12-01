@@ -119,8 +119,11 @@ export const tests = [
       await t.game('scene', 'about');
       const about = await t.page.textContent('#screen');
       if (top < 6) t.expect(new RegExp(`the Chapter 1–${top} people were made for this game with AI image tools`).test(about), `About names the Chapter 1–${top} people as AI-made`);
-      else t.expect(/the stewards and named people of every chapter were made for this game with AI image tools/.test(about), 'About names every chapter\'s stewards and named people as AI-made');
-      t.expect(/Blender renders/.test(about), 'the townsfolk still draw from the Blender-px atlases until W4-B28, and About says so');
+      else t.expect(/the stewards and named people of every chapter\b.* were made for this game with AI image tools/.test(about), 'About names every chapter\'s stewards and named people as AI-made');
+      // W4-B28: the townsfolk draw from the Blender-px atlases until chars-folk ships; About names Blender exactly then
+      const folk = await t.page.evaluate(() => !!ART_MANIFEST_PX['32']['chars-folk']);
+      t.equal(/Blender renders/.test(about), !folk, `About names Blender renders only while the townsfolk still use them (chars-folk ${folk ? 'ships' : 'not shipped'})`);
+      if (folk) t.expect(/to the passing townsfolk, were made for this game with AI image tools/.test(about), 'About names the passing townsfolk as AI-made');
       t.expect(!/finished by hand/i.test(about), 'never "finished by hand"');
       await t.game('act', 'closeAll');
     },

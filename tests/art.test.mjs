@@ -625,7 +625,9 @@ export const tests = [
         await t.page.waitForTimeout(30);
         const aboutTxt = await t.page.textContent('#screen');
         await t.shot('03c-about-cd-wf0-04');
-        t.expect(/AI image tools/i.test(aboutTxt) && /Blender renders/i.test(aboutTxt), 'About screen credits AI image tools and Blender renders (CD-WF0-04)');
+        // W4-B28: Blender renders are credited exactly while the townsfolk still compose from the Blender-px atlases
+        const folkShips = await t.page.evaluate(() => !!ART_MANIFEST_PX['32']['chars-folk']);
+        t.expect(/AI image tools/i.test(aboutTxt) && /Blender renders/i.test(aboutTxt) === !folkShips, `About screen credits AI image tools${folkShips ? ' only (every character now comes from the generated sheets)' : ' and Blender renders'} (CD-WF0-04)`);
         t.expect(!/Painted art/i.test(aboutTxt), 'About screen drops stale "Painted art" wording');
         t.expect(!/finished by hand/i.test(aboutTxt), 'About screen omits "finished by hand" (CD-WF0-04)');
         await t.game('act', 'closeAll');

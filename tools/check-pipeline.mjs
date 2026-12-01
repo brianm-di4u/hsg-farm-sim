@@ -296,7 +296,18 @@ runGate('atlas_batches', (fail, note) => {
         // W4-B27 (ruling 17): a steward's tired walk ships as one extra row after the actors (manifest.json tiredRow)
         const badTired = (rec.actors || []).filter((a, i) => i !== 0 && a.tired).map((a) => a.id);
         if (badTired.length) fail.push(`${name}: only the slot-0 steward has a tired-walk sheet (${badTired.join(', ')})`);
-      } else if (rec.muted !== true) fail.push(`${name}: the commuter sheet is packed muted (muted: true, the L3 -12..-15% S rule)`);
+      } else {
+        if (rec.muted !== true) fail.push(`${name}: the commuter sheet is packed muted (muted: true, the L3 -12..-15% S rule)`);
+        // W4-B28 (ruling 17): the commuter sheet has rows per era: every passer-by look names its chapter (2-6, the
+        // chapters with townsfolk), walks only (no tool or tired sheet), and every such chapter has at least one row
+        const acts = rec.actors || [];
+        if (acts.length) {
+          const bad = acts.filter((a) => !(a.ch >= 2 && a.ch <= 6) || a.tool || a.tired).map((a) => a.id);
+          if (bad.length) fail.push(`${name}: each passer-by look needs a chapter 2-6 and a walk sheet only (${bad.join(', ')})`);
+          const none = [2, 3, 4, 5, 6].filter((c) => !acts.some((a) => a.ch === c));
+          if (none.length) fail.push(`${name}: no passer-by row for Chapter ${none.join(', ')} (rows per era, ruling 17)`);
+        }
+      }
     }
     if (!shipped) continue;
     const e = m32[name], file = path.join(px32Dir, name + '.png');
@@ -306,6 +317,11 @@ runGate('atlas_batches', (fail, note) => {
       fail.push(`${name}: manifest.json cell ${JSON.stringify(e.cell)} perDir ${e.perDir} rows ${e.rows}, want ${spec.cell.join('x')} / ${spec.perDir} / ${nAct + nTired}`);
     }
     if (name !== 'portraits' && (nTired ? e.tiredRow !== nAct : e.tiredRow != null)) fail.push(`${name}: manifest.json tiredRow ${e.tiredRow}, want ${nTired ? nAct : 'none'} (the steward's tired walk follows the actors)`);
+    if (name === 'chars-folk') {
+      const want = {};
+      (rec.actors || []).forEach((a, i) => { (want[a.ch] = want[a.ch] || []).push(i); });
+      if (JSON.stringify(e.eraRows || null) !== JSON.stringify(want)) fail.push(`chars-folk: manifest.json eraRows ${JSON.stringify(e.eraRows)}, want ${JSON.stringify(want)} (the rows of each chapter's passers-by)`);
+    }
     if (e.w !== rec.shipped_w || e.h !== rec.shipped_h) fail.push(`${name}: px-manifest shipped ${rec.shipped_w}x${rec.shipped_h} != manifest.json ${e.w}x${e.h}`);
     const bytes = fs.statSync(file).size;
     if (name === 'portraits') portraits += bytes; else { overworld += bytes; if (name.startsWith('chars-ch')) shippedCh++; }

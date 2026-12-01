@@ -59,8 +59,9 @@ python -I tools/pack-px.py --tile 32 --only vista-1   # safely repacks one paint
   --status` lists each batch, its sources and the budgets (read-only); `node tools/check-pipeline.mjs --only
   atlas_batches` checks the records against the roster and the WF-3 budgets (overworld sheets <= 320 KB together and
   the cast <= 350 KB, Owner Decisions 181 and 182; portraits <= 65 KB). Chapters 1-3 ship (Owner Decision 160) and W4-B27 ships Chapters 4-6
-  (Decision 164; prompts in `art-src/px-prompts/batch-15.md`); W4-B28 ships `portraits` (prompts in
-  `art-src/px-prompts/batch-16.md`); `chars-folk` is still pending. A steward's actor record may name a `tired` walk sheet: it packs as a fifth row after the four actors
+  (Decision 164; prompts in `art-src/px-prompts/batch-15.md`); W4-B28 ships `portraits` and `chars-folk`
+  (prompts in `art-src/px-prompts/batch-16.md`). The commuter sheet has rows per era: each look's actor record names
+  its chapter (`ch`), `manifest.json` `eraRows` lists each chapter's rows, and a passer-by draws only its own era's rows. A steward's actor record may name a `tired` walk sheet: it packs as a fifth row after the four actors
   (`manifest.json` `tiredRow`), drawn whole while the player walks tired (ruling 17; Chapters 4-6 have one). The runtime loads only the current chapter's sheet first
   (`wantChapter`). Bridges, docks, rails, pools and quarry pits are code-drawn pixel kits baked into the terrain chunks
   (W3-S3-12, W3-S2-04), so they cost no file request and need no overlay atlas.

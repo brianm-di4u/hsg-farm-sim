@@ -4,6 +4,9 @@
 //   a 6x4 grid, inside the WF-3 65 KB portrait budget. The Journal People slots (48x64) and the Dialogue slot (96x128 on
 //   desktop, 48x64 on phones and in compact landscape, W4-B17 5ba391d) show the whole bust at a whole zoom (1x / 2x,
 //   CD-WF5-04, CD-WF3-04) instead of the zoomed map sprite, so the face is drawn large again.
+// W4-OD164-04: assets/px/32/chars-folk.png ships, the muted L3 passers-by packed by the same tool from generated walk
+//   sheets, with rows per era (ruling 17): manifest.json eraRows lists each chapter's rows and a passer-by draws only a
+//   row of its own chapter (look.era), its looks taken in turn, so each era has its own townsfolk.
 // Every check reads state or pixels; nothing is random and nothing waits on time (rulings 9 and 13).
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -131,6 +134,104 @@ export const tests = [
           await t.shot(`w4-b28-ch${ch}-journal-people-${label}`);
           await t.game('act', 'closeAll');
         }
+      }
+    },
+  },
+  {
+    name: 'W4-OD164-04 the townsfolk sheet ships muted, with rows per era, inside the overworld and cast budgets',
+    node: true,
+    async run(t) {
+      const r = spawnSync(process.execPath, ['tools/check-pipeline.mjs', '--only', 'atlas_batches', '--json'], { cwd: fileURLToPath(GAME), encoding: 'utf8' });
+      const gate = JSON.parse(r.stdout).gates[0];
+      t.log(gate.notes.join(' | '));
+      t.expect(gate.passed, `atlas_batches passes (${gate.failures.join('; ')})`);
+      const pxm = readJson('art-src/px-manifest.json'), man = readJson('assets/px/manifest.json')['32'];
+      const rec = pxm.assets['chars-folk'], e = man['chars-folk'];
+      t.expect(rec && !(pxm.pending || {})['chars-folk'] && rec.muted === true, 'chars-folk moved from pending into assets, packed muted');
+      const eras = {};
+      rec.actors.forEach((a, i) => { (eras[a.ch] = eras[a.ch] || []).push(i); });
+      t.equal(Object.keys(eras).map(Number), [2, 3, 4, 5, 6], 'every chapter with townsfolk (2-6) has its own rows');
+      t.equal(e.eraRows, eras, 'manifest.json eraRows lists each chapter\'s rows');
+      t.equal([e.rows, e.perDir, e.cell, e.tiredRow], [rec.actors.length, 13, [42, 63], undefined], 'one row per look, 13 cells per direction, no tired row');
+      let ow = 0;
+      for (const n of ['chars-ch1', 'chars-ch2', 'chars-ch3', 'chars-ch4', 'chars-ch5', 'chars-ch6', 'chars-folk']) ow += fs.statSync(new URL('assets/' + man[n].file, GAME)).size;
+      const port = fs.statSync(new URL('assets/' + man.portraits.file, GAME)).size;
+      t.expect(ow <= 320 * 1024, `overworld sheets ${(ow / 1024).toFixed(1)} KB <= 320 KB (Owner Decision 182)`);
+      t.expect(ow + port <= 350 * 1024, `the cast ${((ow + port) / 1024).toFixed(1)} KB <= 350 KB (Owner Decision 182)`);
+    },
+  },
+  {
+    name: 'W4-OD164-04 passers-by draw whole muted cells of their own era\'s rows, their looks in turn, and never another era\'s',
+    viewports: ['desktop'],
+    async run(t) {
+      for (const ch of [2, 3, 4, 5, 6]) {
+        await chapter(t, ch, { at: 'town', time: 660 });
+        await waitArt(t);
+        await t.page.waitForFunction(() => window.__vovScene.ART.imgs.has('chars-folk'), null, { timeout: 15000 });
+        await t.game('act', 'clock', 0);
+        await t.game('act', 'render');
+        const r = await t.page.evaluate(() => {
+          const sc = window.__vovScene, R = sc.R, PA = sc.PA, S = window.__vovApp.gm.S, man = ART_MANIFEST_PX['32'], e = man['chars-folk'];
+          const out = { ch: S.ch, eraRows: e.eraRows, folk: [], maxS: 0, wrongEra: 0 };
+          for (const w of (R.folk ? R.folk.list : [])) {
+            const crop = sc.nativeCharCrop(w.id, w.look, 'down', 'walk1', man);
+            const sp = PA.personSprite(w.id, w.look, 'down', 'walk1', 32);
+            out.folk.push({ id: w.id, era: w.look.era, row: crop && crop.row, sheet: crop && crop.sheet, src: sp && sp.source });
+            // the same passer-by placed in another era never draws one of this era's rows
+            for (const other of [2, 3, 4, 5, 6]) if (other !== S.ch) { const c = sc.nativeCharCrop(w.id, { ...w.look, era: other }, 'down', 'walk1', man); if (c && (e.eraRows[S.ch] || []).includes(c.row)) out.wrongEra++; }
+          }
+          // every opaque pixel of the sheet stays in the L3 band (<= 42% S, outlines no darker than ~22% L; 0.43 and 0.2
+          // allow for the 8-bit rounding of the packed colours)
+          const im = sc.ART.imgs.get('chars-folk'), c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+          const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+          const d = g.getImageData(0, 0, c.width, c.height).data;
+          let minL = 1;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 255) continue;
+            const r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 2;
+            const s = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
+            if (s > out.maxS) out.maxS = s;
+            if (l < minL) minL = l;
+          }
+          out.minL = minL;
+          return out;
+        });
+        t.log(JSON.stringify(r));
+        const rows = r.eraRows[ch] || [];
+        t.expect(r.folk.length >= 2, `Ch ${ch}: passers-by walk the streets (${r.folk.length})`);
+        t.expect(r.folk.every((f) => f.era === ch && f.sheet === 'chars-folk' && f.src === 'wave3-atlas' && rows.includes(f.row)), `Ch ${ch}: every passer-by draws a chars-folk row of Chapter ${ch} [${rows}] (${r.folk.map((f) => `${f.id}:${f.row}`).join(' ')})`);
+        t.equal(new Set(r.folk.map((f) => f.row)).size, Math.min(rows.length, r.folk.length), `Ch ${ch}: the era's looks are all used, in turn`);
+        t.equal(r.wrongEra, 0, `Ch ${ch}: no passer-by draws a row of another era`);
+        t.expect(r.maxS <= 0.43 && r.minL >= 0.2, `the sheet stays in the L3 band (max S ${r.maxS.toFixed(3)}, min L ${r.minL.toFixed(3)})`);
+        await t.game('act', 'clock', null);
+      }
+    },
+  },
+  {
+    name: 'W4-OD164-04 owner-look captures: the townsfolk of each era in town, desktop and 390x844 (Decision 94)',
+    viewports: ['desktop', 'mobile'],
+    async run(t) {
+      const vp = t.vp.width < 700 ? 'mobile' : 'desktop';
+      for (const ch of [2, 3, 4, 5, 6]) {
+        await chapter(t, ch, { at: 'town', time: 660, weather: 'clear' });
+        await waitArt(t);
+        await t.page.waitForFunction(() => window.__vovScene.ART.imgs.has('chars-folk'), null, { timeout: 15000 });
+        // pin the clock at the first moment (2.5 s steps) with at least two passers-by drawn, one near the player
+        const T = await t.page.evaluate(() => {
+          const R = window.__vovScene.R, pl = window.__vovApp.gm.S.player;
+          for (let k = 0; k < 240; k++) {
+            window.__game.act('clock', k * 2500); window.__game.act('render');
+            const f = R.lastFolk || [];
+            if (f.length >= 2 && f.some((w) => Math.abs(w.x - pl.x) < 6 && Math.abs(w.y - pl.y) < 4)) return k * 2500;
+          }
+          return 0;
+        });
+        await t.game('act', 'clock', T);
+        await t.game('act', 'render');
+        const n = await t.page.evaluate(() => (window.__vovScene.R.lastFolk || []).length);
+        t.expect(n >= 2, `Ch ${ch}: passers-by are drawn (${n})`);
+        await t.shot(`w4-b28-ch${ch}-townsfolk-${vp}`, { wait: false });
+        await t.game('act', 'clock', null);
       }
     },
   },

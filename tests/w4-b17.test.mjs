@@ -130,7 +130,7 @@ export const tests = [
         const sc = window.__vovScene, roster = sc.CHARACTER_ICONIC_TRAITS, look = { shirt: '#808080', pants: '#404040', hat: 'none', skin: 1 };
         const out = {}, man = ART_MANIFEST_PX['32'];
         for (const id of Object.keys(roster)) { const sp = sc.PA.personSprite(id, look, 'down', 'idle', 32); if (sp) out[id] = { ch: roster[id].ch, src: sp.source, shipped: !!man[roster[id].sheet] }; }
-        const folk = sc.PA.personSprite('folk4-0', { ...look, muted: true }, 'down', 'idle', 32);
+        const folk = sc.PA.personSprite('folk4-0', { ...look, muted: true, era: 4 }, 'down', 'idle', 32); // a Ch 4 passer-by's look carries its era (W4-B28)
         out['folk4-0'] = { ch: 4, src: folk && folk.source, shipped: !!man['chars-folk'] };
         return out;
       });

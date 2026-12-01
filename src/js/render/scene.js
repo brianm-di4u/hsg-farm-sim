@@ -9,8 +9,8 @@ import { cached, drawGround, drawBuilding, signText, personSprite, animalSprite,
 import { ART, PX, img as artImg } from './assets.js';
 import { bakeTerrain, terrainReady, drawPool, drawTufaPx, pattern } from './terrain.js';
 import * as PA from './painted.js';
-import { muteColor, sameHueFamily, outlineOf, colorHsl, HAT_COL, EYE_INK, CHARACTER_ICONIC_TRAITS, WAVE3_CHAR_SPEC, CHAR_RIG, TOOL_GRIP } from './sprites.js';
-export { PA, ART, EYE_INK, CHARACTER_ICONIC_TRAITS, WAVE3_CHAR_SPEC, CHAR_RIG, TOOL_GRIP };
+import { muteColor, sameHueFamily, outlineOf, colorHsl, HAT_COL, EYE_INK, CHARACTER_ICONIC_TRAITS, WAVE3_CHAR_SPEC, CHAR_RIG, TOOL_GRIP, nativeCharCrop } from './sprites.js';
+export { PA, ART, EYE_INK, CHARACTER_ICONIC_TRAITS, WAVE3_CHAR_SPEC, CHAR_RIG, TOOL_GRIP, nativeCharCrop }; // nativeCharCrop: a test hook (W4-B28)
 import { noise } from '../sim/rng.js';
 import { pxLabel, pxText, pxTextWidth, PX_FONT_H, pxSmall, pxSmallWidth, PX_SMALL_H, pxSmallLabel } from './pxfont.js';
 
@@ -2419,7 +2419,7 @@ function townsfolk(gm, now) {
       const hat = woman && S.ch <= 3 ? ['bonnet', 'none', 'scarf'][wn++ % 3] : F.hats[Math.floor(h(8) * F.hats.length)];
       const hatColor = hat !== 'none' && HAT_COL[hat] ? muteColor(HAT_COL[hat], 0.14, 0.42) : undefined;
       list.push({ id: `folk${S.ch}-${i}`, x: 0, y: 0, y0: r[0] + 0.55 + h(3) * 0.3, x0: r[1] + 0.5, x1: r[2] + 0.5, off: h(2) * 2, speed: 1.3 + h(5) * 0.7, step: 0, gait: [4.5, 5.2, 3.9][i % 3],
-        look: { shirt: shirts[Math.floor(h(6) * shirts.length)], pants: pants[Math.floor(h(7) * pants.length)], hat, hatColor, hair: muteColor(HAIR[Math.floor(h(9) * HAIR.length)], 0.12, 0.35, 0.20, 0.75), skin: Math.floor(h(10) * 5), dress, ponytail: woman && S.ch >= 5, apron: dress && h(11) < 0.4 ? muteColor('#e8e0cc', 0.14, 0.42) : undefined, muted: true } });
+        look: { shirt: shirts[Math.floor(h(6) * shirts.length)], pants: pants[Math.floor(h(7) * pants.length)], hat, hatColor, hair: muteColor(HAIR[Math.floor(h(9) * HAIR.length)], 0.12, 0.35, 0.20, 0.75), skin: Math.floor(h(10) * 5), dress, ponytail: woman && S.ch >= 5, apron: dress && h(11) < 0.4 ? muteColor('#e8e0cc', 0.14, 0.42) : undefined, muted: true, era: S.ch } });
     }
     R.folk = { key, list };
   }
