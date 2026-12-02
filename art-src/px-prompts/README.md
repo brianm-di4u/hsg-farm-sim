@@ -23,4 +23,10 @@ Generated images go to `art-src/px-gen/<name>.png` (git-ignored like all art-src
 
 Batches: `batch-1.md` (1807, 1871, farm cabin and plank house), `batch-2.md` (1886), `batch-3.md` (1931),
 `batch-4.md` (1955, 2026), `batch-5.md` (nature and lamps), `batch-6.md` (farm and street props), `batch-7.md` (crops),
-`batch-8.md` (terrain textures), `batch-9.md` (panoramas), `batch-10.md` (farm and shore dressing).
+`batch-8.md` (terrain textures), `batch-9.md` (panoramas), `batch-10.md` (farm and shore dressing), `batch-11.md`
+(wave 2 W2-B18: the 1807 cabins, the 1886 brick farmhouse, human-scale props and the Cold Spring basin; OpenAI image
+generation while Gemini was in its usage-limit cooldown), `batch-12.md` (wave 3 W3-B18: the pixel-native character sheets and portrait
+rows, Owner Decision 94; packed by `tools/pack-chars-px.py --native`), `batch-13.md` (wave 3 W3-B19: the street
+hydrant, Owner Decision 152), `batch-14.md` (wave 4 W4-B11: the 2-frame cow, goat and hen strips, packed by
+`tools/pack-px.py` `frames`, and the Chapter 5-6 Garden tiller icon), `batch-15.md` (wave 4 W4-B27: the Chapter 4-6
+stewards' tool-pose and tired-walk sheets), `batch-16.md` (wave 4 W4-B28: the portrait rows and the townsfolk sheet).

@@ -9,11 +9,11 @@ const query = typeof location !== 'undefined' ? location.search : '';
 const off = /[?&]art=0\b/.test(query) || gfx === 'simple';
 // Pixel style (the art style whenever art is on): the world is drawn into a low-resolution canvas, one canvas pixel
 // per art pixel, `PX.T` pixels to a tile, and the browser scales it up by a whole number with no smoothing.
-// T = art px per tile: 32 by default (chosen in the blind tier study, VISUAL-PLAN-PX.md "Pivots"); ?tile=16|24 for A/B.
+// T = art px per tile: always 32 (chosen in the blind tier study, VISUAL-PLAN-PX.md "Pivots"). The 16/24 A/B tiers
+// are retired and no longer ship (CD-WF3-04, W3-S4-02), so `?tile=` is ignored.
 // S = whole-number scale for code-drawn pixel elements (bitmap text, fences, badges) so they keep their screen size.
-const tileQ = +(query.match(/[?&]tile=(\d+)/) || [])[1];
-const T = [16, 24, 32].includes(tileQ) ? tileQ : 32;
-export const PX = { on: !off, T, S: T >= 24 ? 2 : 1 };
+const T = 32;
+export const PX = { on: !off, T, S: 2 };
 
 /* global ART_MANIFEST_PX */
 const PXMAN = PX.on && typeof ART_MANIFEST_PX !== 'undefined' ? ART_MANIFEST_PX[PX.T] || {} : {};

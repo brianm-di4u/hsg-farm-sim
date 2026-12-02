@@ -97,4 +97,168 @@ export const tests = [
       t.equal(a, b, 'same seed and same inputs give the same state');
     },
   },
+  {
+    name: 'newer-version save lock and cross-tab guard',
+    async run(t) {
+      // Seed a save written by a newer game version (v: 99) and reload.
+      const rawV99 = JSON.stringify({
+        v: 99,
+        savedAt: 1700000000000,
+        state: { v: 99, seed: 7, ch: 3, day: 12, time: 480, money: 5432, energy: 90, player: { x: 10, y: 12, face: 'down' }, inv: [], soil: {}, crops: {}, objs: {}, npcs: {}, quests: {} },
+      });
+      await t.page.evaluate((raw) => localStorage.setItem('vov-farm-save', raw), rawV99);
+      await t.reload();
+      let s = await t.state();
+      t.equal(s.scene, 'title', 'lands on title with v:99 save present');
+      t.equal(s.saveReadOnly, true, 'v:99 save latches saveReadOnly');
+      t.equal(s.saveReadOnlyReason, 'newer-version', 'read-only reason is newer-version');
+      t.expect(await t.page.$('.title-menu button[disabled]'), 'Continue disabled for unreadable v:99 save');
+      const titleTxt = await t.page.textContent('#screen');
+      t.expect(/newer version/i.test(titleTxt) && /will not overwrite/i.test(titleTxt), `title shows newer-version notice (${titleTxt.slice(0, 120)})`);
+      await t.checkLayout();
+      await t.shot('68-newer-save-title');
+
+      // Direct parse/loadRaw rejects v:99 with a typed error message.
+      const rawErr = await t.game('act', 'loadRaw', rawV99);
+      t.expect(typeof rawErr === 'string' && /99|newer version/i.test(rawErr), `loadRaw rejects v:99 (${rawErr})`);
+
+      // Playing a new game, sleeping, opening pause, attempting manual save, and quitting to title must NEVER overwrite SAVE_KEY.
+      await t.game('newGame', { seed: 42 });
+      s = await t.state();
+      t.expect(s.toasts.some((x) => /newer version/i.test(x)), 'toast announces newer-version read-only mode on new game');
+      await t.game('setState', { money: 123 });
+      await t.game('act', 'sleepSkip');
+      await t.game('scene', 'pause');
+      t.expect(await t.page.$('[data-act="save"][disabled]'), 'Pause Save button disabled in read-only mode');
+      const pauseTxt = await t.page.textContent('#screen');
+      t.expect(/newer version/i.test(pauseTxt) && /will not overwrite/i.test(pauseTxt), 'Pause panel displays newer-version notice');
+      await t.checkLayout();
+      await t.shot('68b-newer-save-pause');
+      const saved = await t.game('act', 'save');
+      t.equal(saved, false, 'manual save returns false when read-only');
+      await t.game('scene', 'title');
+      const afterV99 = await t.page.evaluate(() => localStorage.getItem('vov-farm-save'));
+      t.equal(afterV99, rawV99, 'v:99 save payload remains byte-for-byte untouched');
+
+      // Part 2: Cross-tab storage event overwrite guard.
+      await t.page.evaluate(() => localStorage.removeItem('vov-farm-save'));
+      await t.reload();
+      await t.game('newGame', { seed: 12 });
+      await t.game('setState', { money: 321 });
+      await t.game('act', 'sleepSkip');
+      s = await t.state();
+      t.equal(s.saveReadOnly, false, 'fresh session is writable before cross-tab update');
+      const otherRaw = await t.page.evaluate(() => {
+        const cur = JSON.parse(localStorage.getItem('vov-farm-save'));
+        cur.state.money = 8888;
+        const txt = JSON.stringify(cur);
+        localStorage.setItem('vov-farm-save', txt);
+        window.dispatchEvent(new StorageEvent('storage', { key: 'vov-farm-save', newValue: txt }));
+        return txt;
+      });
+      await t.waitFrames(2);
+      s = await t.state();
+      t.equal(s.saveReadOnly, true, 'cross-tab storage event latches saveReadOnly');
+      t.equal(s.saveReadOnlyReason, 'other-tab', 'read-only reason is other-tab');
+      // W6-S6-05: the player is asked (Reload or Overwrite) instead of only told by a toast
+      t.equal(s.modal, 'tabconflict', 'the cross-tab update opens the Reload / Overwrite prompt');
+      await t.game('setState', { money: 111 });
+      await t.game('act', 'sleepSkip');
+      t.equal(await t.game('act', 'save'), false, 'save blocked after cross-tab update');
+      await t.game('scene', 'title');
+      const afterTab = await t.page.evaluate(() => localStorage.getItem('vov-farm-save'));
+      t.equal(afterTab, otherRaw, 'other tab save remains untouched after sleep and quit-to-title');
+      await t.page.evaluate(() => localStorage.removeItem('vov-farm-save'));
+    },
+  },
+  {
+    name: 'new game overwrite confirmation and isolated chapter replay',
+    async run(t) {
+      // Create a Chapter 3 Story save with distinctive state and reached chapters [1, 2, 3].
+      await t.page.evaluate(() => {
+        localStorage.removeItem('vov-farm-save');
+        localStorage.removeItem('vov-farm-replay');
+      });
+      await t.seed(31);
+      await t.game('scene', { era: 3, money: 2345 });
+      await t.game('setState', { day: 4, chaptersReached: [1, 2, 3] });
+      await t.game('act', 'save');
+
+      // Go to Title and snapshot Story save before testing New game confirmation and Chapter Select.
+      await t.game('scene', 'title');
+      const storyBefore = await t.page.evaluate(() => localStorage.getItem('vov-farm-save'));
+      t.expect(!!storyBefore, 'story save exists before testing Title and Chapter Select');
+      await click(t, 'newgame');
+      let s = await t.state();
+      t.equal(s.modal, 'confirmnew', 'New game opens Replace saved game? confirmation modal');
+      const confirmTxt = await t.page.textContent('#screen');
+      t.expect(/Replace saved game\?/i.test(confirmTxt) && /Chapter 3/.test(confirmTxt) && /2,345/.test(confirmTxt) && /reached chapters/i.test(confirmTxt), `confirmation summarizes save and reached chapters (${confirmTxt.slice(0, 140)})`);
+      const focusedAct = await t.page.evaluate(() => document.activeElement && document.activeElement.dataset && document.activeElement.dataset.act);
+      t.equal(focusedAct, 'close', 'Cancel button has default focus on confirmation modal');
+      await t.checkLayout();
+      await t.shot('68c-confirm-newgame');
+
+      // Cancelling returns to Title and leaves Story save byte-for-byte untouched.
+      await click(t, 'close');
+      s = await t.state();
+      t.equal(s.scene, 'title', 'Cancel returns to Title');
+      t.equal(await t.page.evaluate(() => localStorage.getItem('vov-farm-save')), storyBefore, 'Story save untouched after Cancel');
+
+      // Chapter select starts Chapter 2 immediately (no blocking modal) in isolated vov-farm-replay.
+      await click(t, 'open', 'chapters');
+      const chTxt = await t.page.textContent('#screen');
+      t.expect(/separate replay|untouched/i.test(chTxt), 'Chapter select explains replay slot isolation');
+      await click(t, 'chapter', '2');
+      s = await t.state();
+      t.equal(s.scene, 'game', 'Chapter select launches immediately without blocking modal');
+      t.equal(s.ch, 2, 'Chapter select starts Chapter 2');
+      t.equal(s.saveMode, 'replay', 'Chapter select runs in replay saveMode');
+      t.equal(await t.page.evaluate(() => localStorage.getItem('vov-farm-save')), storyBefore, 'Chapter select launch leaves Story save untouched');
+      t.expect(!!(await t.page.evaluate(() => localStorage.getItem('vov-farm-replay'))), 'Chapter select writes to vov-farm-replay');
+
+      // Playing, sleeping, manually saving, and returning to Title only updates vov-farm-replay.
+      await t.game('setState', { money: 888 });
+      await t.game('act', 'sleepSkip');
+      await t.game('scene', 'pause');
+      const pauseTxt = await t.page.textContent('#screen');
+      t.expect(/replay/i.test(pauseTxt), 'Pause screen identifies replay session');
+      await click(t, 'save');
+      await t.game('scene', 'title');
+      t.equal(await t.page.evaluate(() => localStorage.getItem('vov-farm-save')), storyBefore, 'Story save remains byte-for-byte untouched after replay sleep/save/quit');
+      const replayRaw = await t.page.evaluate(() => localStorage.getItem('vov-farm-replay'));
+      t.expect(!!replayRaw && JSON.parse(replayRaw).state.ch === 2 && JSON.parse(replayRaw).state.money === 888, 'vov-farm-replay holds updated Chapter 2 replay state');
+      t.expect(await t.page.$('[data-act="continuereplay"]'), 'Title shows Resume replay button');
+      await t.checkLayout();
+      await t.shot('68d-title-with-replay');
+
+      // Resume replay restores replay state; Continue restores untouched Story state.
+      await click(t, 'continuereplay');
+      s = await t.state();
+      t.equal(s.ch, 2, 'Resume replay restores Chapter 2');
+      t.equal(s.money, 888, 'Resume replay restores replay money');
+      t.equal(s.saveMode, 'replay', 'Resume replay stays in replay mode');
+      await t.game('scene', 'title');
+      await click(t, 'continue');
+      s = await t.state();
+      t.equal(s.ch, 3, 'Continue restores untouched Story Chapter 3');
+      t.equal(s.money, 2345, 'Continue restores untouched Story money');
+      t.equal(s.saveMode, 'story', 'Continue runs in story mode');
+
+      // Confirming New game replaces Story save while preserving chaptersReached (CD-WF0-07).
+      await t.game('scene', 'title');
+      await click(t, 'newgame');
+      await click(t, 'confirmnew');
+      s = await t.state();
+      t.equal(s.ch, 1, 'confirmed New game starts Chapter 1');
+      t.equal(s.saveMode, 'story', 'confirmed New game runs in story mode');
+      const replaced = JSON.parse(await t.page.evaluate(() => localStorage.getItem('vov-farm-save')));
+      t.equal(replaced.state.ch, 1, 'Story save replaced with Chapter 1');
+      t.expect([1, 2, 3].every((c) => replaced.state.chaptersReached.includes(c)), 'chaptersReached [1, 2, 3] preserved across New game');
+
+      await t.page.evaluate(() => {
+        localStorage.removeItem('vov-farm-save');
+        localStorage.removeItem('vov-farm-replay');
+      });
+    },
+  },
 ];

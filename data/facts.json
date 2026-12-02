@@ -7,7 +7,8 @@
    "key": "Calfait Creek",
    "text": "In December 1804 the Dunbar–Hunter party camped on Calfait Creek, today Gulpha Creek.",
    "source": "Encyclopedia of Arkansas: Hunter-Dunbar Expedition",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hunter-dunbar-expedition-2205/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hunter-dunbar-expedition-2205/",
+   "year": 1804
   },
   {
    "id": "f-prudhomme",
@@ -15,7 +16,8 @@
    "key": "Jean Pierre Emanuel Prudhomme",
    "text": "In 1807 Jean Pierre Emanuel Prudhomme built the first real settlement at the springs and stayed two years.",
    "source": "Encyclopedia of Arkansas: Garland County",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/garland-county-770/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/garland-county-770/",
+   "year": 1807
   },
   {
    "id": "f-percival",
@@ -23,7 +25,8 @@
    "key": "John Percival",
    "text": "Trapper John Percival built cabins to rent to the health seekers who came to the springs.",
    "source": "Encyclopedia of Arkansas: Garland County",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/garland-county-770/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/garland-county-770/",
+   "year": 1807
   },
   {
    "id": "f-quapaw-1818",
@@ -31,7 +34,8 @@
    "key": "The Quapaw",
    "text": "On Aug. 24, 1818, the Quapaw ceded the land around the hot springs to the United States.",
    "source": "Encyclopedia of Arkansas: Garland County",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/garland-county-770/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/garland-county-770/",
+   "year": 1818
   },
   {
    "id": "f-belding",
@@ -39,7 +43,8 @@
    "key": "Massachusetts",
    "text": "The Belding family came from Massachusetts in 1828 and built a small hotel for visitors.",
    "source": "Encyclopedia of Arkansas: Garland County",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/garland-county-770/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/garland-county-770/",
+   "year": 1828
   },
   {
    "id": "f-reservation",
@@ -47,7 +52,8 @@
    "key": "April 20, 1832",
    "text": "On April 20, 1832, President Andrew Jackson signed the act reserving the springs.",
    "source": "NPS: History & Culture",
-   "sourceUrl": "https://www.nps.gov/hosp/learn/historyculture/index.htm"
+   "sourceUrl": "https://www.nps.gov/hosp/learn/historyculture/index.htm",
+   "year": 1832
   },
   {
    "id": "f-first-reservation",
@@ -55,7 +61,8 @@
    "key": "federal reservation",
    "text": "Hot Springs began in 1832 as a federal reservation, which the Encyclopedia of Arkansas calls the nation's first.",
    "source": "Encyclopedia of Arkansas: Garland County",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/Garland-County-770"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/Garland-County-770",
+   "year": 1832
   },
   {
    "id": "f-yellowstone",
@@ -63,7 +70,8 @@
    "key": "40 years",
    "text": "The 1832 Hot Springs Reservation is 40 years older than Yellowstone National Park.",
    "source": "NPS: History & Culture",
-   "sourceUrl": "https://www.nps.gov/hosp/learn/historyculture/index.htm"
+   "sourceUrl": "https://www.nps.gov/hosp/learn/historyculture/index.htm",
+   "year": 1872
   },
   {
    "id": "f-new-madrid",
@@ -71,7 +79,8 @@
    "key": "No. 467",
    "text": "The Rector family's claim to the springs rested on New Madrid Certificate No. 467, one of the title fights over the reservation.",
    "source": "Encyclopedia of Arkansas: Rector v. United States",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/rector-v-united-states-14155/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/rector-v-united-states-14155/",
+   "year": 1832
   },
   {
    "id": "f-garland-county",
@@ -79,7 +88,8 @@
    "key": "1873",
    "text": "Garland County was created in 1873, with Hot Springs as its seat.",
    "source": "Encyclopedia of Arkansas: Garland County",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/garland-county-770/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/garland-county-770/",
+   "year": 1873
   },
   {
    "id": "f-arlington-1875",
@@ -87,7 +97,8 @@
    "key": "1875",
    "text": "The first Arlington Hotel opened in 1875.",
    "source": "Arlington Hotel: History",
-   "sourceUrl": "https://www.arlingtonhotel.com/history/"
+   "sourceUrl": "https://www.arlingtonhotel.com/history/",
+   "year": 1875
   },
   {
    "id": "f-malvern-rail",
@@ -95,7 +106,8 @@
    "key": "Malvern",
    "text": "Diamond Jo Reynolds's railroad carried visitors to Hot Springs from Malvern.",
    "source": "Encyclopedia of Arkansas: Hot Springs Railroad",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hot-springs-railroad-14157"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hot-springs-railroad-14157",
+   "year": 1875
   },
   {
    "id": "f-white-stockings",
@@ -103,7 +115,8 @@
    "key": "Chicago White Stockings",
    "text": "In 1886 the Chicago White Stockings became the first major league club to hold spring training in Hot Springs.",
    "source": "Wikipedia: Hot Springs, Arkansas",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Hot_Springs,_Arkansas"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Hot_Springs,_Arkansas",
+   "year": 1886
   },
   {
    "id": "f-baden-baden",
@@ -111,7 +124,8 @@
    "key": "Baden-Baden",
    "text": "An 1877 railroad booklet promoted Hot Springs by comparing it to the German spa Baden-Baden.",
    "source": "NPS: Getting to the American Spa",
-   "sourceUrl": "https://www.nps.gov/hosp/learn/kidsyouth/getting-to-hot-springs-national-park.htm"
+   "sourceUrl": "https://www.nps.gov/hosp/learn/kidsyouth/getting-to-hot-springs-national-park.htm",
+   "year": 1877
   },
   {
    "id": "f-fire-1913",
@@ -119,7 +133,8 @@
    "key": "Ironing that set a curtain alight",
    "text": "The Great Fire of Sept. 5, 1913, started with ironing that set a curtain alight.",
    "source": "Encyclopedia of Arkansas: Fire of 1913",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/Hot-Springs-Fire-of-1913-14306"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/Hot-Springs-Fire-of-1913-14306",
+   "year": 1913
   },
   {
    "id": "f-shingle-ban",
@@ -127,7 +142,8 @@
    "key": "Wood-shingle roofs",
    "text": "After the 1913 fire, Hot Springs outlawed wood-shingle roofs.",
    "source": "Encyclopedia of Arkansas: Fire of 1913",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/Hot-Springs-Fire-of-1913-14306"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/Hot-Springs-Fire-of-1913-14306",
+   "year": 1913
   },
   {
    "id": "f-buckstaff",
@@ -135,7 +151,8 @@
    "key": "The Buckstaff",
    "text": "The Buckstaff has offered baths continuously since 1912.",
    "source": "NPS: Buckstaff Bathhouse",
-   "sourceUrl": "https://www.nps.gov/hosp/learn/historyculture/buckstaff-bathhouse.htm"
+   "sourceUrl": "https://www.nps.gov/hosp/learn/historyculture/buckstaff-bathhouse.htm",
+   "year": 1912
   },
   {
    "id": "f-free-baths-1919",
@@ -143,7 +160,8 @@
    "key": "87,040",
    "text": "The Government Free Bathhouse gave about 87,040 free baths in 1919.",
    "source": "NPS 1920 brochure",
-   "sourceUrl": "https://npshistory.com/publications/hosp/brochures/1920/sec1.htm"
+   "sourceUrl": "https://npshistory.com/publications/hosp/brochures/1920/sec1.htm",
+   "year": 1919
   },
   {
    "id": "f-carpenter-dam",
@@ -151,7 +169,8 @@
    "key": "Carpenter Dam|1931",
    "text": "Carpenter Dam, completed in 1931, formed Lake Hamilton.",
    "source": "Wikipedia: Lake Hamilton",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Lake_Hamilton_(Arkansas)"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Lake_Hamilton_(Arkansas)",
+   "year": 1931
   },
   {
    "id": "f-lamar",
@@ -159,7 +178,8 @@
    "key": "The Lamar",
    "text": "The Lamar's opening in 1923 completed Bathhouse Row.",
    "source": "NPS: History & Culture",
-   "sourceUrl": "https://www.nps.gov/hosp/learn/historyculture/index.htm"
+   "sourceUrl": "https://www.nps.gov/hosp/learn/historyculture/index.htm",
+   "year": 1923
   },
   {
    "id": "f-redistribution",
@@ -167,7 +187,8 @@
    "key": "More than 32,000",
    "text": "During World War II an Army redistribution center in Hot Springs processed more than 32,000 service members.",
    "source": "Wikipedia: Hot Springs, Arkansas",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Hot_Springs,_Arkansas"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Hot_Springs,_Arkansas",
+   "year": 1945
   },
   {
    "id": "f-polio",
@@ -175,7 +196,8 @@
    "key": "Polio",
    "text": "In World War II the Army-Navy Hospital was the nation's largest center for adults with polio.",
    "source": "Encyclopedia of Arkansas: Army-Navy Hospital",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/Arkansas-Career-Training-Institute-2236"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/Arkansas-Career-Training-Institute-2236",
+   "year": 1945
   },
   {
    "id": "f-mcmath",
@@ -183,7 +205,8 @@
    "key": "Sid McMath",
    "text": "In 1946 the WWII veteran Sid McMath led the GI Revolt against the town's political machine.",
    "source": "Encyclopedia of Arkansas: GI Revolt",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/GI-Revolt-4157"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/GI-Revolt-4157",
+   "year": 1946
   },
   {
    "id": "f-mclaughlin",
@@ -191,7 +214,8 @@
    "key": "Leo P. McLaughlin",
    "text": "The GI Revolt toppled the political machine of longtime Mayor Leo P. McLaughlin.",
    "source": "Wikipedia: Hot Springs, Arkansas",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Hot_Springs,_Arkansas"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Hot_Springs,_Arkansas",
+   "year": 1946
   },
   {
    "id": "f-blakely",
@@ -199,7 +223,8 @@
    "key": "Blakely Mountain Dam",
    "text": "Blakely Mountain Dam creates Lake Ouachita, which flooded farm communities in the 1950s.",
    "source": "Wikipedia: Lake Ouachita",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Lake_Ouachita"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Lake_Ouachita",
+   "year": 1953
   },
   {
    "id": "f-breland",
@@ -207,7 +232,8 @@
    "key": "Keller and Marian Breland",
    "text": "Keller and Marian Breland, a husband-and-wife team, opened the IQ Zoo in Hot Springs.",
    "source": "Encyclopedia of Arkansas: Keller Breland",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/keller-bramwell-breland-2530/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/keller-bramwell-breland-2530/",
+   "year": 1955
   },
   {
    "id": "f-skinner",
@@ -215,7 +241,8 @@
    "key": "B. F. Skinner",
    "text": "The IQ Zoo founders had trained under the psychologist B. F. Skinner.",
    "source": "Encyclopedia of Arkansas: Keller Breland",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/keller-bramwell-breland-2530/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/keller-bramwell-breland-2530/",
+   "year": 1955
   },
   {
    "id": "f-fordyce-1962",
@@ -223,7 +250,8 @@
    "key": "The Fordyce",
    "text": "In 1962 the Fordyce became the first Bathhouse Row bathhouse to close.",
    "source": "NPS: History & Culture",
-   "sourceUrl": "https://www.nps.gov/hosp/learn/historyculture/index.htm"
+   "sourceUrl": "https://www.nps.gov/hosp/learn/historyculture/index.htm",
+   "year": 1962
   },
   {
    "id": "f-rail-1964",
@@ -231,7 +259,8 @@
    "key": "1964",
    "text": "Passenger rail service to Hot Springs ended in 1964.",
    "source": "Encyclopedia of Arkansas: Hot Springs Railroad",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hot-springs-railroad-14157"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hot-springs-railroad-14157",
+   "year": 1964
   },
   {
    "id": "f-desegregated",
@@ -239,7 +268,8 @@
    "key": "1965",
    "text": "The bathhouses were desegregated in 1965.",
    "source": "Encyclopedia of Arkansas: Hot Springs (city)",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hot-springs-887/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hot-springs-887/",
+   "year": 1965
   },
   {
    "id": "f-1967",
@@ -247,7 +277,8 @@
    "key": "1967",
    "text": "Gov. Winthrop Rockefeller ended the casino revival in 1967.",
    "source": "Wikipedia: Sid McMath",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Sid_McMath"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Sid_McMath",
+   "year": 1967
   },
   {
    "id": "f-register-1974",
@@ -255,7 +286,8 @@
    "key": "Nov. 13, 1974",
    "text": "Bathhouse Row was listed on the National Register of Historic Places on Nov. 13, 1974.",
    "source": "NPS: History & Culture",
-   "sourceUrl": "https://www.nps.gov/hosp/learn/historyculture/index.htm"
+   "sourceUrl": "https://www.nps.gov/hosp/learn/historyculture/index.htm",
+   "year": 1974
   },
   {
    "id": "f-baths-1979",
@@ -263,7 +295,8 @@
    "key": "About 96,000",
    "text": "By 1979 the Row gave about 96,000 baths a year, as bathhouses closed one by one.",
    "source": "Wikipedia: Bathhouse Row",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Bathhouse_Row"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Bathhouse_Row",
+   "year": 1979
   },
   {
    "id": "f-visitor-center",
@@ -271,7 +304,8 @@
    "key": "1989",
    "text": "In 1989 the Fordyce reopened as the park's visitor center.",
    "source": "Wikipedia: Bathhouse Row",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Bathhouse_Row"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Bathhouse_Row",
+   "year": 1989
   },
   {
    "id": "f-superior",
@@ -279,7 +313,8 @@
    "key": "The Superior",
    "text": "The Superior, a 1916 bathhouse, now houses a brewery and distillery.",
    "source": "Wikipedia: Hot Springs, Arkansas",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Hot_Springs,_Arkansas"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Hot_Springs,_Arkansas",
+   "year": 2013
   },
   {
    "id": "f-quapaw-spa",
@@ -287,7 +322,8 @@
    "key": "July 2008",
    "text": "Quapaw Baths & Spa opened in the restored Quapaw Bathhouse in July 2008.",
    "source": "Wikipedia: Bathhouse Row",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Bathhouse_Row"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Bathhouse_Row",
+   "year": 2008
   },
   {
    "id": "f-majestic-fire",
@@ -295,7 +331,8 @@
    "key": "Feb. 27, 2014",
    "text": "The Majestic Hotel caught fire on Feb. 27, 2014.",
    "source": "Encyclopedia of Arkansas: Hot Springs (city)",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hot-springs-887/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hot-springs-887/",
+   "year": 2014
   },
   {
    "id": "f-47-springs",
@@ -303,7 +340,8 @@
    "key": "47",
    "text": "USGS says 47 hot springs emerge from Hot Springs Mountain.",
    "source": "USGS: Hot Springs National Park",
-   "sourceUrl": "https://www.usgs.gov/geology-and-ecology-of-national-parks/hot-springs-national-park"
+   "sourceUrl": "https://www.usgs.gov/geology-and-ecology-of-national-parks/hot-springs-national-park",
+   "year": 1807
   },
   {
    "id": "f-4400-years",
@@ -311,7 +349,8 @@
    "key": "About 4,400 years",
    "text": "Dating shows most of the thermal water is about 4,400 years old.",
    "source": "USGS Professional Paper 1044-C: Abstract (npshistory.com mirror)",
-   "sourceUrl": "https://npshistory.com/publications/geology/pp/1044-C/abstract.htm"
+   "sourceUrl": "https://npshistory.com/publications/geology/pp/1044-C/abstract.htm",
+   "year": 1807
   },
   {
    "id": "f-great-american-spa",
@@ -319,7 +358,8 @@
    "key": "Great American Spa",
    "text": "The bathing industry made Hot Springs known as the \"Great American Spa.\"",
    "source": "NPS: History & Culture",
-   "sourceUrl": "https://www.nps.gov/hosp/learn/historyculture/index.htm"
+   "sourceUrl": "https://www.nps.gov/hosp/learn/historyculture/index.htm",
+   "year": 1886
   },
   {
    "id": "f-temp-1804",
@@ -327,7 +367,8 @@
    "key": "148–150°F",
    "text": "The 1804 Dunbar–Hunter expedition measured the springs at about 148–150°F on average.",
    "source": "Encyclopedia of Arkansas: Hunter-Dunbar Expedition",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hunter-dunbar-expedition-2205/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hunter-dunbar-expedition-2205/",
+   "year": 1804
   },
   {
    "id": "f-desoto-legend",
@@ -336,7 +377,8 @@
    "text": "Legend says de Soto bathed here in 1541. Historians say there is no firm evidence he visited the springs.",
    "source": "Encyclopedia of Arkansas: Garland County",
    "sourceUrl": "https://encyclopediaofarkansas.net/entries/garland-county-770/",
-   "legend": true
+   "legend": true,
+   "year": 1807
   },
   {
    "id": "f-bottling-1871",
@@ -344,7 +386,8 @@
    "key": "Mountain Valley Spring Water",
    "text": "Mountain Valley Spring Water, a Hot Springs bottled water, dates to 1871.",
    "source": "Encyclopedia of Arkansas: Mountain Valley Spring Water",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/mountain-valley-spring-water-2148/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/mountain-valley-spring-water-2148/",
+   "year": 1871
   },
   {
    "id": "f-cold-spring",
@@ -352,7 +395,8 @@
    "key": "Cold",
    "text": "Mountain Valley water comes out of its spring cold, not hot.",
    "source": "NWA Democrat-Gazette (2021): High water mark",
-   "sourceUrl": "https://www.nwaonline.com/news/2021/aug/03/high-water-mark/"
+   "sourceUrl": "https://www.nwaonline.com/news/2021/aug/03/high-water-mark/",
+   "year": 1871
   },
   {
    "id": "f-course",
@@ -360,7 +404,8 @@
    "key": "21",
    "text": "In 1920 a standard prescribed \"course\" was 21 baths.",
    "source": "NPS 1920 brochure",
-   "sourceUrl": "https://npshistory.com/publications/hosp/brochures/1920/sec1.htm"
+   "sourceUrl": "https://npshistory.com/publications/hosp/brochures/1920/sec1.htm",
+   "year": 1920
   },
   {
    "id": "f-free-bathhouse",
@@ -368,7 +413,8 @@
    "key": "Dec. 16, 1878",
    "text": "Congress passed the act establishing the Government Free Bathhouse on Dec. 16, 1878.",
    "source": "NPS 1920 brochure",
-   "sourceUrl": "https://npshistory.com/publications/hosp/brochures/1920/sec1.htm"
+   "sourceUrl": "https://npshistory.com/publications/hosp/brochures/1920/sec1.htm",
+   "year": 1878
   },
   {
    "id": "f-narrow-gauge",
@@ -376,7 +422,8 @@
    "key": "3 feet (narrow gauge)",
    "text": "The original Hot Springs Railroad from Malvern ran on 3 feet (narrow gauge) track.",
    "source": "Encyclopedia of Arkansas: Hot Springs Railroad",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hot-springs-railroad-14157"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hot-springs-railroad-14157",
+   "year": 1875
   },
   {
    "id": "f-mcclards",
@@ -384,7 +431,8 @@
    "key": "A guest traded it for an unpaid bill",
    "text": "The McClard family got its famous barbecue sauce recipe when a guest traded it for an unpaid bill.",
    "source": "Encyclopedia of Arkansas: McClard's Bar-B-Q",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/mcclards-bar-b-q-4230/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/mcclards-bar-b-q-4230/",
+   "year": 1928
   },
   {
    "id": "f-mcclards-goat",
@@ -392,7 +440,8 @@
    "key": "Goat",
    "text": "By 1928 the McClards were cooking goat with their barbecue sauce.",
    "source": "Encyclopedia of Arkansas: McClard's Bar-B-Q",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/mcclards-bar-b-q-4230/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/mcclards-bar-b-q-4230/",
+   "year": 1928
   },
   {
    "id": "f-kths",
@@ -400,7 +449,8 @@
    "key": "Campbell Arnoux",
    "text": "Campbell Arnoux was the founding director of KTHS radio, from 1924 to 1934.",
    "source": "Encyclopedia of Arkansas: KTHS Radio Station",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/kths-radio-station-6423/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/kths-radio-station-6423/",
+   "year": 1934
   },
   {
    "id": "f-200-islands",
@@ -408,7 +458,8 @@
    "key": "About 200",
    "text": "Lake Ouachita has about 200 islands.",
    "source": "Wikipedia: Lake Ouachita",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Lake_Ouachita"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Lake_Ouachita",
+   "year": 1953
   },
   {
    "id": "f-140",
@@ -416,7 +467,8 @@
    "key": "About 140°F",
    "text": "Thermal water reaches the Superior Bathhouse Brewery at about 140°F.",
    "source": "All About Beer: Superior Bathhouse Brewery",
-   "sourceUrl": "https://allaboutbeer.com/superior-bathhouse-brewery/"
+   "sourceUrl": "https://allaboutbeer.com/superior-bathhouse-brewery/",
+   "year": 2013
   },
   {
    "id": "f-maurice",
@@ -424,7 +476,8 @@
    "key": "About $31.6 million",
    "text": "The Maurice Bathhouse restoration, which broke ground in August 2025, is about $31.6 million.",
    "source": "NPS: Groundbreaking celebrated for Maurice Bathhouse rehabilitation",
-   "sourceUrl": "https://www.nps.gov/hosp/learn/news/maurice-gaoa-groundbreaking.htm"
+   "sourceUrl": "https://www.nps.gov/hosp/learn/news/maurice-gaoa-groundbreaking.htm",
+   "year": 2025
   },
   {
    "id": "f-tubs",
@@ -432,7 +485,8 @@
    "key": "Bathtubs",
    "text": "Each year teams race bathtubs down Central Avenue.",
    "source": "Visit Hot Springs: 2020 version of the World Championship Running of the Tubs (press release)",
-   "sourceUrl": "https://hotsprings.org/media-room/press-releases/2020-version-world-championship-running-tubs-batht/"
+   "sourceUrl": "https://hotsprings.org/media-room/press-releases/2020-version-world-championship-running-tubs-batht/",
+   "year": 2006
   },
   {
    "id": "f-tubs-2006",
@@ -440,7 +494,8 @@
    "key": "2006",
    "text": "The Running of the Tubs began in 2006, per its organizers.",
    "source": "Visit Hot Springs: Running of the Tubs 2026 press release",
-   "sourceUrl": "https://hotsprings.org/media-room/press-releases/first-ever-running-of-the-tubs-website-provides-registration-fun-and-background-information-for-2026-world-championship-bathtub/"
+   "sourceUrl": "https://hotsprings.org/media-room/press-releases/first-ever-running-of-the-tubs-website-provides-registration-fun-and-background-information-for-2026-world-championship-bathtub/",
+   "year": 2006
   },
   {
    "id": "f-bridge-street",
@@ -448,7 +503,8 @@
    "key": "Bridge Street",
    "text": "The World's Shortest St. Patrick's Day Parade runs on Bridge Street.",
    "source": "Visit Hot Springs: History of the shortest St. Patrick's parade",
-   "sourceUrl": "https://hotsprings.org/blog/history-of-the-worlds-shortest-st-patricks-day-parade/"
+   "sourceUrl": "https://hotsprings.org/blog/history-of-the-worlds-shortest-st-patricks-day-parade/",
+   "year": 2004
   },
   {
    "id": "f-razor-stone",
@@ -456,7 +512,8 @@
    "key": "Razor stone",
    "text": "Novaculite, the Ouachita whetstone rock, takes its name from the Latin for \"razor stone.\"",
    "source": "Encyclopedia of Arkansas: Novaculite",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/novaculite-2220/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/novaculite-2220/",
+   "year": 1807
   },
   {
    "id": "f-whetstone-1818",
@@ -464,7 +521,8 @@
    "key": "1818",
    "text": "Novaculite whetstone mining began in the Hot Springs region as early as 1818.",
    "source": "Arkansas Archeological Survey: Arkansas Novaculite (PDF)",
-   "sourceUrl": "https://archeology.uark.edu/wp-content/uploads/2026/04/ArkansasNovaculite-rev_acc.pdf"
+   "sourceUrl": "https://archeology.uark.edu/wp-content/uploads/2026/04/ArkansasNovaculite-rev_acc.pdf",
+   "year": 1818
   },
   {
    "id": "f-jefferson",
@@ -472,7 +530,8 @@
    "key": "Thomas Jefferson",
    "text": "President Thomas Jefferson sent William Dunbar and George Hunter to explore the Ouachita country and its hot springs.",
    "source": "Encyclopedia of Arkansas: Hunter-Dunbar Expedition",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hunter-dunbar-expedition-2205/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hunter-dunbar-expedition-2205/",
+   "year": 1804
   },
   {
    "id": "f-four-springs",
@@ -480,7 +539,8 @@
    "key": "Four",
    "text": "Dunbar and Hunter counted four principal springs and two lesser ones in 1804.",
    "source": "Encyclopedia of Arkansas: Hunter-Dunbar Expedition",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hunter-dunbar-expedition-2205/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hunter-dunbar-expedition-2205/",
+   "year": 1804
   },
   {
    "id": "f-novaculite-quarries",
@@ -488,7 +548,8 @@
    "key": "Novaculite",
    "text": "Native peoples quarried novaculite in the hills around Hot Springs for thousands of years.",
    "source": "Encyclopedia of Arkansas: Garland County",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/Garland-County-770"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/Garland-County-770",
+   "year": 1807
   },
   {
    "id": "f-capital-1862",
@@ -496,7 +557,8 @@
    "key": "May 6 to July 14, 1862",
    "text": "Hot Springs was the capital of Arkansas from May 6 to July 14, 1862.",
    "source": "Encyclopedia of Arkansas: Garland County",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/garland-county-770/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/garland-county-770/",
+   "year": 1862
   },
   {
    "id": "f-crystal",
@@ -504,7 +566,8 @@
    "key": "The Crystal Bathhouse",
    "text": "The Crystal Bathhouse, opened in 1904, was the first built exclusively for African Americans.",
    "source": "NPS: African Americans and the Hot Springs Baths",
-   "sourceUrl": "https://www.nps.gov/articles/000/african-americans-and-the-hot-springs-baths.htm"
+   "sourceUrl": "https://www.nps.gov/articles/000/african-americans-and-the-hot-springs-baths.htm",
+   "year": 1904
   },
   {
    "id": "f-pythian",
@@ -512,7 +575,8 @@
    "key": "The Knights of Pythias",
    "text": "The Knights of Pythias opened the Pythian Bathhouse and Sanitarium in 1914.",
    "source": "NPS: African Americans and the Hot Springs Baths",
-   "sourceUrl": "https://www.nps.gov/articles/000/african-americans-and-the-hot-springs-baths.htm"
+   "sourceUrl": "https://www.nps.gov/articles/000/african-americans-and-the-hot-springs-baths.htm",
+   "year": 1914
   },
   {
    "id": "f-army-navy",
@@ -520,7 +584,8 @@
    "key": "Joint Army-Navy general hospital",
    "text": "The Army and Navy Hospital that opened in 1887 was the nation's first joint Army-Navy general hospital.",
    "source": "Encyclopedia of Arkansas: Army-Navy Hospital",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/Arkansas-Career-Training-Institute-2236"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/Arkansas-Career-Training-Institute-2236",
+   "year": 1887
   },
   {
    "id": "f-gator-farm",
@@ -528,7 +593,8 @@
    "key": "H. L. Campbell",
    "text": "H. L. Campbell founded the alligator farm in 1902.",
    "source": "Wikipedia: Arkansas Alligator Farm and Petting Zoo",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Arkansas_Alligator_Farm_and_Petting_Zoo"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Arkansas_Alligator_Farm_and_Petting_Zoo",
+   "year": 1902
   },
   {
    "id": "f-7200",
@@ -536,7 +602,8 @@
    "key": "About 7,200",
    "text": "Lake Hamilton covers about 7,200 acres.",
    "source": "Wikipedia: Lake Hamilton",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Lake_Hamilton_(Arkansas)"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Lake_Hamilton_(Arkansas)",
+   "year": 1931
   },
   {
    "id": "f-remmel",
@@ -544,7 +611,8 @@
    "key": "Remmel Dam|1924",
    "text": "Remmel Dam, built in 1924, forms Lake Catherine.",
    "source": "Wikipedia: Lake Catherine",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Lake_Catherine_(Arkansas)"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Lake_Catherine_(Arkansas)",
+   "year": 1924
   },
   {
    "id": "f-ccc",
@@ -552,7 +620,8 @@
    "key": "The Civilian Conservation Corps",
    "text": "The Civilian Conservation Corps built Lake Catherine State Park.",
    "source": "Wikipedia: Lake Catherine State Park",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Lake_Catherine_State_Park"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Lake_Catherine_State_Park",
+   "year": 1933
   },
   {
    "id": "f-three-sisters",
@@ -560,7 +629,8 @@
    "key": "Three Sisters Springs",
    "text": "Lake Ouachita State Park preserves the historic Three Sisters Springs.",
    "source": "Wikipedia: Lake Ouachita State Park",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Lake_Ouachita_State_Park"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Lake_Ouachita_State_Park",
+   "year": 1955
   },
   {
    "id": "f-garvan-1956",
@@ -568,7 +638,8 @@
    "key": "Verna Cook Garvan",
    "text": "Verna Cook Garvan began developing Garvan Woodland Gardens in 1956.",
    "source": "Wikipedia: Garvan Woodland Gardens",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Garvan_Woodland_Gardens"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Garvan_Woodland_Gardens",
+   "year": 1956
   },
   {
    "id": "f-quartz",
@@ -576,7 +647,8 @@
    "key": "1967",
    "text": "Quartz crystal became Arkansas's state mineral in 1967.",
    "source": "Encyclopedia of Arkansas: Official State Mineral",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/official-state-mineral-3138/"
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/official-state-mineral-3138/",
+   "year": 1967
   },
   {
    "id": "f-hale",
@@ -584,7 +656,8 @@
    "key": "The Hale",
    "text": "The Hale is now the nine-suite Hotel Hale.",
    "source": "NPS: Hale Bathhouse",
-   "sourceUrl": "https://www.nps.gov/places/hale-bathhouse.htm"
+   "sourceUrl": "https://www.nps.gov/places/hale-bathhouse.htm",
+   "year": 2026
   },
   {
    "id": "f-ozark",
@@ -592,7 +665,8 @@
    "key": "Hot Springs NP Cultural Center",
    "text": "The Ozark Bathhouse now houses the Hot Springs NP Cultural Center.",
    "source": "Wikipedia: Bathhouse Row",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Bathhouse_Row"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Bathhouse_Row",
+   "year": 2026
   },
   {
    "id": "f-garvan-210",
@@ -600,7 +674,8 @@
    "key": "210",
    "text": "Garvan Woodland Gardens on Lake Hamilton covers 210 acres.",
    "source": "Wikipedia: Garvan Woodland Gardens",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Garvan_Woodland_Gardens"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Garvan_Woodland_Gardens",
+   "year": 2002
   },
   {
    "id": "f-143",
@@ -608,7 +683,8 @@
    "key": "About 143°F",
    "text": "The thermal spring water averages about 143°F.",
    "source": "NPS: Maurice Historic Display Spring",
-   "sourceUrl": "https://www.nps.gov/places/maurice-historic-display-spring.htm"
+   "sourceUrl": "https://www.nps.gov/places/maurice-historic-display-spring.htm",
+   "year": 1807
   },
   {
    "id": "f-700000",
@@ -616,7 +692,8 @@
    "key": "Over 700,000 gallons",
    "text": "The National Park Service says the springs produce over 700,000 gallons a day.",
    "source": "NPS: Maurice Historic Display Spring",
-   "sourceUrl": "https://www.nps.gov/places/maurice-historic-display-spring.htm"
+   "sourceUrl": "https://www.nps.gov/places/maurice-historic-display-spring.htm",
+   "year": 1807
   },
   {
    "id": "f-tufa",
@@ -624,7 +701,8 @@
    "key": "Tufa (travertine)",
    "text": "The white-to-tan rock around the spring openings is called tufa (travertine).",
    "source": "Wikipedia: Hot Springs National Park",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Hot_Springs_National_Park"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Hot_Springs_National_Park",
+   "year": 1807
   },
   {
    "id": "f-faults",
@@ -632,7 +710,8 @@
    "key": "Alpha and beta",
    "text": "Two faults, the alpha and beta, help carry the heated water back to the surface.",
    "source": "NPS: Maurice Historic Display Spring",
-   "sourceUrl": "https://www.nps.gov/places/maurice-historic-display-spring.htm"
+   "sourceUrl": "https://www.nps.gov/places/maurice-historic-display-spring.htm",
+   "year": 1807
   },
   {
    "id": "f-cold-ozone",
@@ -640,7 +719,8 @@
    "key": "Happy Hollow and Whittington",
    "text": "The park's two cold springs, Happy Hollow and Whittington, are treated with ozone filtration.",
    "source": "Wikipedia: Hot Springs National Park",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Hot_Springs_National_Park"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Hot_Springs_National_Park",
+   "year": 2026
   },
   {
    "id": "f-maple-leaf-oak",
@@ -648,7 +728,8 @@
    "key": "Maple-leaf oak",
    "text": "The maple-leaf oak grows naturally at only four sites in the world, all in the Ouachitas.",
    "source": "Wikipedia: Ouachita Mountains",
-   "sourceUrl": "https://en.wikipedia.org/wiki/Ouachita_Mountains"
+   "sourceUrl": "https://en.wikipedia.org/wiki/Ouachita_Mountains",
+   "year": 1807
   },
   {
    "id": "c-archaeology",
@@ -661,8 +742,9 @@
     ]
    },
    "text": "People have lived here for over 10,000 years. The park has 92 known archaeological sites, including old novaculite quarries. The park consults with the Absentee Shawnee Tribe, the Caddo Nation, the Osage Nation and the Quapaw Tribe.",
-   "source": "NPS: Archeology (via research/history-timeline.md)",
-   "sourceUrl": "https://www.nps.gov/hosp/learn/historyculture/archeology.htm"
+   "source": "NPS: Archeology",
+   "sourceUrl": "https://www.nps.gov/hosp/learn/historyculture/archeology.htm",
+   "year": 1807
   },
   {
    "id": "f-enslaved-1860",
@@ -674,8 +756,9 @@
     ]
    },
    "text": "In 1860, 613 of Hot Spring County's 5,635 residents were enslaved, and many worked in the resort's hotels.",
-   "source": "Encyclopedia of Arkansas: Hot Springs (city) (via research/history-timeline.md)",
-   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hot-springs-887/"
+   "source": "Encyclopedia of Arkansas: Hot Springs (city)",
+   "sourceUrl": "https://encyclopediaofarkansas.net/entries/hot-springs-887/",
+   "year": 1860
   },
   {
    "id": "c-best-hours",
@@ -687,8 +770,9 @@
     ]
    },
    "text": "In the 1880s Black bathers could buy tickets at a few bathhouses, but not during the 10 a.m.–noon hours doctors considered best. Bath attendants were mostly African American until the 1980s.",
-   "source": "NPS: African Americans and the Hot Springs Baths (via research/history-timeline.md)",
-   "sourceUrl": "https://www.nps.gov/articles/000/african-americans-and-the-hot-springs-baths.htm"
+   "source": "NPS: African Americans and the Hot Springs Baths",
+   "sourceUrl": "https://www.nps.gov/articles/000/african-americans-and-the-hot-springs-baths.htm",
+   "year": 1980
   }
  ]
 }

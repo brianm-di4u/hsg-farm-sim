@@ -4,10 +4,10 @@
 // while collision stays on whole tiles. The field is defined in world coordinates, so neighbouring
 // chunks meet exactly. Used only when the painted textures have loaded; art.js draws the vector tiles
 // otherwise.
-import { W, H, G } from '../sim/world.js';
+import { W, H, G, FIELD } from '../sim/world.js';
 import { noise } from '../sim/rng.js';
 import { img, PX } from './assets.js';
-import { rgba, mix, shade } from './palette.js';
+import { rgba, mix, shade, MAT_LIGHT } from './palette.js';
 import { cached } from './art.js';
 
 const STEP = 1 / 3;
@@ -138,7 +138,7 @@ export function bakeTerrain(ctx, world, tx0, ty0, size, u, P, opts = {}) {
   // Lighter and darker meadow patches, drawn at an eighth of the resolution and scaled up: soft edges with no
   // blur filter (a filter pass over the whole chunk is the costliest thing a bake can do).
   {
-    const q = PX.on ? 2 : 8, span = size + 2 * M, pc = lowres(Math.ceil(span * u / q)), pg = pc.getContext('2d');
+    const q = PX.on ? 2 : 8, span = size + 2 * M, pc = lowres(Math.ceil(span * u / q)), pg = pc.getContext('2d', { willReadFrequently: true });
     pg.setTransform(1, 0, 0, 1, 0, 0); pg.clearRect(0, 0, pc.width, pc.height); pg.translate(-x0 * u / q, -y0 * u / q);
     const a = fieldRegion(x0, y0, n, u / q, (px, py) => vnoise(px * 0.23, py * 0.23, 41) * 0.8 + vnoise(px * 0.9, py * 0.9, 42) * 0.2 - 0.6);
     pg.globalAlpha = 0.22; pg.fillStyle = shade(P.grass, -0.4); pg.fill(a.fill);
@@ -153,19 +153,17 @@ export function bakeTerrain(ctx, world, tx0, ty0, size, u, P, opts = {}) {
     ctx.save(); if (PX.on) ctx.imageSmoothingEnabled = false; else ctx.imageSmoothingQuality = 'high'; ctx.drawImage(pc, x0 * u, y0 * u, pc.width * q, pc.height * q); ctx.restore();
   }
 
-  // Farm field: from 1871 the field is worked land, so it reads as mown rows inside a darker margin.
-  if (ch >= 2) fieldRows(ctx, world, u, P);
+  // Farm field: in 1807 a cleared-earth headland marks FIELD (rustic corner stakes drawn after snow/paths);
+  // from 1871 the field is worked land with mown rows inside a darker headland margin.
+  if (ch === 1) fieldClearing(ctx, u, P);
+  else fieldRows(ctx, u, P);
   decals(ctx, world, tx0, ty0, size, u, P);
 
-  // 2. Forest floor and the ridge-top rock.
+  // 2. Forest floor, stepped grassy ridge embankment along y=6, and the ridge-top rock.
   const forest = R((x, y) => (at(x, y) === G.FOREST || at(x, y) === G.QUARRY ? 1 : 0), 0.7, 3);
   stroke(forest.edge, shade(P.forest, -0.25), u * 0.2, 0.18);
   fillTex(forest.fill, 'tex-forest', P.forest, winter ? 0.45 : 0.28);
-  // The ridge stands above the valley: a rocky lip with a shadowed face along its foot.
-  const ridge = R((x, y) => (y <= 6 && at(x, y) === G.FOREST ? 1 : 0), 0.7, 3);
-  ctx.save(); ctx.translate(0, u * 0.22); stroke(ridge.edge, 'rgba(30,22,14,0.5)', u * 0.42); ctx.restore();
-  ctx.save(); ctx.translate(0, u * 0.1); stroke(ridge.edge, '#6e5e48', u * 0.26, 0.9); ctx.restore();
-  stroke(ridge.edge, '#a89a80', u * 0.07, 0.8);
+  ridgeEmbankment(ctx, world, tx0, ty0, size, u, P);
   const rock = R((x, y) => (at(x, y) === G.ROCK ? 1 : 0), 0.6, 5);
   fillTex(rock.fill, 'tex-rock');
   stroke(rock.edge, '#3a3630', u * 0.06, 0.5);
@@ -201,8 +199,8 @@ export function bakeTerrain(ctx, world, tx0, ty0, size, u, P, opts = {}) {
     // Porous grey tufa with creamy patches (the 1902 description), then terraces and the algae runs.
     const grey = fieldRegion(x0, y0, n, u, (px, py) => vnoise(px * 0.6, py * 0.6, 61) - 0.52);
     ctx.globalAlpha = 0.3; ctx.fillStyle = '#6e6c66'; ctx.fill(grey.fill); ctx.globalAlpha = 1;
-    terraces(ctx, world, tx0, ty0, size, u);
-    algae(ctx, world, u);
+    if (PX.on) drawTufaPx(ctx, world, tx0, ty0, size, u); // W3-S2-04: one pixel dialect
+    else { terraces(ctx, world, tx0, ty0, size, u); algae(ctx, world, u); }
     ctx.restore();
   }
 
@@ -216,17 +214,17 @@ export function bakeTerrain(ctx, world, tx0, ty0, size, u, P, opts = {}) {
   const creek = R((x, y) => (isW(x, y) && !lakeAt(x, y) ? 1 : 0), 0.6, 23);
   if (fillTex(creek.fill, 'tex-creek', P.water, PX.on ? 0.1 : 0.25)) {
     const deep = R((x, y) => (at(x, y) === G.DEEP ? 1 : 0), 0.9, 29);
-    ctx.save(); ctx.globalAlpha = 0.38; ctx.fillStyle = shade(P.deep, -0.35); ctx.fill(deep.fill); ctx.restore();
+    const WL = MAT_LIGHT.water; // W3-S2-06: depth shading and the foam line come from the MAT_LIGHT table
+    ctx.save(); ctx.globalAlpha = WL.deep[0]; ctx.fillStyle = shade(P.deep, WL.deep[1]); ctx.fill(deep.fill); ctx.restore();
     const deeper = R((x, y) => { let k = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (at(Math.max(0, Math.min(W - 1, x + i)), Math.max(0, Math.min(H - 1, y + j))) === G.DEEP) k++; return k >= 9 ? 1 : 0; }, 1.0, 31);
-    ctx.save(); ctx.globalAlpha = 0.28; ctx.fillStyle = shade(P.deep, -0.5); ctx.fill(deeper.fill); ctx.restore();
+    ctx.save(); ctx.globalAlpha = WL.deeper[0]; ctx.fillStyle = shade(P.deep, WL.deeper[1]); ctx.fill(deeper.fill); ctx.restore();
     const jy = mouthY(world);
     if (jy) { // blend the creek bed into open lake water over the last three tiles
       ctx.save(); ctx.clip(creek.fill); ctx.fillStyle = pattern(ctx, 'tex-lake', u);
       for (let i = 0; i < 6; i++) { ctx.globalAlpha = (i + 1) / 7; ctx.fillRect(px0, (jy - 3 + i * 0.5) * u, pw, u * 0.5 + 1); }
       ctx.restore();
     }
-    stroke(water.edge, '#cfe8e0', u * 0.22, 0.22);
-    stroke(water.edge, '#ffffff', u * 0.035, 0.55);
+    for (const [col, wd, a] of WL.foam) stroke(water.edge, col, u * wd, a);
   }
 
   // 8. Snow cover on snow days: a soft blanket that leaves water, streets and paths showing through at the edges.
@@ -237,6 +235,128 @@ export function bakeTerrain(ctx, world, tx0, ty0, size, u, P, opts = {}) {
     ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.5; ctx.fillStyle = '#ffffff'; ctx.fillRect(px0, py0, pw, pw);
     ctx.restore();
   }
+  // 9. Ch 1 non-blocking rustic wooden stakes marking FIELD corners and the (4,14) garden-gate entry.
+  if (ch === 1) fieldStakes(ctx, u, !!opts.snow);
+  // 10. Subtle non-blocking trailhead breadcrumbs: Cold Spring stone cairns and Ridge Trailhead novaculite spoil chips.
+  trailBreadcrumbs(ctx, world, tx0, ty0, size, u, !!opts.snow);
+}
+
+function trailBreadcrumbs(ctx, world, tx0, ty0, size, u, snow) {
+  const q = PX.on ? PX.S : Math.max(1, Math.round(u / 16));
+  const inChunk = (tx, ty) => tx >= tx0 - 1 && tx <= tx0 + size + 1 && ty >= ty0 - 1 && ty <= ty0 + size + 1;
+  ctx.save();
+  // 1) Subtle trailside stone cairns along the NW Cold Spring footpath (ridge-entry shoulder and spring approach).
+  const cairns = [[1.92, 7.35], [7.28, 3.72]];
+  for (const [cx, cy] of cairns) {
+    if (!inChunk(cx, cy)) continue;
+    const X = Math.round(cx * u), Y = Math.round(cy * u);
+    // Flat, outline-free stacked river/ridge stones (base, middle, cap) so they read as trail cairns without fake collision outlines.
+    ctx.fillStyle = '#5c5850';
+    ctx.fillRect(X - 4 * q, Y - q, 8 * q, 2 * q);
+    ctx.fillStyle = snow ? '#e4edf4' : '#9c968a';
+    ctx.fillRect(X - 3 * q, Y - 2 * q, 6 * q, 2 * q);
+    ctx.fillStyle = '#787268';
+    ctx.fillRect(X - 2 * q, Y - 3 * q, 5 * q, q);
+    ctx.fillStyle = snow ? '#f4f8fc' : '#d8d2c6';
+    ctx.fillRect(X - 2 * q, Y - 4 * q, 4 * q, 2 * q);
+    ctx.fillStyle = snow ? '#ffffff' : '#f2eee4';
+    ctx.fillRect(X - q, Y - 5 * q, 2 * q, q);
+  }
+  // 2) Pale novaculite spoil chips flanking the Ridge Trailhead (x=37 in Ch 2-6; x=33 in Ch 1).
+  const txTrail = world.ch >= 2 ? 37 : 33;
+  if (txTrail >= tx0 - 1 && txTrail <= tx0 + size + 1 && ty0 <= 13 && ty0 + size >= 6) {
+    const chips = [
+      [txTrail + 0.16, 12.62, 3, 2], [txTrail + 0.78, 12.24, 2, 2],
+      [txTrail + 0.22, 11.45, 2, 1], [txTrail + 0.76, 10.72, 3, 2],
+      [txTrail + 0.18, 9.85, 3, 2],  [txTrail + 0.80, 9.15, 2, 1],
+      [txTrail + 0.24, 8.32, 3, 2],  [txTrail + 0.75, 7.64, 2, 2],
+      [txTrail + 0.20, 6.45, 3, 2],  [txTrail + 0.72, 5.75, 2, 2],
+    ];
+    for (let i = 0; i < chips.length; i++) {
+      const [fx, fy, cw, ch2] = chips[i];
+      if (!inChunk(fx, fy)) continue;
+      const X = Math.round(fx * u), Y = Math.round(fy * u);
+      ctx.fillStyle = snow ? '#d4dce2' : '#c6bfb2';
+      ctx.fillRect(X, Y + q, cw * q, ch2 * q);
+      ctx.fillStyle = i % 2 === 0 ? '#f2eee4' : '#e4ded2';
+      ctx.fillRect(X, Y, cw * q, ch2 * q);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(X, Y, q, q);
+    }
+  }
+  ctx.restore();
+}
+
+// Walkable stepped grassy embankment along the north ridge edge (y=6 -> y=7): preserves the north-ridge
+// elevation cue (G04-P07) as two soft grassy turf terraces instead of a sheer stone cliff face, with clean
+// unobstructed openings at the x=1 Cold Spring spur, Gulpha Creek (x=22..23), and the Ridge Trailhead
+// (x=33 in Ch 1; x=33..37 / x=37 in Ch 2-6).
+export function isRidgeOpening(world, x) {
+  if (x < 0 || x >= W) return true;
+  if (x === 1) return true; // Cold Spring spur opening west of farmhouse
+  const v6 = world.g[6 * W + x];
+  if (v6 !== G.FOREST) return true; // creek, Ch 1 x=33 trail, Ch 2-6 x=33..37 trailhead
+  const v7 = world.g[7 * W + x];
+  if (v7 === G.PATH || v7 === G.DIRT || v7 === G.STREET) return true;
+  return false;
+}
+function ridgeEmbankment(ctx, world, tx0, ty0, size, u, P) {
+  if (ty0 > 8 || ty0 + size < 5) return;
+  const q = PX.on ? PX.S : Math.max(1, Math.round(u / 16));
+  const xStart = Math.max(0, (tx0 - 1) * u);
+  const xEnd = Math.min(W * u, (tx0 + size + 1) * u);
+  const snap = (v) => (PX.on ? Math.round(v / q) * q : Math.round(v));
+  const toeShade = shade(P.grass, -0.30);
+  const lowerTurf = mix(P.grass, P.forest, 0.42);
+  const lowerLip = shade(P.grass, 0.16);
+  const upperTurf = mix(P.forest, P.grass, 0.36);
+  const upperLip = shade(P.grass, 0.22);
+  const bladeDark = shade(P.grass, -0.40);
+  const bladeHi = shade(P.grass, 0.26);
+  ctx.save();
+  for (let px = snap(xStart); px < xEnd; px += q) {
+    const wx = (px + q * 0.5) / u;
+    const tx = Math.floor(wx);
+    if (isRidgeOpening(world, tx)) continue;
+    // Taper gently at the shoulders of trail/creek openings so entries read wide and inviting.
+    let taper = 1;
+    const fx = wx - tx;
+    if (isRidgeOpening(world, tx - 1) && fx < 0.35) taper = Math.min(taper, fx / 0.35);
+    if (isRidgeOpening(world, tx + 1) && fx > 0.65) taper = Math.min(taper, (1 - fx) / 0.35);
+    if (taper <= 0.15) continue;
+    const cy = snap((6.94 + (vnoise(wx * 0.55, 6.9, 3) - 0.5) * 0.26) * u);
+    const hScale = 0.45 + 0.55 * taper;
+    const toeH = Math.max(q, snap(u * 0.12 * hScale));
+    const lowH = Math.max(q, snap(u * 0.14 * hScale));
+    const upH = Math.max(q, snap(u * 0.13 * hScale));
+    const lipH = q;
+    // Soft grassy toe shadow (replaces sheer dark cliff shadow).
+    ctx.globalAlpha = 0.34 * taper;
+    ctx.fillStyle = toeShade;
+    ctx.fillRect(px, cy + lowH, q, toeH);
+    // Lower grassy terrace riser + sun-caught turf lip.
+    ctx.globalAlpha = 0.72 * taper;
+    ctx.fillStyle = lowerTurf;
+    ctx.fillRect(px, cy, q, lowH);
+    ctx.globalAlpha = 0.52 * taper;
+    ctx.fillStyle = lowerLip;
+    ctx.fillRect(px, cy, q, lipH);
+    // Upper grassy terrace riser + ridge shoulder lip.
+    ctx.globalAlpha = 0.62 * taper;
+    ctx.fillStyle = upperTurf;
+    ctx.fillRect(px, cy - upH, q, upH);
+    ctx.globalAlpha = 0.48 * taper;
+    ctx.fillStyle = upperLip;
+    ctx.fillRect(px, cy - upH - lipH, q, lipH);
+    // Subtle deterministic turf grass tufts along the terrace steps (no stone texture).
+    const h = ih(Math.round(px / q), 7, 19);
+    if (taper > 0.6 && h < 0.24) {
+      ctx.globalAlpha = 0.58 * taper;
+      ctx.fillStyle = h < 0.12 ? bladeDark : bladeHi;
+      ctx.fillRect(px, cy - (h < 0.12 ? 0 : upH) - q, q, 2 * q);
+    }
+  }
+  ctx.restore();
 }
 
 // Yellow centre lines and edge dashes on 1955 asphalt.
@@ -250,15 +370,73 @@ function centreLines(ctx, world, tx0, ty0, size, u) {
   ctx.restore();
 }
 
-// Worked field: alternating mown rows and a darker headland margin round the farm field (FIELD in world.js).
-function fieldRows(ctx, world, u, P) {
-  const F = { x0: 2, y0: 15, x1: 20, y1: 31 };
+// Ch 1 homestead clearing: subtle cleared-earth headland around FIELD so row 14 wild grass and row 15+
+// tillable ground read apart at a glance while preserving calm meadow Areas of Rest.
+function fieldClearing(ctx, u, P) {
+  const F = FIELD;
   ctx.save();
-  ctx.globalAlpha = 0.16; ctx.strokeStyle = shade(P.grass, -0.5); ctx.lineWidth = u * 0.5; ctx.lineJoin = 'round';
+  // Subtle cleared-earth perimeter headland framing FIELD.
+  ctx.globalAlpha = 0.26;
+  ctx.strokeStyle = shade(P.path, -0.22);
+  ctx.lineWidth = u * 0.34;
+  ctx.lineJoin = 'round';
+  ctx.strokeRect((F.x0 - 0.06) * u, (F.y0 - 0.06) * u, (F.x1 - F.x0 + 1.12) * u, (F.y1 - F.y0 + 1.12) * u);
+  // Crisp inner furrow-edge contrast line so the exact y=15 / x=2..20 boundary reads clearly.
+  ctx.globalAlpha = 0.22;
+  ctx.strokeStyle = shade(P.grass, -0.5);
+  ctx.lineWidth = Math.max(2, u * 0.08);
+  ctx.strokeRect(F.x0 * u, F.y0 * u, (F.x1 - F.x0 + 1) * u, (F.y1 - F.y0 + 1) * u);
+  // Gentle cleared-meadow interior lift (keeps FIELD calmer and subtly warmer than wild outer grass).
+  ctx.globalAlpha = 0.08;
+  ctx.fillStyle = shade(P.path, 0.2);
+  ctx.fillRect(F.x0 * u, F.y0 * u, (F.x1 - F.x0 + 1) * u, (F.y1 - F.y0 + 1) * u);
+  ctx.restore();
+}
+// Ch 1 non-blocking rustic wooden corner & perimeter stakes (baked into chunks; purely visual).
+function fieldStakes(ctx, u, snow) {
+  const F = FIELD;
+  const pts = [
+    // Four corners of FIELD
+    [F.x0 + 0.14, F.y0 + 0.14], [F.x1 + 0.86, F.y0 + 0.14],
+    [F.x0 + 0.14, F.y1 + 0.86], [F.x1 + 0.86, F.y1 + 0.86],
+    // Flanking the (4,14) garden-gate entry into FIELD
+    [3.92, F.y0 + 0.1], [5.08, F.y0 + 0.1],
+    // Mid-span perimeter stakes so long edges stay legible on phone viewports
+    [9.5, F.y0 + 0.12], [15.5, F.y0 + 0.12],
+    [9.5, F.y1 + 0.88], [15.5, F.y1 + 0.88],
+    [F.x0 + 0.14, 21.0], [F.x0 + 0.14, 26.5],
+    [F.x1 + 0.86, 21.0], [F.x1 + 0.86, 26.5],
+  ];
+  const q = PX.on ? PX.S : Math.max(1, Math.round(u / 16));
+  ctx.save();
+  for (const [tx, ty] of pts) {
+    const X = Math.round(tx * u), Y = Math.round(ty * u);
+    // Ground contact shadow
+    ctx.fillStyle = 'rgba(20,16,12,0.34)';
+    ctx.fillRect(X - 2 * q, Y, 5 * q, q);
+    // Dark outline
+    ctx.fillStyle = '#2e1e10';
+    ctx.fillRect(X - 2 * q, Y - 5 * q, 4 * q, 6 * q);
+    // Weathered wood post body + upper-left highlight
+    ctx.fillStyle = '#7a5430';
+    ctx.fillRect(X - q, Y - 4 * q, 2 * q, 4 * q);
+    ctx.fillStyle = '#b48654';
+    ctx.fillRect(X - q, Y - 4 * q, q, 3 * q);
+    // Pale twine/cap top (snow-dusted on snow days)
+    ctx.fillStyle = snow ? '#f4f8fc' : '#e6d4b0';
+    ctx.fillRect(X - q, Y - 4 * q, 2 * q, q);
+  }
+  ctx.restore();
+}
+// Worked field: alternating mown rows and a darker headland margin round the farm field (FIELD in world.js).
+function fieldRows(ctx, u, P) {
+  const F = FIELD;
+  ctx.save();
+  ctx.globalAlpha = 0.24; ctx.strokeStyle = shade(P.grass, -0.5); ctx.lineWidth = u * 0.5; ctx.lineJoin = 'round';
   ctx.strokeRect((F.x0 - 0.1) * u, (F.y0 - 0.1) * u, (F.x1 - F.x0 + 1.2) * u, (F.y1 - F.y0 + 1.2) * u);
   // Mown stripes: lighter and darker by the same amount, so the field reads as mown, not as a pale band.
   for (let y = F.y0; y <= F.y1; y++) {
-    ctx.globalAlpha = 0.07; ctx.fillStyle = y % 2 ? shade(P.grass, 0.5) : shade(P.grass, -0.5);
+    ctx.globalAlpha = 0.13; ctx.fillStyle = y % 2 ? shade(P.grass, 0.5) : shade(P.grass, -0.5);
     ctx.fillRect(F.x0 * u, y * u, (F.x1 - F.x0 + 1) * u, u);
   }
   ctx.restore();
@@ -387,6 +565,90 @@ function terraces(ctx, world, tx0, ty0, size, u) {
   }
 }
 
+// ---------- pixel style tufa (W3-S2-04, CD-WF2-03) ----------
+// Hard-edged rimstone steps and dithered mineral runs on the PX.S art-pixel grid, never anti-aliased arcs or smooth
+// ellipses. The marks are drawn opaque into one layer (overlaps replace, never stack) and the layer is laid over the
+// travertine at TUFA_PX_MAX_ALPHA, so no overlay pixel ever passes 35% alpha and the texture reads through.
+export const TUFA_PX_MAX_ALPHA = 0.35;
+const TUFA_PX = { lip: '#fffaeb', face: '#5a4628', rust: '#b06028', algae: '#288c78', algaeHi: '#4aa88c' };
+// A dithered block: S x S cells in a checkerboard, anchored to the world grid so neighbouring chunks agree.
+function pxDither(ctx, x0, y0, w, h, S, col, phase = 0) {
+  ctx.fillStyle = col;
+  const gx0 = Math.round(x0 / S), gy0 = Math.round(y0 / S), gw = Math.max(1, Math.round(w / S)), gh = Math.max(1, Math.round(h / S));
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) if (((gx0 + i + gy0 + j + phase) & 1) === 0) ctx.fillRect((gx0 + i) * S, (gy0 + j) * S, S, S);
+}
+function pxTerraces(ctx, world, tx0, ty0, size, u) {
+  const S = PX.S * Math.max(1, Math.round(u / 32)), snap = (v) => Math.round(v / S) * S;
+  for (let y = ty0 - 1; y < ty0 + size + 1; y++) for (let x = tx0 - 1; x < tx0 + size + 1; x++) {
+    if (x < 0 || y < 0 || x >= W || y >= H) continue;
+    const v = world.g[y * W + x];
+    if (v !== G.TUFA && v !== G.POOL) continue;
+    const n = (k) => noise(x, y, 300 + k);
+    const k = n(20) < 0.45 ? 1 : n(20) < 0.8 ? 2 : 0;
+    for (let r = 0; r < k; r++) {
+      // A rimstone dam: a pale lip one step tall over a shadowed face, its ends stepped up one cell (the curve of the pool edge).
+      const cx = snap((x + 0.1 + n(r) * 0.8) * u), cy = snap((y + 0.2 + r * 0.45 + n(r + 4) * 0.2) * u), hw = Math.max(2 * S, snap(u * (0.4 + n(r + 8) * 0.5)));
+      const seg = Math.max(S, snap(hw / 3));
+      for (const [x0, x1, dy] of [[cx - hw, cx - hw + seg, -S], [cx - hw + seg, cx + hw - seg, 0], [cx + hw - seg, cx + hw, -S]]) {
+        if (x1 <= x0) continue;
+        ctx.fillStyle = TUFA_PX.lip; ctx.fillRect(x0, cy + dy, x1 - x0, S);
+        ctx.fillStyle = TUFA_PX.face; ctx.fillRect(x0, cy + dy + S, x1 - x0, S);
+      }
+    }
+    if (n(12) < 0.45) pxDither(ctx, snap((x + n(13)) * u), snap((y + 0.1) * u), S, snap(u * (0.5 + n(14) * 0.5)), S, TUFA_PX.rust);
+    if (n(15) < 0.3) pxDither(ctx, snap((x + n(16) - 0.3) * u), snap((y + n(17) - 0.14) * u), snap(u * 0.6), snap(u * 0.28), S, TUFA_PX.algae);
+  }
+}
+// Thermophilic algae runs down from each hot pool as dithered blue-green steps that widen downhill, rust at the edges.
+function pxAlgae(ctx, world, u) {
+  const S = PX.S * Math.max(1, Math.round(u / 32)), snap = (v) => Math.round(v / S) * S;
+  for (const k of Object.keys(world.special)) {
+    if (world.special[k] === 'cold') continue;
+    const [x, y] = k.split(',').map(Number);
+    const len = 2 + noise(x, y, 600) * 1.6;
+    for (let i = 0; i < 6; i++) {
+      const t = i / 5, wob = (noise(x, y, 610 + i) - 0.5) * 0.5;
+      const ex = (x + 0.5 + wob * t * 1.4) * u, ey = (y + 0.9 + t * len) * u, rx = u * (0.32 + t * 0.4), ry = u * (0.22 + t * 0.12);
+      const x0 = snap(ex - rx), y0 = snap(ey - ry), w = snap(2 * rx), h = Math.max(S, snap(2 * ry));
+      ctx.fillStyle = TUFA_PX.rust; ctx.fillRect(x0 - S, y0, S, h); ctx.fillRect(x0 + w, y0, S, h);
+      pxDither(ctx, x0, y0, w, h, S, t < 0.5 ? TUFA_PX.algae : TUFA_PX.algaeHi, i & 1);
+    }
+  }
+}
+// The pixel tufa overlays (terraces + algae) for one chunk, composited at TUFA_PX_MAX_ALPHA (also a test hook).
+let tufaLayer = null;
+export function drawTufaPx(ctx, world, tx0, ty0, size, u) {
+  const cw = ctx.canvas.width, chh = ctx.canvas.height;
+  if (!tufaLayer || tufaLayer.width !== cw || tufaLayer.height !== chh) { tufaLayer = document.createElement('canvas'); tufaLayer.width = cw; tufaLayer.height = chh; }
+  const g = tufaLayer.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cw, chh); g.setTransform(ctx.getTransform());
+  pxTerraces(g, world, tx0, ty0, size, u); pxAlgae(g, world, u);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = TUFA_PX_MAX_ALPHA; ctx.drawImage(tufaLayer, 0, 0); ctx.restore();
+}
+// Pixel style open spring (Ch 1-2, and the 1886-on display spring when its prop art is missing): an irregular
+// travertine rim with an ink edge and a mineral-stained lip, then three hard steps of turquoise down to the vent.
+// Whole art pixels, opaque, no gradients (replaces the double-drawn smooth radial "fried egg").
+export const POOL_PX = { ink: '#5a4a30', rim: '#efe4c8', rimDk: '#d2c29a', stain: '#b08850', shallow: '#8cd7be', mid: '#3caaa0', vent: '#1a6a78', glint: '#ffffff' };
+function pxPool(ctx, x, y, u) {
+  const q = Math.max(1, Math.round(u / 32)), X = x * u, Y = y * u;
+  const jit = (row, k) => { const v = noise(x, y, 700 + k * 40 + row); return v < 0.25 ? -1 : v > 0.75 ? 1 : 0; };
+  const layer = (rx, ry, col, colLow, k, dy = 0) => {
+    for (let r = -ry; r < ry; r++) {
+      const fy = (r + 0.5) / ry, half = Math.round(rx * Math.sqrt(Math.max(0, 1 - fy * fy))) + (k >= 0 ? jit(r, k) : 0);
+      if (half <= 0) continue;
+      ctx.fillStyle = colLow && r >= 0 ? colLow : col;
+      ctx.fillRect(X + (16 - half) * q, Y + (17 + dy + r) * q, half * 2 * q, q);
+    }
+  };
+  layer(16, 13, POOL_PX.ink, null, 0);
+  layer(15, 12, POOL_PX.rim, POOL_PX.rimDk, 0);
+  layer(12, 9, POOL_PX.stain, null, 1);
+  layer(11, 8, POOL_PX.shallow, null, 1);
+  layer(8, 6, POOL_PX.mid, null, -1, 1);
+  layer(4, 3, POOL_PX.vent, null, -1, 1);
+  ctx.fillStyle = POOL_PX.glint; ctx.fillRect(X + 9 * q, Y + 13 * q, 3 * q, q); ctx.fillRect(X + 12 * q, Y + 12 * q, q, q);
+}
+
 // Hot-spring pools on the tufa: a cream rim, turquoise water deepening to the centre, a glint.
 // From 1886 the springs were piped and covered; one stays open as a display spring (game choice of which).
 export function drawPool(ctx, x, y, u, ch = 1, kind = 'soak', at = null) {
@@ -421,6 +683,7 @@ export function drawPool(ctx, x, y, u, ch = 1, kind = 'soak', at = null) {
     return;
   }
   // An open pool: an irregular travertine rim, clear water over green-blue algae, deepening to the vent.
+  if (PX.on) { pxPool(ctx, x, y, u); return; }
   const rim = (r, k) => { ctx.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * Math.PI * 2, rr = r * (0.86 + noise(x, y, 700 + i + k) * 0.28); ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.82 + u * 0.03); } ctx.closePath(); };
   ctx.fillStyle = '#efe4c8'; rim(u * 0.58, 0); ctx.fill();
   ctx.fillStyle = 'rgba(150,110,60,0.35)'; rim(u * 0.5, 0); ctx.fill();

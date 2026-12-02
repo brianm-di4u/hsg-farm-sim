@@ -17,6 +17,7 @@ const repo = path.resolve(game);
 const facts = JSON.parse(fs.readFileSync(path.join(game, 'data/facts.json'), 'utf8')).facts;
 const bank = JSON.parse(fs.readFileSync(path.join(repo, 'shared/data/trivia-questions.json'), 'utf8')).questions;
 const D = await import(pathToFileURL(path.join(game, 'src/js/sim/data.js')).href);
+const W = await import(pathToFileURL(path.join(game, 'src/js/sim/world.js')).href);
 
 const norm = (s) => String(s).toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
 const byId = new Map(facts.map((f) => [f.id, f]));
@@ -25,6 +26,12 @@ const fail = (msg) => { bad++; console.log('FAIL ' + msg); };
 
 for (const f of facts) {
   if (!f.text || !f.source || !f.sourceUrl) fail(`${f.id}: missing text/source/url`);
+  if (typeof f.year !== 'number' || !Number.isFinite(f.year)) fail(`${f.id}: missing numeric year`);
+  else {
+    const yrs = (f.text.match(/\b(1[5-9]\d\d|20[0-2]\d)\b/g) || []).map(Number);
+    for (const y of yrs) if (f.year < y) fail(`${f.id}: year ${f.year} < mentioned year ${y}`);
+  }
+  if (f.id === 'f-superior' && /\b2012\b/.test(f.text)) fail(`${f.id}: CD-WF0-06 violation (Superior Brewery opened 2013, not 2012)`);
   if (f.bank) {
     const q = bank.find((x) => x.id === f.bank);
     if (!q) { fail(`${f.id}: ${f.bank} not in audited bank`); continue; }
@@ -51,6 +58,10 @@ for (const ch of D.CHAPTERS.slice(1)) {
   const attached = [...ch.introFacts, ...ch.closing];
   attached.forEach((id) => need(id, `chapter ${ch.n}`));
   ch.intro.forEach((t) => texts.push({ where: `chapter ${ch.n} intro`, t, facts: ch.introFacts, year: ch.year }));
+  // W2-S4-04: the intro card's spatial invitation, the farm gate's era notice and the Day-1 arrival toast
+  texts.push({ where: `chapter ${ch.n} invite`, t: ch.invite, facts: [], year: ch.year });
+  texts.push({ where: `chapter ${ch.n} era notice`, t: D.ERA_NOTICE[ch.n], facts: [], year: ch.year });
+  texts.push({ where: `chapter ${ch.n} arrival`, t: D.arrivalLine(ch.n), facts: [], year: ch.year });
 }
 for (const [id, p] of Object.entries(D.PEOPLE)) {
   for (const l of p.lines) {
@@ -65,6 +76,40 @@ for (const q of D.QUESTS) {
 }
 D.SPRING_FACTS.forEach((x) => need(x, 'spring sign'));
 if (D.LEAF_FACT) need(D.LEAF_FACT, 'oak leaf');
+
+// Chronology Gate (CD-WF2-07 / W2-S5-02): every named Class B building and every live in-world plaque/spring sign
+// must cite audited facts with fact.year <= CHAPTERS[ch].year.
+const checkChrono = (ch, where, factIds) => {
+  const cap = D.CHAPTERS[ch].year;
+  for (const id of factIds) {
+    need(id, where);
+    const f = byId.get(id);
+    if (f && f.year > cap) fail(`${where}: anachronism — ${id} (year ${f.year}) > Ch ${ch} (${cap})`);
+  }
+};
+for (let ch = 1; ch <= 6; ch++) {
+  checkChrono(ch, `ch ${ch} spring sign`, D.springFactsFor(ch));
+  const world = W.buildWorld(1, ch);
+  for (const b of world.buildings) {
+    if (!b.label) continue;
+    const isActive = b.place === 'store' || b.place === 'tradeCamp' || (b.place === 'mill' && ch === 2);
+    if (isActive) continue;
+    const pl = D.buildingPlaque(ch, b.id);
+    if (!pl) { fail(`ch ${ch} building ${b.id} (${b.label}): missing audited plaque in BUILDING_PLAQUES`); continue; }
+    if (!pl.facts || !pl.facts.length) fail(`ch ${ch} building ${b.id}: plaque has no facts`);
+    checkChrono(ch, `ch ${ch} plaque ${b.id}`, pl.facts || []);
+    texts.push({ where: `ch ${ch} plaque ${b.id}`, t: `${pl.title} ${pl.note || ''}`, facts: pl.facts || [], year: D.CHAPTERS[ch].year });
+    if (b.id === 'brewery' && /\b2012\b/.test(pl.note || '')) fail(`ch ${ch} plaque ${b.id}: CD-WF0-06 violation (2012)`);
+  }
+  if (D.NOOK_PLAQUES) {
+    for (const [nk, np] of Object.entries(D.NOOK_PLAQUES)) {
+      const rec = typeof np === 'function' ? np(ch) : np;
+      if (!rec) continue;
+      checkChrono(ch, `ch ${ch} nook ${nk}`, rec.facts || []);
+      texts.push({ where: `ch ${ch} nook ${nk}`, t: `${rec.title} ${rec.note || ''}`, facts: rec.facts || [], year: D.CHAPTERS[ch].year });
+    }
+  }
+}
 
 for (const x of texts) {
   const years = x.t.match(/\b(1[5-9]\d\d|20[0-2]\d)\b/g) || [];

@@ -32,6 +32,9 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
+      # tools/pack-chars-px.py (checked by W3-S1-13) imports numpy and Pillow; the runner's Python has neither.
+      - name: Install the Python packages the repo's tools import
+        run: python -m pip install --disable-pip-version-check numpy pillow
       - name: Test
         run: npm test -- --no-gallery --milestone ci
       - name: Upload screenshots and report
