@@ -38,6 +38,8 @@ export const tests = [
       let c = await t.page.evaluate(() => { const e = document.querySelector('.m-chip'); return e && { text: e.textContent, anim: getComputedStyle(e).animationName, dur: getComputedStyle(e).animationDuration, timing: getComputedStyle(e).animationTimingFunction, hidden: e.getAttribute('aria-hidden') }; });
       t.expect(c && c.text === '+$25' && c.anim === 'm-rise' && c.dur === '0.65s' && /steps\(5/.test(c.timing) && c.hidden === 'true', `a +$25 chip rises in 2 px steps over 650 ms at Ch 3 (${JSON.stringify(c)})`);
       await t.waitIdle();
+      // The roll runs on wall-clock frames, so on a slow runner it can still be going after idle: wait for it to land.
+      await t.page.waitForFunction(() => window.__mLog.length > 1 && window.__mLog[window.__mLog.length - 1] === '$125', null, { timeout: 5000 }).catch(() => {});
       const log = await t.page.evaluate(() => window.__mLog);
       t.equal(await t.page.textContent('#h-money'), '$125', 'the balance settles on the new value');
       t.expect(log[0] === '$125' && log[log.length - 1] === '$125' && log.some((x) => x !== '$125') && log.every((x) => /^\$1[0-2]\d$/.test(x)), `the balance shows its final value first, then rolls up through whole dollars to it (${log.join(' ')})`);
