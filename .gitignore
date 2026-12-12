@@ -7,6 +7,8 @@ shared/test-harness/smoke/screenshots/
 .DS_Store
 Thumbs.db
 art-src/**/*.png
+# Pack-time strip parents (W3-S5-04-R2, Owner Decision 153): committed, never shipped; pack-px.py STRIPS reads them here
+!art-src/px-parents/*.png
 
 # User reference photos (third-party product images; style reference only, not for the repo)
 /Sample Images/

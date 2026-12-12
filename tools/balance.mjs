@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Runs the real economy and growth sim (src/js/sim/*) in Node with scripted players and reports
-// income per day, days to reach each era, and energy pressure against the PRD §9 target bands.
+// income per day, days to reach each era, and energy pressure against the PRD §9 target bands, and (Owner Decision 166)
+// the purse each story arrival brings and how long a Chapter Select replay of each chapter takes.
 //   node tools/balance.mjs [seeds=6]
 // The bots act through the same rule functions the game uses (till, plant, water, harvest, chop,
 // mine, cast/reel, buy, craft, talk, give, sleep). Walking is modelled as a time cost per action.
@@ -27,15 +28,47 @@ function sel(gm, id) {
 const k = sim.key;
 const spend = (gm, m) => { gm.S.time = Math.min(D.DAY_END - 1, gm.S.time + m); };
 const late = (gm) => gm.S.time >= DAY_LIMIT;
+// W6-S3-06: a talk takes nothing; the player hands a finished order over with its button. The bot presses it for
+// every order it can finish, then talks, the order the game used to do both in (same rewards, same friendship).
+function talkAndHandIn(gm, id) {
+  const S = gm.S;
+  for (const q of D.QUESTS) if (q.ch === S.ch && q.giver === id && (q.type === 'deliver' || q.type === 'variety') && !S.quests[q.id].done) sim.deliverQuest(gm, id, q.id);
+  return sim.talk(gm, id);
+}
 
-// Profit per tile-day for a crop in a chapter, over a 14-day window with replanting.
-export function cropRate(id, ch) {
+// Consecutive in-season days starting on Day 1 of `startSeason` (7, 14, 21, or 28).
+export function consecutiveWindow(seasons, startSeason) {
+  let w = D.DAYS_PER_SEASON;
+  let idx = D.SEASONS.indexOf(startSeason);
+  while (w < D.YEAR_DAYS) {
+    idx = (idx + 1) % D.SEASONS.length;
+    if (!seasons.includes(D.SEASONS[idx])) break;
+    w += D.DAYS_PER_SEASON;
+  }
+  return w;
+}
+export function cropWindow(id) {
+  const c = D.CROPS[id];
+  return Math.max(...c.seasons.map((s) => consecutiveWindow(c.seasons, s)));
+}
+// Day-1 net profit for a crop planted on Day 1 of `startSeason` over its consecutive in-season window.
+// A crop watered every day harvests up to `w - 1` nights before the season-change wilt at day `w`.
+export function cropWindowProfit(id, ch, w) {
   const c = D.CROPS[id];
   const sell = D.sellPrice(id, ch), seed = D.seedPrice(id, ch);
-  let days = 0, money = -seed, n = 0;
-  if (c.regrow) { days = c.days; n = 1; while (days + c.regrow <= 14) { days += c.regrow; n++; } money += n * sell; }
-  else { n = Math.floor(14 / c.days); money = n * (sell - seed); days = n * c.days; }
-  return money / 14;
+  const maxGrow = w >= D.YEAR_DAYS ? w : w - 1;
+  if (c.regrow) {
+    if (c.days > maxGrow) return -seed;
+    const n = 1 + Math.floor((maxGrow - c.days) / c.regrow);
+    return n * sell - seed;
+  }
+  const n = Math.floor(maxGrow / c.days);
+  return n > 0 ? n * (sell - seed) : -seed;
+}
+// Profit per tile-day for a crop in a chapter, over its true consecutive in-season window (7, 14, or 21 days).
+export function cropRate(id, ch) {
+  const w = cropWindow(id);
+  return cropWindowProfit(id, ch, w) / w;
 }
 function bestCrop(gm, need) {
   const S = gm.S, sea = sim.season(S), left = D.DAYS_PER_SEASON - (S.day % D.DAYS_PER_SEASON);
@@ -85,6 +118,9 @@ function waterAll(gm, stats) {
   if (S.weather === 'rain' || S.weather === 'snow') return;
   sel(gm, 'jug');
   const cap = D.JUG_CAP[D.CHAPTERS[S.ch].tier];
+  // Owner Decision 151: the Brass-spout jug (bought in Ch 3-4, kept through Ch 5-6) waters the target and the next
+  // tile ahead. Field rows are planted left to right, so the bot faces right and one press wets two neighbours.
+  if (S.flags && S.flags.brassJug) S.player.face = 'right';
   for (const key of Object.keys(S.crops)) {
     if (S.crops[key].dead || S.soil[key] === 2 || late(gm)) continue;
     if (S.jug <= 0) { S.jug = cap; spend(gm, 8); }
@@ -118,7 +154,7 @@ function plant(gm, want, stats, needList) {
     const needed = plan.length > 0;
     const crop = needed ? plan.shift() : filler;
     if (!crop) break;
-    if (!sim.count(S, 'seed:' + crop)) { if ((!needed && S.money - D.seedPrice(crop, S.ch) < (stats.reserve || 0)) || !sim.buy(gm, 'seed:' + crop, 1)) break; }
+    if (!sim.count(S, 'seed:' + crop)) { if ((!needed && S.money - sim.shopPrice(S, D.seedPrice(crop, S.ch)) < (stats.reserve || 0)) || !sim.buy(gm, 'seed:' + crop, 1)) break; }
     sel(gm, 'seed:' + crop);
     if (sim.useItemAt(gm, x, y).done) { planted++; stats.planted++; }
     if (S.soil[kk] === 1 && S.weather !== 'rain') { sel(gm, 'jug'); if (S.jug <= 0) S.jug = 12; const e = S.energy; sim.useItemAt(gm, x, y); stats.water += e - S.energy; }
@@ -172,7 +208,17 @@ function playDay(gm, strat, stats) {
     if (isFinite(cheapest) && S.money < cheapest && !hasSeeds && !Object.keys(S.crops).length) stats.broke++; }
   harvestAll(gm);
   stats.reserve = 0;
-  for (const q of D.QUESTS) if (q.ch === S.ch && !S.quests[q.id].done && strat === 'steady') { if (q.type === 'buyhouse') stats.reserve = Math.max(stats.reserve, 850); if (q.type === 'donate') stats.reserve = Math.max(stats.reserve, Math.min(800, q.n - S.cstats.donated)); }
+  for (const q of D.QUESTS) if (q.ch === S.ch && !S.quests[q.id].done && strat === 'steady') { if (q.type === 'buyhouse') stats.reserve = Math.max(stats.reserve, sim.shopPrice(S, 800) + 50); if (q.type === 'donate') stats.reserve = Math.max(stats.reserve, Math.min(800, sim.goalN(S, q) - S.cstats.donated)); }
+  // Owner Decision 151: the 10% heart-favour discount reaches every shop price (sim.shopPrice) once a shop-favour
+  // neighbour is at 3 hearts; count the days it is in force.
+  if (sim.shopDiscount(S) > 0) stats.discDays[S.ch] = (stats.discDays[S.ch] || 0) + 1;
+  stats.days[S.ch] = (stats.days[S.ch] || 0) + 1;
+  // Owner Decision 151: a farming player buys the Brass-spout jug in Ch 3-4 once it leaves a seed float; it keeps
+  // working in Ch 5-6 (S.flags.brassJug survives the era turn).
+  if (strat !== 'forage' && !(S.flags && S.flags.brassJug)) {
+    const e = sim.shopList(S).find((x) => x.id === 'brassjug');
+    if (e && S.money >= e.price + Math.max(stats.reserve, 300) && sim.buy(gm, 'brassjug', 1)) stats.brassCh = S.ch;
+  }
   // Animals.
   const animal = D.CHAPTERS[S.ch].animal;
   if (animal && strat !== 'forage') {
@@ -187,10 +233,10 @@ function playDay(gm, strat, stats) {
   // Talk to everyone for friendship goals (and gift something they like).
   if (strat === 'steady') {
     for (const id of Object.keys(S.npcs)) {
-      sim.talk(gm, id); spend(gm, MIN.talk);
-      const g = D.PEOPLE[id].gifts.love.concat(D.PEOPLE[id].gifts.like).find((x) => !x.startsWith('kind:') && sim.count(S, x) && !need[x] && !((need.variety || need['kind:crop']) && D.CROPS[x]));
+      talkAndHandIn(gm, id); spend(gm, MIN.talk);
+      const g = D.PEOPLE[id].gifts.love.concat(D.PEOPLE[id].gifts.like).find((x) => !x.startsWith('kind:') && sim.count(S, x) && !need[x] && !((need.variety || need['kind:produce']) && D.CROPS[x]));
       if (g) sim.give(gm, id, g);
-      else if (!need.variety && !need['kind:crop']) { const anyCrop = S.inv.find((it) => it && D.ITEMS[it.id].kind === 'crop' && !need[it.id] && sim.giftReaction(id, it.id) !== 'dislike'); if (anyCrop) sim.give(gm, id, anyCrop.id); }
+      else if (!need.variety && !need['kind:produce']) { const anyCrop = S.inv.find((it) => it && D.ITEMS[it.id].kind === 'crop' && !need[it.id] && sim.giftReaction(id, it.id) !== 'dislike'); if (anyCrop) sim.give(gm, id, anyCrop.id); }
     }
     spend(gm, MIN.town);
   }
@@ -230,23 +276,44 @@ function playDay(gm, strat, stats) {
       if (q.type === 'craft' || q.type === 'place') { if (!sim.count(S, q.item) && sim.canCraft(S, q.item)) sim.craft(gm, q.item); if (q.type === 'place' && sim.count(S, q.item)) { const spot = q.item === 'stand' ? [19, 14] : [20, 10]; S.player.x = spot[0] + 0.5; S.player.y = spot[1] + 1.9; sel(gm, q.item); sim.useItemAt(gm, spot[0], spot[1]); } }
       if (q.type === 'deliver' && q.items.shingles) while (sim.count(S, 'shingles') < q.items.shingles && sim.canCraft(S, 'shingles')) sim.craft(gm, 'shingles');
       if (q.type === 'deliver' && q.items.tub && !sim.count(S, 'tub') && sim.canCraft(S, 'tub')) sim.craft(gm, 'tub');
-      if (q.type === 'buyhouse') { if (S.money > 820 && sim.count(S, 'stone') >= 20) sim.buy(gm, 'brickhouse', 1); }
-      if (q.type === 'donate' && S.money > 900) sim.donate(gm, Math.min(q.n - S.cstats.donated, S.money - 700));
+      if (q.type === 'buyhouse') { if (S.money > sim.shopPrice(S, 800) + 20 && sim.count(S, 'stone') >= 20) sim.buy(gm, 'brickhouse', 1); }
+      if (q.type === 'donate' && S.money > 900) sim.donate(gm, Math.min(sim.goalN(S, q) - S.cstats.donated, S.money - 700));
       if (q.type === 'visit') { S.cstats.visited[q.place] = true; sim.checkQuests(gm); }
-      if ((q.type === 'deliver' || q.type === 'variety') && sim.canDeliver(S, q)) { const t = S.time; if (q.at && S.time < q.at) S.time = q.at; sim.talk(gm, q.giver); S.time = Math.max(t, S.time); }
+      if ((q.type === 'deliver' || q.type === 'variety') && sim.canDeliver(S, q)) { const t = S.time; if (q.at && S.time < q.at) S.time = q.at; talkAndHandIn(gm, q.giver); S.time = Math.max(t, S.time); }
     }
   }
   if (strat !== 'forage' && strat !== 'crops' && S.energy > 30) fish(gm, 3, stats, 'creek');
   // Ship everything the goals don't need.
+  const keepOf = (it) => {
+    const def = D.ITEMS[it.id];
+    let keep = need[it.id] || 0;
+    if (def.kind === 'fish' && need['kind:fish']) keep = Math.max(keep, need['kind:fish']);
+    if (def.kind === 'crop' && (need['kind:produce'] || need.variety)) keep = Math.max(keep, need['kind:produce'] ? 20 : 1);
+    return keep;
+  };
+  // Owner Decision 151: with the Ch 5 roadside stand placed, the spare stacks worth the most go on its 3 slots and
+  // sell overnight at +25% (sim.STAND_MARKUP); the rest goes in the bin.
+  if (Object.values(S.objs).some((o) => o.t === 'stand')) {
+    const cand = [];
+    for (let i = 0; i < S.inv.length; i++) {
+      const it = S.inv[i];
+      if (!it || it.id === 'whetstone' || it.id === 'tub' || !sim.canStockStand(S, it.id)) continue;
+      const n = it.n - keepOf(it);
+      if (n > 0) cand.push([i, n, sim.standPrice(it.id, S.ch) * n]);
+    }
+    cand.sort((a, b) => b[2] - a[2]);
+    for (const [i, n] of cand) {
+      const before = (S.standStock || []).length, id = S.inv[i] && S.inv[i].id;
+      if (!id || (before >= sim.STAND_SLOTS && !S.standStock.some((e) => e.id === id))) continue;
+      if (sim.toStand(gm, i, n)) stats.standItems += n;
+    }
+  }
   for (let i = 0; i < S.inv.length; i++) {
     const it = S.inv[i]; if (!it) continue;
     const def = D.ITEMS[it.id];
     if (!['crop', 'fish', 'forage', 'product', 'craft'].includes(def.kind)) continue;
-    let keep = need[it.id] || 0;
-    if (def.kind === 'fish' && need['kind:fish']) keep = Math.max(keep, need['kind:fish']);
-    if (def.kind === 'crop' && (need['kind:crop'] || need.variety)) keep = Math.max(keep, need['kind:crop'] ? 20 : 1);
     if (it.id === 'whetstone' || it.id === 'tub') continue;
-    const n = it.n - keep;
+    const n = it.n - keepOf(it);
     if (n > 0) sim.toBin(gm, i, n);
   }
   if (S.weather !== 'rain' && S.weather !== 'snow') stats.energyUsed.push((e0 - S.energy) / S.maxEnergy);
@@ -258,8 +325,8 @@ function playDay(gm, strat, stats) {
 
 function run(seed, strat, maxDays = 260) {
   const gm = sim.newGame({ seed });
-  const res = { seed, strat, chapterDays: [], income: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] }, broke: 0, energy: [], finished: false };
-  const stats = { water: 0, till: 0, planted: 0, fish: 0, spent: 0, broke: 0, energyUsed: [] };
+  const res = { seed, strat, chapterDays: [], income: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] }, broke: 0, energy: [], finished: false, arrive: {} };
+  const stats = { water: 0, till: 0, planted: 0, fish: 0, spent: 0, broke: 0, energyUsed: [], standItems: 0, brassCh: null, discDays: {}, days: {} };
   let dayInCh = 0;
   for (let d = 0; d < maxDays; d++) {
     const ch = gm.S.ch;
@@ -271,6 +338,7 @@ function run(seed, strat, maxDays = 260) {
       res.chapterDays.push(dayInCh); dayInCh = 0;
       const r = sim.turnEra(gm); gm.events.length = 0;
       if (!r || r.to == null) { res.finished = true; break; }
+      res.arrive[r.to] = gm.S.money; // the purse a story arrival brings (family gift and livestock settlement included)
     } else if (strat !== 'steady' && dayInCh >= 21 && ch < 6) { res.chapterDays.push(dayInCh); dayInCh = 0; sim.QUESTS; for (const q of sim.goalsFor(ch)) gm.S.quests[q.id].done = true; sim.turnEra(gm); gm.events.length = 0; }
     else if (strat !== 'steady' && dayInCh >= 21 && ch === 6) break;
   }
@@ -281,20 +349,45 @@ function run(seed, strat, maxDays = 260) {
   return res;
 }
 
+// Owner Decision 166 (W4-B29): a Chapter Select replay of `ch` played the steady way from `money`: the days until every
+// goal of that one chapter is done, counted like a story chapter's.
+function replay(seed, ch, money, maxDays = 300) {
+  const gm = sim.newGame({ seed, era: ch, money });
+  const stats = { water: 0, till: 0, planted: 0, fish: 0, spent: 0, broke: 0, energyUsed: [], standItems: 0, brassCh: null, discDays: {}, days: {} };
+  for (let d = 1; d <= maxDays; d++) { playDay(gm, 'steady', stats); if (sim.goalsDone(gm.S)) return d; }
+  return maxDays;
+}
+
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString('en-US');
 const band = (v, lo, hi) => (v >= lo && v <= hi ? 'ok' : 'OUT');
 
 console.log(`Valley of Vapors balance · ${SEEDS} seeds per strategy\n`);
-// Crop table.
-console.log('Crop profit per tile-day (14-day window, replanting), by chapter');
+// Crop table (true consecutive in-season window: 7d 1-season, 14d 2-season, 21d 3-season).
+console.log('Crop profit per tile-day (true consecutive in-season window), by chapter');
 let worstRatio = 0;
+const negativeRoi = [];
 for (let ch = 1; ch <= 6; ch++) {
-  const rates = Object.keys(D.CROPS).filter((id) => D.CROPS[id].ch.includes(ch)).map((id) => [id, cropRate(id, ch)]).sort((a, b) => b[1] - a[1]);
+  const ids = Object.keys(D.CROPS).filter((id) => D.CROPS[id].ch.includes(ch));
+  for (let si = 0; si < D.SEASONS.length; si++) {
+    const sea = D.SEASONS[si];
+    const shopSeeds = sim.shopList({ ch, day: si * D.DAYS_PER_SEASON, houseStyle: null }).filter((e) => e.id.startsWith('seed:'));
+    for (const e of shopSeeds) {
+      const id = e.id.slice(5);
+      const w = consecutiveWindow(D.CROPS[id].seasons, sea);
+      const net = cropWindowProfit(id, ch, w);
+      if (net <= 0) negativeRoi.push(`ch${ch} ${id} (${sea}, ${w}d): $${net}`);
+    }
+  }
+  const rates = ids.map((id) => [id, cropRate(id, ch), cropWindow(id)]).sort((a, b) => b[1] - a[1]);
   const med = rates.map((r) => r[1]).sort((a, b) => a - b)[Math.floor(rates.length / 2)];
   const ratio = rates[0][1] / med;
   worstRatio = Math.max(worstRatio, ratio);
-  console.log(`  ch${ch}: ${rates.map(([id, r]) => `${id} ${fmt(r)}`).join(', ')}  · best/median ${fmt(ratio)} ${band(ratio, 0, 1.8)}`);
+  console.log(`  ch${ch}: ${rates.map(([id, r, w]) => `${id} ${fmt(r)} (${w}d)`).join(', ')}  · best/median ${fmt(ratio)} ${band(ratio, 0, 1.8)}`);
+}
+if (negativeRoi.length) {
+  console.error('\nNEGATIVE/ZERO DAY-1 ROI SEEDS DETECTED:\n  ' + negativeRoi.join('\n  '));
+  process.exitCode = 1;
 }
 const results = {};
 for (const strat of ['steady', 'crops', 'forage']) {
@@ -322,6 +415,9 @@ const forageRatio = mean([1, 2, 3, 4, 5, 6].map((ch) => chMean(results.forage, c
 console.log('\nIncome/day by chapter, steady / crops-only / forage+fish: ' + [1, 2, 3, 4, 5, 6].map((ch) => `$${Math.round(chMean(st, ch))}/${Math.round(chMean(results.crops, ch))}/${Math.round(chMean(results.forage, ch))}`).join(' · '));
 console.log('Forage+fish ÷ crops-only by chapter: ' + [1, 2, 3, 4, 5, 6].map((ch) => (chMean(results.forage, ch) / chMean(results.crops, ch) * 100).toFixed(0) + '%').join(' · '));
 console.log(`  all six chapters: ${fmt(mean(totals))} days (finished ${finished}/${SEEDS})`);
+// Owner Decision 151 levers, as the steady player meets them.
+console.log(`  levers (steady): Brass-spout jug bought in ch ${st.map((r) => r.stats.brassCh ?? '-').join(', ')} · Ch 5 stand items sold at +25% per seed ${st.map((r) => r.stats.standItems).join(', ')}`);
+console.log('  10% heart-favour discount in force, share of steady days by chapter: ' + [1, 2, 3, 4, 5, 6].map((ch) => { const d = st.reduce((a, r) => a + (r.stats.days[ch] || 0), 0), on = st.reduce((a, r) => a + (r.stats.discDays[ch] || 0), 0); return `ch${ch} ${d ? Math.round(on / d * 100) : 0}%`; }).join(' · '));
 console.log('\nBy strategy (mean income per day across chapters)');
 console.log(`  steady $${fmt(steadyAll)} · crops-only $${fmt(cropsInc)} · forage-and-fish $${fmt(forageInc)}`);
 console.log('\nTargets (PRD §9)');
@@ -334,7 +430,43 @@ const rows = [
   ['Forage+fish income ÷ crops-only', forageRatio * 100, 35, 80, '%'],
   ['Days unable to afford seeds', broke, 0, 0, ''],
 ];
-for (const [name, v, lo, hi, unit] of rows) console.log(`  ${name.padEnd(36)} ${unit === '$' ? '$' : ''}${fmt(v)}${unit === '%' ? '%' : ''}  (target ${lo}–${hi})  ${band(v, lo, hi)}`);
+const gateFailures = [];
+if (negativeRoi.length) gateFailures.push(`negative/zero Day-1 ROI seeds (${negativeRoi.length})`);
+if (finished < SEEDS) gateFailures.push(`only ${finished}/${SEEDS} seeds finished all six chapters`);
+for (let ch = 1; ch <= 6; ch++) {
+  const days = mean(st.map((r) => r.chapterDays[ch - 1] ?? NaN));
+  if (!(days >= 12 && days <= 28)) gateFailures.push(`ch${ch} mean days ${fmt(days)} outside 12–28`);
+}
+for (const [name, v, lo, hi, unit] of rows) {
+  const ok = v >= lo && v <= hi;
+  if (!ok) gateFailures.push(`${name}: ${unit === '$' ? '$' : ''}${fmt(v)}${unit === '%' ? '%' : ''} outside ${lo}–${hi}`);
+  console.log(`  ${name.padEnd(36)} ${unit === '$' ? '$' : ''}${fmt(v)}${unit === '%' ? '%' : ''}  (target ${lo}–${hi})  ${ok ? 'ok' : 'OUT'}`);
+}
 for (let ch = 1; ch <= 6; ch++) { const d = st.map((r) => r.chapterDays[ch - 1]); console.log(`  ch${ch} days per seed: ${d.join(', ')}`); }
+// Owner Decision 166: Chapter Select replays start with a story arrival's purse (data.js REPLAY_PURSE). The steady
+// player replays each chapter on the same seeds from the old starter purse and from the replay purse.
+console.log('\nChapter Select replays (Owner Decision 166), steady, same seeds');
+const arrive = {};
+for (let ch = 2; ch <= 6; ch++) arrive[ch] = mean(st.map((r) => r.arrive[ch]));
+console.log('  story arrival purse (mean): ' + [2, 3, 4, 5, 6].map((ch) => `ch${ch} $${fmt(arrive[ch])}`).join(' · '));
+console.log('  replay purse (data.js):     ' + [1, 2, 3, 4, 5, 6].map((ch) => `ch${ch} $${fmt(sim.replayPurse(ch))}`).join(' · '));
+for (let ch = 1; ch <= 6; ch++) {
+  const before = [], after = [];
+  for (let s = 1; s <= SEEDS; s++) { before.push(replay(1000 + s * 17, ch, D.CHAPTERS[ch].startMoney)); after.push(replay(1000 + s * 17, ch, sim.replayPurse(ch))); }
+  const story = mean(st.map((r) => r.chapterDays[ch - 1] ?? NaN));
+  console.log(`  ch${ch} replay days: starter purse $${fmt(D.CHAPTERS[ch].startMoney)} ${fmt(mean(before))} (${before.join(', ')}) -> replay purse ${fmt(mean(after))} (${after.join(', ')}) · story ${fmt(story)} ${band(mean(after), 12, 28)}`);
+  if (!(mean(after) >= 12 && mean(after) <= 28)) gateFailures.push(`ch${ch} replay mean days ${fmt(mean(after))} outside 12–28`);
+  const want = ch === 1 ? D.CHAPTERS[1].startMoney : arrive[ch];
+  if (!(Math.abs(sim.replayPurse(ch) - want) <= want * 0.1)) gateFailures.push(`ch${ch} replay purse $${fmt(sim.replayPurse(ch))} is more than 10% from the story arrival $${fmt(want)}`);
+}
 for (const r of st) if (r.stuck) console.log('  stuck: ' + r.stuck);
-console.log('  steady stats (seed 1): ' + JSON.stringify({ ...st[0].stats, energyUsed: undefined }));
+console.log('  steady stats (seed 1): ' + JSON.stringify({ ...st[0].stats, energyUsed: undefined, discDays: undefined, days: undefined }));
+// Power-budget invariant: maxEnergy stays at D.MAX_ENERGY (no unbudgeted heirloom +maxEnergy stacking).
+const maxEnergyCheck = sim.newGame({ seed: 1017 }).S.maxEnergy === D.MAX_ENERGY;
+if (!maxEnergyCheck) gateFailures.push(`starting maxEnergy changed from ${D.MAX_ENERGY}`);
+if (gateFailures.length) {
+  console.error('\nPower-Budget Gate: FAIL\n  - ' + gateFailures.join('\n  - '));
+  process.exitCode = 1;
+} else {
+  console.log('\nPower-Budget Gate: PASS (all 7 PRD §9 bands, 6/6 chapters 12–28d, 0 negative-ROI shop seasons, 6/6 replay purses and replays matched to the story)');
+}

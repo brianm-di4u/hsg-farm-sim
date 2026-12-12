@@ -4,73 +4,98 @@
   --font-deco: "Century Gothic", Futura, "Avenir Next", "Trebuchet MS", "Gill Sans", sans-serif;
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-frontier: Georgia, "Times New Roman", serif;
-  --font-body-serif: Alegreya, Georgia, "Times New Roman", serif;
-  --font-body-sans: "Nunito Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --disp-frontier: "IM Fell English", Georgia, serif;
-  --disp-victorian: "Playfair Display", Georgia, serif;
-  --disp-deco: "Josefin Sans", "Century Gothic", sans-serif;
-  --disp-mid: Righteous, "Arial Black", sans-serif;
-  --disp-modern: Outfit, system-ui, sans-serif;
+  --font-body-serif: Georgia, "Times New Roman", serif;
+  --font-body-sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --disp-frontier: Georgia, "Times New Roman", serif;
+  --disp-victorian: Georgia, "Times New Roman", serif;
+  --disp-deco: "Century Gothic", "Trebuchet MS", system-ui, sans-serif;
+  --disp-mid: "Arial Black", "Trebuchet MS", system-ui, sans-serif;
+  --disp-modern: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --ui-display: var(--disp-victorian);
   --ui-bg: #F2EFE8; --ui-fg: #1F2A24; --ui-accent: #A9432C; --ui-accent-fg: #fff; --ui-muted: #5A4C38; --ui-border: #D9A23A;
   --ui-font: var(--font-serif-victorian);
+  /* W5-S2-04: semantic tokens (light-panel values until ui.applyTheme sets the chapter's; palette.js SEM_TOKENS) */
+  --sem-opportunity: #8A5A00; --sem-positive: #1E6B2E; --sem-thermal: #0F5D7A; --sem-warning: #9A4D00; --sem-danger: #B42318;
   --r: 10px;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
   font-size: 16px;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; background: #1a1612; color: var(--ui-fg); overflow: hidden; overscroll-behavior: none; }
-body { font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; touch-action: none; }
+body { font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
 #app { position: fixed; inset: 0; }
-#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: auto; }
-.px img, .px canvas.pp, .px .portrait, .px #wipe { image-rendering: pixelated; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: auto; touch-action: none; }
+.px img, .px canvas.pp, .px .portrait, .px #wipe, .px canvas.vmap { image-rendering: pixelated; }
 #nightfx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 #wipe { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 30; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 button { font: inherit; color: inherit; cursor: pointer; }
-button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--ui-accent); outline-offset: 2px; }
+/* W5-S5-03: a two-colour focus halo (accent ring inside a text-colour ring) reads on light and dark panels and the world. */
+#app :focus-visible { outline: 2px solid var(--ui-fg); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ui-accent); }
 
 /* HUD */
-#hud { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 8px; align-items: flex-start; padding: 8px; pointer-events: none; z-index: 5; font-family: var(--ui-font); }
+/* W5-P-N06: body sets no touch-action; the game view, touch pad and buttons, the HUD and the hotbar block page pan and
+   pinch (none), and every screen and panel takes vertical pans only (pan-y), so long panels scroll by touch. */
+#hud { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 8px; align-items: flex-start; padding: calc(8px + var(--safe-t)) calc(8px + var(--safe-r)) 8px calc(8px + var(--safe-l)); pointer-events: none; z-index: 5; font-family: var(--ui-font); touch-action: none; }
 #hud > * { pointer-events: auto; }
+/* W5-S3-05: on a monitor wider than 1440 px the HUD's two ends stay within 1440 px, centred, not at the screen's edges. */
+#hud { max-width: 1440px; margin: 0 auto; }
 .panel-s { background: var(--ui-bg); color: var(--ui-fg); border: 2px solid var(--ui-border); border-radius: var(--r); padding: 6px 10px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
 .hud-l { min-width: 9.5rem; }
 .h-date { font-weight: 700; font-size: 1.02rem; font-family: var(--ui-display); letter-spacing: .01em; }
 .h-row { display: flex; gap: 8px; align-items: center; font-size: 0.95rem; }
 .h-time { font-variant-numeric: tabular-nums; font-weight: 700; }
 .h-wx { color: var(--ui-muted); }
-.h-quest { max-width: 22rem; font-size: 0.92rem; line-height: 1.28; }
+/* W5-S2-03: the 12x12 pixel weather icon beside its word (the compact phone row keeps the icon, hides the word). */
+.wx-ic { width: 12px; height: 12px; vertical-align: -1px; margin-right: 4px; image-rendering: pixelated; }
+/* W5-S2-03: behind an open in-game screen the HUD steps back (the hotbar and touch controls already hide). */
+body.modal-open :is(#hud, #hotbar) { opacity: .45; }
+body.modal-open :is(#hud, #hud > *, #hotbar) { pointer-events: none; }
+.h-quest { max-width: min(26rem, 100%); font-size: 0.92rem; line-height: 1.28; text-align: left; display: block; flex: 0 1 auto; min-width: 0; }
 .h-quest b { display: block; font-family: var(--ui-display); font-size: 0.82rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ui-muted); }
-.h-quest .q { display: flex; gap: 6px; }
+.h-quest .q-pin { color: var(--ui-fg); }
+.h-quest .q { display: flex; gap: 6px; flex-wrap: wrap; }
 .h-quest .q.done { color: var(--ui-muted); text-decoration: line-through; }
+.h-quest.homestretch, .h-quest.goals-ready { border-color: var(--ui-accent); }
 .hud-r { margin-left: auto; display: flex; gap: 8px; align-items: flex-start; }
 .h-stats { min-width: 9rem; }
 .h-money { font-weight: 700; font-size: 1.12rem; font-family: var(--ui-display); font-variant-numeric: tabular-nums; }
 .h-energy { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .h-energy .bar { flex: 1; height: 10px; min-width: 70px; background: rgba(0,0,0,.25); border-radius: 5px; overflow: hidden; border: 1px solid var(--ui-fg); }
 .h-energy .bar i { display: block; height: 100%; background: #4caf50; }
-.h-energy.low .bar i { background: #e04a3a; }
+.h-energy.low .bar i { background: repeating-linear-gradient(90deg, var(--sem-danger) 0 4px, #7a1d12 4px 6px); } /* low: striped, plus a '!' badge */
+.h-energy.low::before { content: '!'; padding: 0 4px; color: #fff; background: #b3261e; font-weight: 700; }
 .h-btns { display: flex; gap: 6px; }
 .hbtn { width: 46px; height: 46px; border-radius: var(--r); border: 2px solid var(--ui-border); background: var(--ui-bg); font-size: 1.3rem; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
 
 /* Hotbar */
-.hotbar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; background: var(--ui-bg); border: 2px solid var(--ui-border); border-radius: var(--r); z-index: 5; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+.hotbar { position: absolute; left: 50%; bottom: calc(10px + var(--safe-b)); transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; background: var(--ui-bg); border: 2px solid var(--ui-border); border-radius: var(--r); z-index: 5; box-shadow: 0 2px 10px rgba(0,0,0,.4); touch-action: none; }
 .slot { position: relative; width: 52px; height: 52px; border-radius: 8px; border: 2px solid transparent; background: rgba(0,0,0,.12); padding: 0; display: grid; place-items: center; }
-.slot img { width: 40px; height: 40px; pointer-events: none; }
+.slot img { width: 40px; height: 40px; pointer-events: none; object-fit: contain; } /* never squash or slice a non-square icon (W3-P-N02) */
 .slot .n { position: absolute; right: 1px; bottom: 1px; font-size: 0.72rem; font-weight: 700; color: #fff; background: rgba(16,14,12,.88); border-radius: 4px; padding: 0 3px; line-height: 1.25; font-family: var(--font-sans); }
 .slot .k { position: absolute; left: 3px; top: 1px; font-size: 0.65rem; font-weight: 700; color: var(--ui-fg); font-family: var(--font-sans); }
 .slot.sel { border-color: var(--ui-accent); background: rgba(255,255,255,.18); box-shadow: inset 0 0 0 2px var(--ui-bg), 0 0 0 1px var(--ui-fg); }
-.slot .jug { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 4px; background: rgba(0,0,0,.3); border-radius: 2px; }
+.slot .jug { position: absolute; left: 4px; right: 4px; bottom: 2px; height: 6px; background: rgba(0,0,0,.45); border: 1px solid #0a0c0f; border-radius: 2px; } /* a dark backing reads on light slots */
 .slot .jug i { display: block; height: 100%; background: #4fc3ff; border-radius: 2px; }
-.prompt { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); background: rgba(16,14,12,.85); color: #fff; padding: 6px 12px; border-radius: 999px; font-size: 0.9rem; z-index: 5; white-space: nowrap; }
+.prompt { position: absolute; left: 50%; transform: translateX(-50%); background: rgba(16,14,12,.85); color: #fff; padding: 6px 12px; border-radius: 999px; font-size: 0.9rem; z-index: 5; white-space: nowrap; }
 
 /* Toasts */
-.toasts { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; z-index: 12; pointer-events: none; width: min(92vw, 34rem); }
-.toast { background: rgba(16,14,12,.9); color: #fff; padding: 7px 14px; border-radius: 8px; font-size: 0.9rem; text-align: center; border-left: 4px solid #8aa; }
-.toast.good { border-left-color: #5cc864; } .toast.warn { border-left-color: #f0a030; } .toast.quest { border-left-color: #f4c542; font-weight: 700; }
+/* W5-S3-03/W5-P-N02: ONE toast lane, top-center just under the HUD in play (--hud-h, set by ui.fitHud(), is the HUD's
+   bottom edge with the safe area), at the top above any open screen or the Title (z-index 25 > .screen 20). */
+.toasts { position: absolute; left: 50%; top: calc(var(--hud-h, 84px) + 8px); transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; z-index: 25; pointer-events: none; width: min(92vw, 34rem); }
+#app:has(#screen:not([hidden])) .toasts, #hud[hidden] ~ .toasts { top: calc(12px + var(--safe-t)); }
+.toast { background: var(--ui-bg); color: var(--ui-fg); padding: 7px 14px; border: 2px solid var(--ui-border); border-left-width: 6px; border-radius: 10px; font-size: 0.9rem; font-family: var(--ui-font); text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+/* W5-S2-04: the toast kind in its semantic colour, always with its icon below */
+.toast.good { --toast-k: var(--sem-positive); } .toast.warn { --toast-k: var(--sem-warning); } .toast.quest { --toast-k: var(--sem-opportunity); font-weight: 700; }
+.toast { border-left-color: var(--toast-k, var(--ui-border)); }
+.toast::before { content: '\25C7'; margin-right: 6px; } .toast.good::before { content: '\2713'; } .toast.warn::before { content: '!'; } .toast.quest::before { content: '\2605'; } /* W5-S5-03: the kind as a shape too */
 
 /* Touch */
-#touch { position: absolute; inset: auto 0 0 0; height: 0; z-index: 6; }
+#touch { position: absolute; left: var(--safe-l); right: var(--safe-r); bottom: var(--safe-b); height: 0; z-index: 6; touch-action: none; }
 .pad { position: absolute; left: 14px; bottom: 76px; width: 136px; height: 136px; border-radius: 50%; background: rgba(16,14,12,.35); border: 2px solid rgba(255,255,255,.55); touch-action: none; }
 .pad .knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: rgba(255,255,255,.65); border: 2px solid rgba(16,14,12,.6); }
 .abtns { position: absolute; right: 12px; bottom: 80px; display: flex; gap: 12px; align-items: flex-end; }
@@ -79,9 +104,10 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--ui-acc
 .tb-a { width: 72px; height: 72px; background: rgba(244,197,66,.95); margin-bottom: 18px; }
 
 /* Screens and panels */
-.screen { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(10,8,6,.55); padding: 12px; font-family: var(--ui-font); }
-.screen.title { background: transparent; }
-.panel { background: var(--ui-bg); color: var(--ui-fg); border: 3px solid var(--ui-border); border-radius: 14px; width: min(46rem, 100%); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; padding: 16px 18px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+.screen { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(10,8,6,.55); padding: calc(12px + var(--safe-t)) calc(12px + var(--safe-r)) calc(12px + var(--safe-b)) calc(12px + var(--safe-l)); font-family: var(--ui-font); touch-action: pan-y; }
+.screen.title { background: transparent; display: flex; flex-direction: column; align-items: center; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; }
+.screen.title > .title-wrap { margin: auto 0; }
+.panel { background: var(--ui-bg); color: var(--ui-fg); border: 3px solid var(--ui-border); border-radius: 14px; width: min(46rem, 100%); max-height: calc(100vh - 24px - var(--safe-t) - var(--safe-b)); max-height: calc(100dvh - 24px - var(--safe-t) - var(--safe-b)); overflow: auto; touch-action: pan-y; --pad-t: 16px; --pad-x: 18px; padding: var(--pad-t) var(--pad-x); box-shadow: 0 8px 30px rgba(0,0,0,.5); }
 .panel h2 { margin: 0 0 8px; font-size: 1.5rem; font-family: var(--ui-display); font-weight: 700; letter-spacing: .01em; }
 .panel h3 { margin: 12px 0 6px; font-size: 1.12rem; font-family: var(--ui-display); }
 .panel p { margin: 6px 0; line-height: 1.45; }
@@ -91,18 +117,35 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--ui-acc
 .spread { justify-content: space-between; }
 .btn { min-height: 44px; min-width: 44px; padding: 8px 14px; border-radius: 9px; border: 2px solid var(--ui-fg); background: transparent; color: var(--ui-fg); font-weight: 700; }
 .btn.primary { background: var(--ui-accent); color: var(--ui-accent-fg); border-color: var(--ui-accent); }
-.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.btn[disabled] { cursor: not-allowed; background: transparent; color: var(--ui-muted); border-color: var(--ui-muted); border-style: dashed; } /* >= 3:1, dashed (W5-S5-03) */
 .btn.sm { min-height: 44px; padding: 4px 10px; font-size: 0.9rem; }
 .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+/* W5-S1-05: a labelled Settings sub-row (the label wraps above its choices when the row is too narrow) */
+.setrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 8px; }
+.setrow > .tabs { margin-bottom: 0; }
+.setrow > .sl { min-width: 8.5em; font-weight: 700; }
+@media (max-width: 480px) { .setrow > .sl { flex-basis: 100%; } }
 .tab { min-height: 44px; padding: 6px 12px; border-radius: 9px; border: 2px solid var(--ui-border); background: transparent; font-weight: 700; }
 .tab.on { background: var(--ui-accent); color: var(--ui-accent-fg); border-color: var(--ui-accent); }
+.q-badge { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--ui-accent); color: var(--ui-accent-fg); font-size: 0.8em; font-weight: 800; vertical-align: middle; }
+.tab.on .q-badge { background: var(--ui-bg); color: var(--ui-fg); }
+.px .q-badge { border-radius: 0; padding: 0 4px; border: 2px solid var(--ui-fg); }
 .grid { display: grid; grid-template-columns: repeat(8, 52px); gap: 6px; justify-content: center; }
 .grid .slot { background: rgba(0,0,0,.1); border-color: rgba(0,0,0,.15); }
 .grid .slot.pick { border-color: var(--ui-accent); background: rgba(255,255,255,.25); }
+/* W5-S3-04: the pack's Hotbar (1-8) and Pack (9-24) groups, each labelled; a subtle dashed rule between them on desktop
+   (8x1 + 8x2) and a crisp 2 px one on phones (4x2 + 4x4, below). */
+.packgrid { display: flex; flex-direction: column; align-items: center; }
+.inv-grp { display: flex; flex-direction: column; align-items: stretch; }
+.inv-l { text-align: center; margin: 0 0 4px; }
+.inv-bp { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--ui-border); }
+/* W5-S3-04: the bin's Keep toggle and Ship produce on their own row under "Your pack" (the toggle drops the tabs' gap) */
+.bin-acts { margin-bottom: 8px; }
+.bin-acts > .tab { margin: 0; }
 .detail { min-height: 4.2rem; margin-top: 10px; padding: 8px 10px; border: 2px dashed var(--ui-border); border-radius: 9px; }
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .li { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 9px; background: rgba(0,0,0,.06); }
-.li img { width: 36px; height: 36px; flex: none; }
+.li img { width: 36px; height: 36px; flex: none; object-fit: contain; }
 .li .grow { flex: 1; min-width: 0; }
 .li .price { font-weight: 700; font-variant-numeric: tabular-nums; }
 .li.done { opacity: .75; }
@@ -113,10 +156,21 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--ui-acc
 .kbd { display: inline-block; min-width: 1.6em; padding: 0 5px; border: 1.5px solid var(--ui-fg); border-radius: 4px; font-family: var(--font-sans); font-size: 0.85em; text-align: center; }
 table.keys { border-collapse: collapse; width: 100%; }
 table.keys td { padding: 4px 6px; border-bottom: 1px solid rgba(0,0,0,.12); vertical-align: middle; }
+/* W5-S3-05: a long panel keeps its head (title, purse, Close) stuck to the top over the panel's own padding (sticky
+   insets count from the padding edge, hence -pad), while the
+   panel itself stays the scroll region; a 2 px rule under the head once the body has scrolled under it, and a soft
+   bottom fade only while more sits below (ui.panelEdges sets .scrolled, .more and --head-h). The fade never takes a
+   tap, and at the end of the panel it is gone, so the last row's controls are never under it. */
+.panel-head { position: sticky; top: calc(-1 * var(--pad-t)); z-index: 2; margin: calc(-1 * var(--pad-t)) calc(-1 * var(--pad-x)) 0; padding: var(--pad-t) var(--pad-x) 0; background: var(--ui-bg); }
+.panel.scrolled > .panel-head { box-shadow: 0 2px 0 var(--ui-border); }
+.screen > .panel { scroll-padding: calc(var(--head-h, 0px) + 4px) 0 28px; }
+.screen > .panel::after { content: ''; display: block; position: sticky; bottom: calc(-1 * var(--pad-t)); height: 28px; margin: -28px calc(-1 * var(--pad-x)) 0; background: linear-gradient(color-mix(in srgb, var(--ui-bg) 0%, transparent), var(--ui-bg)); pointer-events: none; opacity: 0; }
+.screen > .panel.more::after { opacity: 1; }
 
 /* Dialogue */
-.dialog { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(44rem, calc(100vw - 20px)); z-index: 22; display: flex; gap: 12px; align-items: flex-start; }
-.dialog .portrait { width: 84px; height: 112px; flex: none; border-radius: 10px; border: 3px solid var(--ui-border); background: var(--ui-bg); }
+.dialog { position: absolute; left: 50%; bottom: calc(14px + var(--safe-b)); transform: translateX(-50%); width: min(44rem, calc(100vw - 20px - var(--safe-l) - var(--safe-r))); z-index: 22; display: flex; gap: 12px; align-items: flex-start; }
+/* W3-S1-02 / CD-WF5-04: the exact 2x portrait slot, 96x128 inside whatever frame border the style draws */
+.dialog .portrait { box-sizing: content-box; width: 96px; height: 128px; flex: none; border-radius: 10px; border: 3px solid var(--ui-border); background: var(--ui-bg); }
 .dialog .panel { width: auto; flex: 1; padding: 12px 14px; }
 .dialog .who { font-weight: 700; font-size: 1.25rem; font-family: var(--ui-display); }
 .dialog .role { font-size: 0.82rem; color: var(--ui-muted); }
@@ -125,40 +179,38 @@ table.keys td { padding: 4px 6px; border-bottom: 1px solid rgba(0,0,0,.12); vert
 /* Title */
 .title-wrap { text-align: center; color: #fff; width: min(40rem, 100%); }
 .title-wrap .brand { display: inline-block; padding: 12px 28px 6px; margin-bottom: 16px; background: radial-gradient(ellipse at center, rgba(16,12,8,.5), rgba(16,12,8,0) 70%); }
-.title-wrap h1 { font-family: "Playfair Display", Georgia, serif; font-weight: 700; font-size: clamp(2.4rem, 8vw, 4.4rem); margin: 0; color: #fff4dc; text-shadow: 0 2px 0 #5a3418, 0 4px 0 rgba(40,20,8,.6), 0 0 26px rgba(0,0,0,.55); line-height: 1.02; }
-.title-wrap .sub { font-family: "Josefin Sans", var(--font-deco); color: #f6e7c4; font-size: clamp(1rem, 3.6vw, 1.35rem); letter-spacing: .18em; text-transform: uppercase; margin: 6px 0 8px; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+.title-wrap h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: clamp(2.4rem, 8vw, 70px); margin: 0; color: #fff4dc; text-shadow: 0 2px 0 #5a3418, 0 4px 0 rgba(40,20,8,.6), 0 0 26px rgba(0,0,0,.55); line-height: 1.02; }
+.title-wrap .sub { font-family: var(--font-deco); color: #f6e7c4; font-size: clamp(1rem, 3.6vw, 1.35rem); letter-spacing: .18em; text-transform: uppercase; margin: 6px 0 8px; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
 .title-menu { display: grid; gap: 10px; width: min(20rem, 100%); margin: 0 auto; background: var(--ui-bg); color: var(--ui-fg); padding: 14px; border-radius: 14px; border: 3px solid var(--ui-border); }
 .title-menu .btn { width: 100%; }
 .title-note { margin-top: 12px; font-size: 0.85rem; background: rgba(16,14,12,.78); color: #fff; padding: 6px 10px; border-radius: 8px; display: inline-block; }
 
 /* Cards */
 .card-era { text-transform: uppercase; letter-spacing: .1em; font-size: 0.8rem; color: var(--ui-muted); font-weight: 800; }
+/* W2-S4-04: the intro card's spatial invitation sits apart, just above Begin (regular weight: the pixel bold face garbles "fi") */
+.card-invite { border-top: 2px solid var(--ui-border); padding-top: 8px; margin-top: 10px; }
 
-/* High contrast */
-body.hc .panel-s, body.hc .panel, body.hc .hotbar { border-width: 3px; }
-body.hc .toast { background: #000; }
+/* High contrast: the tokens and the pixel frames come from hcTheme() (ui.applyTheme); Simple mode also gets thicker borders. */
+:root:not(.px) body.hc :is(.panel-s, .panel, .hotbar) { border-width: 3px; }
 
 @media (max-width: 699px) {
-  #hud { padding: 6px; gap: 6px; flex-wrap: wrap; }
-  .hud-l { min-width: 0; padding: 4px 8px; }
-  .h-date { font-size: 0.8rem; } .h-row { font-size: 0.85rem; }
-  .h-stats { min-width: 0; padding: 4px 8px; } .h-money { font-size: 0.95rem; }
-  .h-energy .bar { min-width: 46px; }
-  .h-quest { order: 5; flex-basis: 100%; max-width: none; font-size: 0.78rem; padding: 4px 8px; }
+  #hud { padding: calc(6px + var(--safe-t)) calc(6px + var(--safe-r)) 6px calc(6px + var(--safe-l)); }
+  .hud-l, .h-stats { min-width: 0; }
+  .h-quest { max-width: 100%; min-width: 0; min-height: 44px; font-size: 0.78rem; padding: 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .h-quest .q:nth-child(n+3) { display: none; }
   .hbtn { width: 44px; height: 44px; font-size: 1.1rem; }
   .h-btns { gap: 4px; }
-  .hud-r { gap: 6px; }
-  .hotbar { bottom: 6px; gap: 2px; padding: 3px; }
+  .hotbar { bottom: calc(6px + var(--safe-b)); gap: 2px; padding: 3px; }
   .slot { width: 44px; height: 44px; }
   .slot img { width: 34px; height: 34px; }
-  .prompt { bottom: 228px; font-size: 0.82rem; }
+  .prompt { font-size: 0.82rem; }
   .grid { grid-template-columns: repeat(6, 44px); }
   .grid .slot { width: 44px; height: 44px; }
-  .toasts { top: 132px; }
-  .dialog { bottom: 8px; }
-  .dialog .portrait { width: 60px; height: 80px; }
-  .panel { padding: 12px; }
+  .packgrid .grid { grid-template-columns: repeat(4, 44px); }
+  .inv-bp { border-top: 2px solid var(--ui-border); }
+  .dialog { bottom: calc(8px + var(--safe-b)); }
+  .dialog .portrait { width: 48px; height: 64px; } /* W5-P-N05: the 1x slot; ui.js gives its canvas the same 48x64 (content box: any frame border adds outside) */
+  .panel { --pad-t: 12px; --pad-x: 12px; }
 }
 
 /* ---------- visual pass: framed panels, inset slots, chunkier HUD ---------- */
@@ -178,53 +230,38 @@ body.hc .toast { background: #000; }
 .btn.primary { box-shadow: inset 0 -3px 0 rgba(0,0,0,.28), 0 2px 4px rgba(0,0,0,.3); }
 .fact { border-left-width: 4px; }
 .fact .src .site { font-variant: small-caps; letter-spacing: .03em; }
-.toast { box-shadow: 0 4px 14px rgba(0,0,0,.35); border-radius: 10px; }
 .prompt { box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 
-/* toasts sit in a lane above the hotbar, clear of the player; numbers line up */
-.toasts { top: auto; bottom: 124px; flex-direction: column-reverse; }
+/* numbers line up */
 #hud, .hotbar, .h-money, .h-energy, .slot .n, .price { font-variant-numeric: lining-nums tabular-nums; }
-.h-date, .h-row, .h-quest { font-variant-numeric: lining-nums; }
+.h-quest { font-variant-numeric: lining-nums; }
 .fact .src { font-size: 0.86rem; }
 .small { font-size: 0.9rem; }
 .pad { transition: opacity .3s; }
 #touch:not(:focus-within) .pad:not(:active) { opacity: .6; }
 @media (max-width: 699px) {
-  .toasts { top: auto; bottom: 236px; }
-  .h-date { white-space: nowrap; font-size: 0.78rem; }
-  .h-row { white-space: nowrap; }
-  .hud-l .h-row { gap: 4px; }
-  .h-stats .h-money { white-space: nowrap; }
-}
-@media (max-width: 699px) {
-  /* keep the date, money and buttons on one row in every era's typeface */
-  .hud-l { padding: 3px 7px; }
   .h-date { font-size: 0.74rem; }
   .h-row { font-size: 0.78rem; }
-  .h-stats { padding: 3px 7px; }
+  .hud-l .h-row { gap: 4px; }
+  .h-stats .h-money { white-space: nowrap; }
+  .hud-l, .h-stats { padding: 3px 7px; }
   .h-money { font-size: 0.86rem; }
   .h-energy { font-size: 0.72rem; gap: 4px; }
-  .h-energy .bar { min-width: 30px; width: 30px; }
 }
 
 /* painted seed icons: the packet with the crop on its corner */
 .ic-seed { position: relative; display: inline-block; width: 40px; height: 40px; flex: none; }
-.ic-seed img { width: 100%; height: 100%; display: block; }
+.ic-seed img { width: 100%; height: 100%; display: block; object-fit: contain; }
 .ic-seed .ic-crop { position: absolute; width: 62%; height: 62%; right: -6%; bottom: -6%; }
 .slot .ic-seed { width: 40px; height: 40px; pointer-events: none; }
 .slot .ic-seed img { width: 100%; height: 100%; }
 @media (max-width: 699px) { .slot .ic-seed { width: 34px; height: 34px; } }
 .li .ic-seed { width: 36px; height: 36px; }
 .li .ic-seed img { width: 100%; height: 100%; }
-.row img.big, .row .ic-seed.big { width: 40px; height: 40px; flex: none; }
+.row img.big, .row .ic-seed.big { width: 40px; height: 40px; flex: none; object-fit: contain; }
 
-/* themed toasts in the era's panel colours */
-.toast { background: var(--ui-bg); color: var(--ui-fg); border: 2px solid var(--ui-border); border-left-width: 6px; font-family: var(--ui-font); }
-.toast.good { border-left-color: #4caf50; } .toast.quest { border-left-color: var(--ui-accent); } .toast.warn { border-left-color: #e0a030; }
 .pad { opacity: .5; } .pad:active { opacity: 1; }
 .h-date, .h-money, .h-row { font-family: var(--ui-font); font-variant-numeric: lining-nums tabular-nums; }
-.h-date { font-weight: 700; }
-@media (max-width: 699px) { .toasts { bottom: 272px; } }
 
 /* ---------- pixel style UI (html.px) ----------
    Pixel fonts (OFL) instead of the painted style's faces, square corners, and 9-slice pixel frames per era
@@ -232,10 +269,15 @@ body.hc .toast { background: #000; }
 :root.px {
   --font-body-serif: "Vapors Pixel", DotGothic16, system-ui, sans-serif; --font-body-sans: "Vapors Pixel", DotGothic16, system-ui, sans-serif;
   --font-serif-victorian: "Vapors Pixel", DotGothic16, system-ui, sans-serif; --font-sans: "Vapors Pixel", DotGothic16, system-ui, sans-serif;
-  --px-fs: 1rem; --px-lh: 20px; /* set per device pixel ratio by scene.js */
-  --disp-frontier: "Jacquard 12", "Pixelify Sans", serif; --disp-victorian: "Jacquarda Bastarda 9", "Pixelify Sans", serif;
-  --disp-deco: "Silkscreen", "Pixelify Sans", sans-serif; --disp-mid: "Jersey 10", "Pixelify Sans", sans-serif; --disp-modern: "Micro 5", "Pixelify Sans", sans-serif;
+  --px-fs: 16px; --px-lh: 20px; /* set per text scale by scene.updateUiFont() */
+  /* Single-dialect T=32 Pixel display faces (W2-S2-02 / W5-S2-01, zero new downloads per CD-WF0-03). */
+  --disp-frontier: "Pixelify Sans", "Vapors Pixel", sans-serif; --disp-victorian: "Pixelify Sans", Silkscreen, sans-serif;
+  --disp-deco: Silkscreen, "Pixelify Sans", sans-serif; --disp-mid: "Jersey 10", "Pixelify Sans", sans-serif; --disp-modern: "Pixelify Sans", Silkscreen, sans-serif;
   --r: 0px;
+}
+:root.px.px-scale-fallback {
+  --font-body-serif: "Pixelify Sans", DotGothic16, system-ui, sans-serif; --font-body-sans: "Pixelify Sans", DotGothic16, system-ui, sans-serif;
+  --font-serif-victorian: "Pixelify Sans", DotGothic16, system-ui, sans-serif; --font-sans: "Pixelify Sans", DotGothic16, system-ui, sans-serif;
 }
 
 .px .panel-s, .px .hbtn, .px .hotbar, .px .panel, .px .title-menu, .px .dialog .portrait {
@@ -246,21 +288,50 @@ body.hc .toast { background: #000; }
 .px .slot, .px .li, .px .detail, .px .fact { border-radius: 0; border: 4px solid transparent; border-image: var(--px-well) 2 fill / 4px stretch; background: transparent; box-shadow: none; }
 .px .slot.sel, .px .slot[aria-pressed="true"] { outline: 2px solid var(--ui-accent); outline-offset: 0; box-shadow: none; }
 .px .btn, .px .tab, .px .tag, .px .kbd, .px .toast, .px .prompt, .px .title-note, .px .h-energy .bar, .px .slot .n, .px .slot .jug, .px .slot .jug i { border-radius: 0; }
-.px .btn, .px .tab { box-shadow: inset -2px -2px 0 rgba(0,0,0,.28), inset 2px 2px 0 rgba(255,255,255,.18); }
+/* W5-S2-04: component chrome by role in the pixel style: a raised 2 px bevel .btn, a flat folder .tab with a notched
+   corner, a filled flat .tag badge and a recessed .kbd keycap (Simple mode keeps its own shapes). */
+.px .btn { box-shadow: inset -2px -2px 0 rgba(0,0,0,.28), inset 2px 2px 0 rgba(255,255,255,.18), 0 2px 0 rgba(0,0,0,.35); }
+.px .btn[disabled] { box-shadow: none; }
+.px .tab { position: relative; box-shadow: inset 0 -2px 0 rgba(0,0,0,.2); }
+.px .tab::after { content: ''; position: absolute; top: -2px; right: -2px; width: 6px; height: 6px; background: var(--ui-bg); border-left: 2px solid var(--ui-border); border-bottom: 2px solid var(--ui-border); pointer-events: none; }
+.px .tab.on::after { border-color: var(--ui-accent); }
+.px .tag { background: var(--ui-fg); color: var(--ui-bg); border: 2px solid var(--ui-fg); box-shadow: none; padding: 0 4px; }
+.px .kbd { border: 2px solid currentColor; background: rgba(0,0,0,.14); box-shadow: inset 2px 2px 0 rgba(0,0,0,.3), inset -2px -2px 0 rgba(255,255,255,.18); padding: 0 4px; }
 .px .toast, .px .prompt { box-shadow: 4px 4px 0 rgba(0,0,0,.35); }
-.px .pad { border-radius: 0; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
-.px .pad .knob, .px .tbtn { border-radius: 0; clip-path: polygon(25% 0, 75% 0, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0 75%, 0 25%); }
+/* W5-S2-02: the toast and #prompt wear the era's 9-slice frame (no fill, so their own background shows
+   in the middle: the gold bite prompt stays gold); padding drops by the frame's width, so the boxes keep their size.
+   The toast kind is an inner bar in its semantic colour (the frame replaces the coloured left border). */
+.px .toast, .px .prompt { border: 8px solid transparent; border-image: var(--px-frame) 4 / 8px stretch; background-color: var(--ui-bg); background-clip: padding-box; color: var(--ui-fg); }
+.px .toast { padding: 0 8px; border-left-width: 8px; box-shadow: inset 4px 0 0 var(--toast-k, var(--ui-border)), 4px 4px 0 rgba(0,0,0,.35); }
+.px .prompt { padding: 0 6px; }
+.px .prompt.bite { background-clip: padding-box; }
+/* The Title notes: a stepped 2 px era border inside a dark outline with a pixel drop shadow (no taller than before, so
+   both notes still fit a 320x568 phone). */
+.px .title-wrap .title-note { padding: 2px 6px; border: 2px solid var(--ui-border); background-color: var(--ui-bg); color: var(--ui-fg); box-shadow: 0 0 0 2px #120e0a, 4px 4px 0 2px rgba(0,0,0,.35); }
+/* A dialogue's Source toggle: a stepped 2 px era border with a pixel drop shadow, its state as a sign (+ / -). */
+.px .dialog details > summary { display: inline-block; list-style: none; cursor: pointer; padding: 0 6px; border: 2px solid var(--ui-border); background: var(--ui-bg); box-shadow: 2px 2px 0 rgba(0,0,0,.35); }
+.px .dialog details > summary::-webkit-details-marker { display: none; }
+.px .dialog details > summary::before { content: '+ '; } .px .dialog details[open] > summary::before { content: '- '; }
+/* W5-S2-02: chamfered era frames for the touch controls, made in ui.applyTheme (no border-clipping clip-path): the pad
+   in the era's panel colour (half see-through), the knob and A in its accent, B in its panel colour. */
+.px .pad { border-radius: 0; border: 22px solid transparent; border-image: var(--px-oct-pad) 11 fill / 22px stretch; background: none; }
+.px .pad .knob, .px .tbtn { border-radius: 0; border: 12px solid transparent; border-image: var(--px-oct) 6 fill / 12px stretch; background: none; color: var(--ui-fg); }
+.px .pad .knob, .px .tb-a { border-image-source: var(--px-oct-acc); color: var(--ui-accent-fg); }
 /* Pixel fonts are crisp only at whole multiples of their pixel unit (the root size, set by scene.js per device
    pixel ratio): body text at 1rem, titles at 2rem, nothing in between. */
 .px #app, .px #app * { font-size: var(--px-fs) !important; font-weight: 400 !important; line-height: var(--px-lh) !important; }
-/* Text size and line height come from scene.js: whole device px per font dot, every baseline on a whole pixel. */
-.px #app h1, .px #app .title-logo, .px #app .h-big { font-size: calc(2 * var(--px-fs)) !important; line-height: calc(2 * var(--px-lh)) !important; }
-/* Era display faces only at title size (2rem); small headings, the date and money use Silkscreen (8 px grid: crisp
-   at 16 px) or the body face, so they stay legible. */
-.px .h-quest b, .px .panel h3 { font-family: Silkscreen, DotGothic16, sans-serif; letter-spacing: 0; }
+/* Keep single-weight Vapors Pixel body text strictly 400 (no faux-bold smear per CD-WF5-03), while restoring
+   crisp bundled 700 bold hierarchy on emphasis and display headings via Pixelify Sans / Silkscreen. */
+.px #app b, .px #app strong { font-family: "Pixelify Sans", DotGothic16, sans-serif; font-weight: 700 !important; }
+/* Text size and line height come from scene.updateUiFont(): stepped monotonic tiers with clamped headings. */
+.px #app h1 { font-size: min(calc(2 * var(--px-fs)), 48px) !important; line-height: min(calc(2 * var(--px-lh)), 56px) !important; }
+/* Era display faces only at title size; small headings and kickers use Silkscreen so they stay crisp. */
+.px #app .h-quest b { font-family: Silkscreen, DotGothic16, sans-serif; font-weight: 700 !important; letter-spacing: 0; }
+.px .panel h3 { font-family: Silkscreen, DotGothic16, sans-serif; letter-spacing: 0; }
+.px #app .panel h2 { font-weight: var(--ui-display-weight, 700) !important; }
 .px button, .px input, .px select, .px textarea { font-family: var(--font-body-sans); } /* form controls don't inherit fonts */
-/* The title wordmark in the game's own pixel face: 3rem = 6 device px per dot on desktop, no smooth shadow. */
-.px #app .title-wrap h1 { font-family: "Vapors Pixel", DotGothic16, sans-serif; font-size: calc(3 * var(--px-fs)) !important; line-height: calc(3 * var(--px-lh)) !important; text-shadow: 4px 4px 0 #5a3418; }
+/* The title wordmark in the game's own pixel face, clamped so 125%/150% never overflows the viewport. */
+.px #app .title-wrap h1 { font-family: "Vapors Pixel", DotGothic16, sans-serif; font-size: clamp(2rem, calc(3 * var(--px-fs)), 56px) !important; line-height: clamp(2.25rem, calc(3 * var(--px-lh)), 64px) !important; text-shadow: 4px 4px 0 #5a3418; }
 .px #app .title-wrap .sub { font-family: Silkscreen, DotGothic16, sans-serif; letter-spacing: 0; text-shadow: 2px 2px 0 rgba(0,0,0,.7); }
 /* HUD buttons: pixel-art icons (book, pack, menu) as SVG on a 2-CSS-px dot grid instead of the system emoji. The
    emoji stay in the markup (hidden spans), and the buttons keep their aria-labels. */
@@ -268,31 +339,331 @@ body.hc .toast { background: #000; }
 .px .hbtn .hb-t { display: none; }
 .px .hbtn::after { content: ''; position: absolute; inset: 0; background: var(--ic) no-repeat center; image-rendering: pixelated; pointer-events: none; } /* above the 9-slice fill */
 .px .hbtn[data-arg="journal"] { --ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2232%22%20height%3D%2220%22%20viewBox%3D%220%200%2016%2010%22%20shape-rendering%3D%22crispEdges%22%3E%3Crect%20x%3D%222%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%223%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%225%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2210%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2211%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2212%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2213%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%223%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%224%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%225%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%226%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%227%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2210%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2211%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2212%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2213%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2214%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%223%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%224%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%225%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%226%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%227%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2210%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%2211%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%2212%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%2213%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2214%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%224%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%225%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%226%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%227%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2210%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2211%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2212%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2213%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2214%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%225%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%226%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%227%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2210%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%2211%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%2212%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%2213%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2214%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%224%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%225%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%226%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%227%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2210%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2211%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2212%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2213%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2214%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%223%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%224%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%225%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%227%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2210%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%2211%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%2212%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%238a7a64%22/%3E%3Crect%20x%3D%2213%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2214%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%223%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%224%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%225%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%226%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%227%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2210%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2211%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2212%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2213%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2214%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%223%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%225%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23b8402e%22/%3E%3Crect%20x%3D%229%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2210%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2211%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2212%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2213%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2214%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23b8402e%22/%3E%3C/svg%3E"); }
-.px .hbtn[data-arg="inventory"] { --ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2228%22%20height%3D%2222%22%20viewBox%3D%220%200%2014%2011%22%20shape-rendering%3D%22crispEdges%22%3E%3Crect%20x%3D%225%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%223%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%225%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2210%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2211%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23d68a62%22/%3E%3Crect%20x%3D%224%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23d68a62%22/%3E%3Crect%20x%3D%225%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23d68a62%22/%3E%3Crect%20x%3D%226%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23d68a62%22/%3E%3Crect%20x%3D%227%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23d68a62%22/%3E%3Crect%20x%3D%228%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23d68a62%22/%3E%3Crect%20x%3D%229%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23d68a62%22/%3E%3Crect%20x%3D%2210%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23d68a62%22/%3E%3Crect%20x%3D%2211%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2212%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%225%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%226%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%227%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%228%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%229%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2210%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2211%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2212%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%225%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2210%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2211%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2212%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%223%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237a3424%22/%3E%3Crect%20x%3D%225%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8c060%22/%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8c060%22/%3E%3Crect%20x%3D%227%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237a3424%22/%3E%3Crect%20x%3D%228%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2210%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2211%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2212%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%223%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237a3424%22/%3E%3Crect%20x%3D%225%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237a3424%22/%3E%3Crect%20x%3D%226%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237a3424%22/%3E%3Crect%20x%3D%227%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237a3424%22/%3E%3Crect%20x%3D%228%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2210%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2211%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2212%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%223%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%225%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2210%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2211%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2212%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%223%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%224%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%225%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%226%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%227%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%228%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2210%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2211%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23a8503a%22/%3E%3Crect%20x%3D%2212%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%223%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%225%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3C/svg%3E"); }
+/* W5-S2-03: the Pack satchel in light tan leather (body #e8a468: >= 5:1 on the Ch 1/4/6 dark panels; the dark outline reads on the light ones). */
+.px .hbtn[data-arg="inventory"] { --ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2228%22%20height%3D%2222%22%20viewBox%3D%220%200%2014%2011%22%20shape-rendering%3D%22crispEdges%22%3E%3Crect%20x%3D%225%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%223%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%225%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2210%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2211%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f6cfa0%22/%3E%3Crect%20x%3D%224%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f6cfa0%22/%3E%3Crect%20x%3D%225%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f6cfa0%22/%3E%3Crect%20x%3D%226%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f6cfa0%22/%3E%3Crect%20x%3D%227%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f6cfa0%22/%3E%3Crect%20x%3D%228%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f6cfa0%22/%3E%3Crect%20x%3D%229%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f6cfa0%22/%3E%3Crect%20x%3D%2210%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f6cfa0%22/%3E%3Crect%20x%3D%2211%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2212%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%225%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%226%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%227%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%228%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%229%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2210%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2211%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2212%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%225%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2210%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2211%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2212%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%223%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23b8683c%22/%3E%3Crect%20x%3D%225%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8c060%22/%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8c060%22/%3E%3Crect%20x%3D%227%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23b8683c%22/%3E%3Crect%20x%3D%228%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2210%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2211%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2212%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%223%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23b8683c%22/%3E%3Crect%20x%3D%225%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23b8683c%22/%3E%3Crect%20x%3D%226%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23b8683c%22/%3E%3Crect%20x%3D%227%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23b8683c%22/%3E%3Crect%20x%3D%228%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2210%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2211%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2212%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%223%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%225%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2210%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2211%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2212%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%223%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%224%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%225%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%226%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%227%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%228%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2210%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2211%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8a468%22/%3E%3Crect%20x%3D%2212%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%223%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%225%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3C/svg%3E"); }
 .px .hbtn[data-arg="pause"] { --ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2224%22%20height%3D%2222%22%20viewBox%3D%220%200%2012%2011%22%20shape-rendering%3D%22crispEdges%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%223%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%225%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2210%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2211%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%220%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%222%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%223%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%224%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%225%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%226%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%227%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%228%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%229%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2210%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2211%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%220%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%223%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%225%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2210%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2211%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%220%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%225%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2210%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2211%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%220%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%222%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%224%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%225%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%226%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%227%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%228%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%229%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2210%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2211%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%220%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%223%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%225%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2210%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2211%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%220%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%223%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%225%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2210%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2211%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%220%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%222%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%223%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%224%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%225%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%226%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%227%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%228%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2210%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23f4ecd8%22/%3E%3Crect%20x%3D%2211%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%220%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%221%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%222%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%223%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%224%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%225%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%226%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%227%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%228%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%229%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232e1c10%22/%3E%3C/svg%3E"); }
 /* Touch screens have no Esc key: keyboard hints on buttons are hidden there. */
 @media (hover: none) and (pointer: coarse) { .btn .kbd { display: none; } }
-.px .h-quest { max-width: 30rem; }
-/* List icons at their native pixel size (whole device pixels), centred in the 40 px cell, never resampled. */
-.px .li img, .px .li .ic-seed { width: 40px; height: 40px; object-fit: none; }
+.px .h-quest { max-width: min(34rem, 100%); }
+.px .h-quest.homestretch:not(:focus-visible), .px .h-quest.goals-ready:not(:focus-visible) { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
+/* Pixel icons are packed into a 32 px box (tools/pack-px.py ICON_MAX, W3-P-N02): a 32 px slot shows each one whole at
+   exactly 1:1 (contain never scales a box-sized icon), crisp at every device-pixel ratio that is a whole number. */
+.px .slot img:not(.pxnum):not(.ic-crop), .px .li img:not(.ic-crop), .px .row img.big { width: 32px; height: 32px; object-fit: contain; }
+.px .slot .ic-seed, .px .li .ic-seed, .px .row .ic-seed.big { width: 32px; height: 32px; }
+.px .row img.big.ic-animal, .px .li img.ic-animal { width: auto; height: auto; } /* shop livestock: the world sprite at its own 1:1 size, never squeezed into the 32 px icon box */
+.px .ic-seed .ic-crop { width: 16px; height: 16px; right: -2px; bottom: -2px; } /* the crop badge on a seed packet: an exact 2:1 of its 32 px icon */
 /* Slot numbers on solid corner chips, so a digit never sits on the icon's pixels. */
 .px .slot .k, .px .slot .n { background: #18140f; color: #f4ecd8; padding: 0 2px; line-height: 1 !important; }
 .px .slot .k { left: 0; top: 0; }
-.px .slot img { filter: none; object-fit: none; } /* icons at native pixels, no soft drop shadow */
+.px .slot img { filter: none; } /* icons at native pixels (32 px box above), no soft drop shadow */
 .px .slot img.pxnum { width: auto; height: auto; padding: 0; background: none; z-index: 2; image-rendering: pixelated; } /* above the icon */
 .px .slot .n { right: 0; bottom: 0; } /* the 5x7 face sets wider than a proportional one: goals keep one line each */
 .px .h-date, .px .h-money, .px .dialog .who { font-family: var(--font-body-sans); }
-.px #app .panel h2, .px #app .dialog .who { font-size: calc(2 * var(--px-fs)) !important; line-height: calc(2 * var(--px-lh)) !important; }
+.px #app .panel h2, .px #app .dialog .who { font-size: min(calc(1.5 * var(--px-fs)), 36px) !important; line-height: min(calc(1.5 * var(--px-lh)), 45px) !important; }
+.px #app .tbtn small { font-size: min(var(--px-fs), 16px) !important; line-height: min(var(--px-lh), 18px) !important; }
 /* Phone: a compact pixel HUD (the frames are thick, so padding goes; the goals panel keeps one line). */
 @media (max-width: 699px) {
-  .px #hud { padding: 4px; gap: 4px; }
+  .px #hud { padding: calc(4px + var(--safe-t)) calc(4px + var(--safe-r)) 4px calc(4px + var(--safe-l)); gap: 4px; }
   .px .panel-s, .px .hud-l { padding: 0 4px; }
-  .px .h-quest { padding: 0 4px; }
+  .px .h-quest { padding: 4px 6px; min-width: 0; max-width: 100%; min-height: 44px; }
   .px .h-quest b { display: inline; margin-right: 8px; }
   .px .h-quest .q:nth-child(2) { display: inline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .px .h-quest { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .px .h-quest.homestretch b, .px .h-quest.homestretch .q:nth-child(2) { display: block; margin-right: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .px .h-quest .q-long { display: none; } /* the phone keeps the count ("0/5") and the first goal on one line */
-  .px .hbtn { width: 40px; height: 40px; }
-  .px .h-energy .bar { min-width: 48px; }
+  .px .hbtn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  .px #app .title-wrap h1 { font-size: clamp(2rem, calc(3 * var(--px-fs)), 48px) !important; line-height: clamp(2.25rem, calc(3 * var(--px-lh)), 56px) !important; }
+}
+/* Small portrait phones (e.g. 320x568): tighten Title vertical rhythm so all >=44px buttons and .title-note fit completely. */
+@media (max-width: 375px), (max-width: 699px) and (max-height: 640px) {
+  .screen.title { padding: calc(6px + var(--safe-t)) calc(8px + var(--safe-r)) calc(6px + var(--safe-b)) calc(8px + var(--safe-l)); }
+  .title-wrap .brand { padding: 2px 8px 0; margin-bottom: 6px; }
+  .title-wrap h1 { font-size: clamp(1.8rem, 7vw, 2.4rem); }
+  .title-wrap .sub { margin: 2px 0 4px; font-size: 0.9rem; }
+  .title-menu { gap: 5px; padding: 8px; }
+  .px .title-menu { gap: 4px; padding: 6px; }
+  .title-menu .btn { padding: 4px 10px; }
+  .title-note { margin-top: 6px; padding: 4px 8px; }
+  .px #app .title-wrap h1 { font-size: clamp(1.5rem, calc(1.5 * var(--px-fs)), 32px) !important; line-height: clamp(1.75rem, calc(1.75 * var(--px-lh)), 36px) !important; }
+}
+/* W5-P-N02: short laptop screens (e.g. 1024x600) fit a saved-game Title (two notes) by tightening the brand and
+   setting the six buttons in a 2x3 grid; larger text still scrolls inside .screen.title. */
+@media (min-width: 700px) and (min-height: 501px) and (max-height: 760px) {
+  .title-wrap .brand { padding: 4px 20px 2px; margin-bottom: 8px; }
+  .title-wrap h1 { font-size: clamp(2rem, 8vh, 56px); }
+  .title-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(28rem, 100%); gap: 8px; padding: 10px; }
+  .title-note { margin-top: 8px; }
+}
+/* Compact landscape phones (e.g. 844x390, 667x375): 2-column Title grid, single-row HUD, and side-flanked touch controls synced to CD-WF2-08 short-edge camera. */
+@media (max-height: 500px) {
+  .screen { padding: calc(8px + var(--safe-t)) calc(8px + var(--safe-r)) calc(8px + var(--safe-b)) calc(8px + var(--safe-l)); }
+  .screen.title { padding: calc(6px + var(--safe-t)) calc(10px + var(--safe-r)) calc(6px + var(--safe-b)) calc(10px + var(--safe-l)); }
+  .title-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-auto-rows: min-content;
+    column-gap: 14px;
+    row-gap: 6px;
+    align-items: start;
+    align-content: center;
+    width: min(52rem, 100%);
+  }
+  .title-wrap .brand { grid-column: 1; grid-row: 1; margin: 0; padding: 4px 10px 2px; }
+  .title-wrap h1 { font-size: clamp(1.75rem, 4.5vw, 2.6rem); }
+  .title-wrap .sub { margin: 2px 0 4px; font-size: clamp(0.85rem, 2.2vw, 1.05rem); }
+  .px #app .title-wrap h1 { font-size: clamp(1.75rem, calc(2 * var(--px-fs)), 40px) !important; line-height: clamp(2rem, calc(2 * var(--px-lh)), 44px) !important; }
+  .title-wrap .title-note { grid-column: 1; margin-top: 0; padding: 4px 8px; display: block; }
+  .title-wrap .title-menu {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    align-self: center;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px;
+  }
+  .title-menu .btn { padding: 4px 8px; }
+
+  #hud, .px #hud {
+    padding: calc(4px + var(--safe-t)) calc(6px + var(--safe-r)) 4px calc(6px + var(--safe-l));
+    gap: 6px;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .hud-l, .h-stats { min-width: 0; padding: 3px 7px; flex: none; }
+  .px .hud-l, .px .h-stats, .px .panel-s { padding: 0 4px; }
+  .h-date { font-size: 0.78rem; white-space: nowrap; }
+  .h-row { font-size: 0.78rem; white-space: nowrap; gap: 4px; }
+  .h-money { font-size: 0.88rem; white-space: nowrap; }
+  .h-energy { font-size: 0.74rem; gap: 4px; }
+  .h-energy .bar, .px .h-energy .bar { min-width: 34px; width: 34px; }
+  .h-quest, .px .h-quest {
+    order: 0;
+    flex: 1 1 0;
+    flex-basis: 0;
+    min-width: 0;
+    max-width: none;
+    min-height: 44px;
+    padding: 3px 7px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .px .h-quest { padding: 4px 6px; }
+  .h-quest b { display: inline; margin-right: 6px; }
+  .h-quest .q-long { display: none; }
+  .h-quest .q:nth-child(2) { display: inline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-quest .q:nth-child(n+3) { display: none; }
+  .hud-r, .px .hud-r { flex: none; flex-wrap: nowrap; align-items: center; gap: 4px; margin-left: 0; }
+  .h-btns { gap: 4px; }
+  .hbtn, .px .hbtn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 1.1rem; }
+
+  .hotbar { bottom: calc(4px + var(--safe-b)); gap: 2px; padding: 3px; }
+  .slot { width: 44px; height: 44px; }
+  .slot > img:not(.pxnum), .slot .ic-seed { width: 34px; height: 34px; }
+  .pad { left: 8px; bottom: 8px; width: 108px; height: 108px; }
+  .pad .knob { width: 44px; height: 44px; margin: -22px; }
+  .abtns { right: 8px; bottom: 8px; gap: 8px; }
+  .tbtn { width: 54px; height: 54px; font-size: 1.1rem; }
+  .tb-a { width: 62px; height: 62px; margin-bottom: 10px; }
+  .prompt { font-size: 0.82rem; padding: 4px 10px; }
+
+  .panel { max-height: calc(100vh - 16px - var(--safe-t) - var(--safe-b)); max-height: calc(100dvh - 16px - var(--safe-t) - var(--safe-b)); --pad-t: 10px; --pad-x: 14px; }
+  .dialog { bottom: calc(6px + var(--safe-b)); max-height: calc(100dvh - 12px - var(--safe-t) - var(--safe-b)); }
+  .dialog .portrait { width: 48px; height: 64px; } /* W5-P-N05: the 1x slot; ui.js gives its canvas the same 48x64 (content box: any frame border adds outside) */
+  .dialog .panel { max-height: calc(100dvh - 16px - var(--safe-t) - var(--safe-b)); padding: 8px 12px; }
 }
 .ic-animal { object-fit: contain; }
+.ic-strip { display: inline-block; flex: none; background-repeat: no-repeat; background-position: 0 0; image-rendering: pixelated; } /* a livestock strip's standing cell at 1:1 (W3-S1-05) */
+.vmap-wrap { display: flex; justify-content: center; margin: 6px 0 8px; }
+canvas.vmap { width: 100%; max-width: 540px; height: auto; aspect-ratio: 60 / 44; display: block; border: 3px solid var(--ui-border); background: #3a5d34; }
+.px canvas.vmap { border-radius: 0; border-color: var(--ui-fg); }
+.vmap-legend { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-bottom: 6px; }
+.vmap-key { display: inline-flex; align-items: center; gap: 4px; }
+.vmap-key i { display: inline-block; width: 10px; height: 10px; border: 1.5px solid #1a1612; }
+.vmap-npcs { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.alm-group { margin: 8px 0; border-top: 1px solid rgba(40,30,18,0.2); padding-top: 6px; }
+.alm-group > summary { cursor: pointer; font-weight: 700; padding: 3px 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.alm-teaser { padding: 6px 8px; margin: 5px 0; border-left: 3px dashed var(--ui-border); background: rgba(0,0,0,0.04); font-size: 0.88rem; color: var(--ui-muted); }
+.alm-teaser .tag { margin-right: 6px; font-weight: 700; }
+.chronicle { margin: 8px 0; }
+.chronicle h3 { margin: 8px 0 4px; }
+.chron-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+.chron-stat { display: flex; flex-direction: column; gap: 2px; padding: 5px 8px; background: rgba(0,0,0,0.06); border: 2px solid var(--ui-border); }
+.px .chron-stat { border-radius: 0; border: 4px solid transparent; border-image: var(--px-well) 2 fill / 4px stretch; background: transparent; }
+.chron-eras { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 3px; }
+.chron-era { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; padding: 3px 8px; background: rgba(0,0,0,0.04); border-left: 3px solid var(--ui-accent); }
+.chron-heir { flex-basis: 100%; } /* W1-S1-14: the steward's heirloom on its own line */
+@media (max-width: 699px) {
+  .chronicle { margin: 6px 0; }
+  .chronicle h3 { margin: 6px 0 3px; }
+  .chron-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 5px; }
+  .chron-stat { padding: 3px 5px; gap: 0; }
+  .chron-eras { gap: 2px; }
+  .chron-era { padding: 2px 6px; }
+}
+
+/* W2-S1-12: a compact selected-item nameplate above #hotbar (hotbar -> 4 px -> nameplate -> 6 px -> #prompt).
+   --hot-top: the hotbar's outer top edge above the safe area; --hn-h: the nameplate's height; --hn-lift: the
+   nameplate's lift above the hotbar. */
+:root { --hot-top: 76px; --hb-bw: 2px; --hn-h: calc(0.74rem * 1.3 + 6px); --hn-lift: 4px; }
+:root.px { --hot-top: 88px; --hb-bw: 8px; --hn-h: calc(var(--px-lh) + 6px); }
+.hot-name { position: absolute; left: 50%; bottom: calc(100% + var(--hb-bw) + var(--hn-lift)); transform: translateX(-50%); max-width: min(90vw, 20rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 10px; font: 700 0.74rem/1.3 var(--ui-font); color: var(--ui-fg); background: var(--ui-bg); border: 2px solid var(--ui-border); border-radius: 999px; pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.px .hot-name { border-radius: 0; box-shadow: 3px 3px 0 rgba(0,0,0,.3); }
+/* W5-S1-03: the nameplate fades (in whole opacity steps) once read; reduced motion keeps it shown. W5-S4-03: it holds
+   1400 ms and fades over 200 ms (WF-5 contract section 4). */
+@keyframes hn-fade { 0%, 87.5% { opacity: 1; } 100% { opacity: 0; } }
+.hot-name { animation: hn-fade 1.6s steps(4, end) forwards; }
+.hot-name[data-v]:not([data-v=""])::after { content: " \B7  " attr(data-v); color: var(--ui-muted); } /* W5-S5-04: item + verb */
+.h-date .d-last { font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+/* W5-S3-03: hotbar -> 4 px -> nameplate -> 6 px -> #prompt everywhere; with the touch pad shown in portrait
+   (body.touch-on, set in layoutVisibility()), the nameplate and prompt lift together clear of the pad. */
+.prompt { bottom: calc(var(--hot-top) + var(--hn-lift) + var(--hn-h) + 6px + var(--safe-b)); }
+@media (max-width: 699px) and (min-height: 501px) {
+  :root { --hot-top: 60px; }
+  :root.px { --hot-top: 72px; }
+  .touch-on { --hn-lift: calc(216px - var(--hot-top)); }
+}
+@media (max-height: 500px) {
+  :root { --hot-top: 58px; }
+  :root.px { --hot-top: 70px; }
+}
+/* W5-S3-05 / Owner Decision 179 (ruling 18): below 360 px viewport width the in-game hotbar wraps to two rows of
+   four 44 px slots (204 px in Pixel mode, 192 px in Simple mode) so all 8 slots stay on screen at 320x568 with zero
+   horizontal overflow. Touch controls lift cleanly above it without overlapping the hotbar or each other, and
+   --hot-top / --hn-lift keep the nameplate and #prompt clear above both. */
+@media (max-width: 359px) {
+  .hotbar { display: grid; grid-template-columns: repeat(4, 44px); }
+  :root { --hot-top: 106px; }
+  :root.px { --hot-top: 118px; }
+  .pad { left: 10px; bottom: 124px; width: 116px; height: 116px; }
+  .pad .knob { width: 48px; height: 48px; margin: -24px; }
+  .abtns { right: 10px; bottom: 126px; gap: 8px; }
+  .tbtn { width: 56px; height: 56px; font-size: 1.15rem; }
+  .tb-a { width: 64px; height: 64px; margin-bottom: 12px; }
+  .touch-on { --hn-lift: calc(246px - var(--hot-top)); }
+}
+
+/* W5-S3-02: portrait phones lay the HUD out as a grid, never a content-driven staircase. The safe default (under
+   360 px, 125%/150% text, or when ui.fitHud() finds the first row too wide) is two aligned rows of date/clock, then
+   cash/energy beside the buttons, then the goals. From 360 px at 100% text, the compact form is two rows: date/clock,
+   cash/energy and the three 44 px buttons, then the full-width goals button. The compact row hides the year (shown
+   after the clock from 390 px), the weather word and the energy maximum visually; all stay in the text and labels. */
+.h-yr { display: none; }
+@media (max-width: 699px) and (min-height: 501px) {
+  #hud, .px #hud { display: grid; grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: "d d" "s b" "q q"; gap: 4px; align-items: stretch; }
+  .hud-r, .px .hud-r { display: contents; }
+  .hud-l { grid-area: d; } .h-stats { grid-area: s; min-width: 0; } .h-btns { grid-area: b; align-self: center; } #hud .h-quest { grid-area: q; }
+  .h-energy .bar, .px .h-energy .bar { min-width: 16px; width: auto; }
+}
+@media (min-width: 360px) and (max-width: 699px) and (min-height: 501px) {
+  :root[data-text-scale="1"] #hud:not(.stack) { grid-template-columns: max-content 1fr max-content; grid-template-areas: "d s b" "q q q"; }
+  :root[data-text-scale="1"] #hud:not(.stack) .h-stats { min-width: auto; } /* so a wide purse overflows the row (and fitHud stacks it) instead of hiding under the buttons */
+  :root[data-text-scale="1"] #hud:not(.stack) :is(.d-yr, .d-last, .wx-w, .e-max) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :root[data-text-scale="1"] #hud:not(.stack) :is(.h-date, .h-row) { white-space: nowrap; }
+  :root[data-text-scale="1"] #hud:not(.stack) .h-date.last { text-decoration: underline; text-underline-offset: 2px; }
+  :root[data-text-scale="1"] #hud:not(.stack) .h-date.last::after { content: ' !'; }
+}
+@media (min-width: 390px) and (max-width: 699px) and (min-height: 501px) {
+  :root[data-text-scale="1"] #hud:not(.stack) .h-yr { display: inline; margin-left: 4px; }
+}
+/* W6-S5-12: the portrait phone's top row is one even band: the date/clock panel, the purse/energy panel and the three
+   buttons share the buttons' 44 px height at 100% text (two text lines on a 14 px pitch inside the pixel frame, no
+   notch under the buttons), and stretch to one shared height when larger text needs more; the goals button below
+   is 44 px too. Landscape phones keep their own single-row HUD (max-height: 500px). */
+@media (max-width: 699px) and (min-height: 501px) {
+  #hud .hud-l, #hud .h-stats { min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
+  #hud .h-btns { align-self: stretch; align-items: center; }
+  :root[data-text-scale="1"] #hud :is(.hud-l, .h-stats) { height: 44px; padding-top: 0; padding-bottom: 0; }
+  :root.px[data-text-scale="1"] #hud :is(.hud-l, .h-stats) { --px-lh: 18px; border-width: 4px; border-image-width: 4px; padding: 0 6px; }
+  :root[data-text-scale="1"] #hud .h-quest { height: 44px; }
+}
+/* W6-S5-12: the goals tracker is a button that opens Journal Goals, and says so with a chevron at its right end (a
+   whole-pixel mask in the text colour, kept clear of the ellipsis by the button's own right padding). */
+#hud .h-quest { position: relative; padding-right: 22px; --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='5' height='7' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='2' height='1'/%3E%3Crect x='1' y='1' width='2' height='1'/%3E%3Crect x='2' y='2' width='2' height='1'/%3E%3Crect x='3' y='3' width='2' height='1'/%3E%3Crect x='2' y='4' width='2' height='1'/%3E%3Crect x='1' y='5' width='2' height='1'/%3E%3Crect x='0' y='6' width='2' height='1'/%3E%3C/svg%3E"); }
+#hud .h-quest::after { content: ''; position: absolute; right: 6px; top: 50%; width: 10px; height: 14px; margin-top: -7px; background: var(--ui-fg); pointer-events: none;
+  -webkit-mask: var(--chev) center / 10px 14px no-repeat; mask: var(--chev) center / 10px 14px no-repeat; }
+
+/* W2-S4-02: the Day-1 Break ground spotlight reads as one underlined goal ("Start here" carries the meaning, not colour). */
+.h-quest.spotlight .q-spot { text-decoration: underline; text-decoration-color: var(--ui-accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+/* W5-S4-01: UI motion tokens (WF-5 contract section 4). Pixel UI moves in whole 2 px steps (CD-WF5-05: no fractional
+   scale or blur); ui.applyTheme(ch) sets --dur-mult per era (Ch 1 1.15 -> Ch 6 0.85), paired with the era's UI voice. */
+:root { --px-step: 2px; --dur-press: 40ms; --dur-hover: 60ms; --dur-snap: 90ms; --dur-panel: 130ms; --dur-toast: 160ms; --dur-refuse: 140ms; --dur-gauge: 220ms; --ease-out-crisp: cubic-bezier(.2, .85, .3, 1); --dur-mult: 1; }
+/* A press drops 2 px at once (the bevel inverts) and springs back over --dur-press; a hover brightens on desktop. */
+.btn, .tab, .hbtn, .slot, .tbtn { transition: translate calc(var(--dur-press) * var(--dur-mult)) steps(2), filter calc(var(--dur-hover) * var(--dur-mult)) var(--ease-out-crisp); }
+:is(.btn, .tab, .hbtn, .slot):not([disabled]):active, .tbtn:active, .tbtn.pressed { translate: 0 var(--px-step); transition-duration: 0s; }
+.btn:not([disabled]):active { box-shadow: inset 0 2px 0 rgba(0,0,0,.25); }
+.px :is(.btn, .tab):not([disabled]):active { box-shadow: inset 2px 2px 0 rgba(0,0,0,.28), inset -2px -2px 0 rgba(255,255,255,.18); }
+.hbtn:active, .tbtn:active, .tbtn.pressed { box-shadow: inset 0 2px 0 rgba(0,0,0,.3); }
+@media (hover: hover) { :is(.btn, .tab, .hbtn, .slot):not([disabled]):hover { filter: brightness(1.08); } }
+/* The held A button rings once on each hold-to-repeat use (main.js), inside its frame. */
+@keyframes rep { from { box-shadow: inset 0 0 0 4px var(--ui-accent); } }
+.tbtn.rep { animation: rep calc(var(--dur-gauge) * var(--dur-mult)) steps(2); }
+/* A refusal inside a screen (ui_refuse) nudges the control that asked 2 px left and right. */
+@keyframes refuse { 0%, 50% { translate: calc(-1 * var(--px-step)) 0; } 25%, 75% { translate: var(--px-step) 0; } }
+.shake-refuse { animation: refuse calc(var(--dur-refuse) * var(--dur-mult)) steps(1, end); }
+
+/* W5-S4-05: toasts drop 4 px into the lane in two whole-px steps (160 ms), bump 2 px up on a repeat xN (110 ms) and
+   fade out (120 ms; ui.js removes them after). */
+@keyframes t-in { from { opacity: 0; translate: 0 calc(-2 * var(--px-step)); } }
+@keyframes t-bump { 50% { translate: 0 calc(-1 * var(--px-step)); } }
+@keyframes t-out { to { opacity: 0; } }
+.toast { animation: t-in calc(var(--dur-toast) * var(--dur-mult)) steps(2); }
+.toast.bump { animation: t-bump calc(110ms * var(--dur-mult)) steps(1, end); }
+.toast.out { animation: t-out calc(120ms * var(--dur-mult)) var(--ease-out-crisp) forwards; }
+
+/* W5-S4-02: a screen's first open fades its backdrop in and settles the panel 8 px (a conversation 10 px) up in whole
+   2 px steps over 130 ms; input works throughout. ui.hide() leaves an inert copy (.screen.out) fading for 80 ms under
+   whatever opens next. In-place refreshes keep the same elements, so nothing replays. */
+@keyframes scr-in { from { opacity: 0; } }
+@keyframes scr-out { to { opacity: 0; } }
+@keyframes rise8 { from { translate: 0 8px; } }
+@keyframes rise10 { from { translate: 0 10px; } }
+.screen:not(.title) { animation: scr-in calc(var(--dur-panel) * var(--dur-mult)) var(--ease-out-crisp); }
+.screen:not(.title):not(.out) > .panel { animation: rise8 calc(var(--dur-panel) * var(--dur-mult)) steps(4); }
+.screen.dlg:not(.out) > .dialog { animation: rise10 calc(var(--dur-panel) * var(--dur-mult)) steps(5); }
+.screen.out { z-index: 19; pointer-events: none; animation: scr-out calc(80ms * var(--dur-mult)) var(--ease-out-crisp) forwards; }
+
+/* W5-S4-03: HUD and hotbar feedback, still when all is well (G01-P03). A cash change floats a chip under the purse (10 px
+   in 2 px steps, 650 ms) while ui.roll() counts the balance (240 ms); the energy fill eases (220 ms) over a ghost that
+   drains behind it (380 ms), a restore flashes the fill, and only low energy (<= 15) and an empty jug ring on a slow
+   1.4 s outline cadence; goal progress rings the tracker (300 ms) and 5/5 ready adds a gold rim; the prompt pops in
+   4 px (90 ms), a bite turns it gold with a '!' and a 2-step hop; the selected hotbar slot sits 2 px up. */
+.h-stats, .h-energy .bar { position: relative; }
+.m-chip { position: absolute; right: 4px; top: calc(100% + 2px); padding: 0 4px; font: 700 0.74rem/1.3 var(--ui-font); color: var(--ui-fg); background: var(--ui-bg); border: 2px solid var(--ui-accent); pointer-events: none; white-space: nowrap; }
+.px .m-chip { font-weight: 400; }
+@keyframes m-rise { from { translate: 0 10px; } to { opacity: 0; } }
+.m-chip.go { animation: m-rise calc(650ms * var(--dur-mult)) steps(5) forwards; }
+#h-ebar { position: relative; transition: width calc(var(--dur-gauge) * var(--dur-mult)) var(--ease-out-crisp); }
+.h-energy .bar .eg { position: absolute; left: 0; top: 0; bottom: 0; background: #f4ecd8; opacity: .55; transition: width calc(380ms * var(--dur-mult)) var(--ease-out-crisp); }
+.px #h-ebar, .px .h-energy .bar .eg { transition-timing-function: steps(5); }
+@keyframes flash { from { filter: brightness(1.6); } }
+#h-ebar.flash { animation: flash calc(var(--dur-gauge) * var(--dur-mult)) steps(2); }
+@keyframes cad { 50% { outline-color: transparent; } }
+.h-energy.low .bar, .hotbar .jug-empty .jug { outline: 2px solid #e04a3a; outline-offset: 1px; animation: cad calc(1.4s * var(--dur-mult)) steps(1, end) infinite; }
+@keyframes q-up { from, 66% { box-shadow: inset 0 0 0 2px var(--ui-accent); } }
+.h-quest.q-up { animation: q-up calc(300ms * var(--dur-mult)) steps(1, end); }
+.h-quest.goals-ready { box-shadow: 0 0 0 2px #d4af37; }
+@keyframes pop { from { opacity: 0; translate: 0 4px; } }
+.prompt.pop { animation: pop calc(var(--dur-snap) * var(--dur-mult)) steps(2); }
+@keyframes hop { 33% { translate: 0 -2px; } 66% { translate: 0 -4px; } }
+.prompt.bite { background: #f2c14e; color: #1a1206; animation: hop calc(180ms * var(--dur-mult)) steps(1, end) 2; }
+.prompt.bite::before { content: '!'; margin-right: 6px; padding: 0 4px; color: #f2c14e; background: #1a1206; }
+.hotbar .slot.sel { transform: translateY(calc(-1 * var(--px-step))); }
+
+/* W5-S4-04: the Morning Summary's rows come in 60 ms apart (the last by 420 ms) and the Chronicle's six stewards 120 ms
+   apart (ui.js sets --i), 4 px up in 2 px steps; the button row never waits. The closing copy does not replay them. */
+@keyframes row-in { from { opacity: 0; translate: 0 4px; } }
+.screen:not(.out) .cer > :not(.row), .screen:not(.out) .chron-era { animation: row-in calc(var(--dur-snap) * var(--dur-mult)) steps(2) calc(var(--i, 0) * var(--stg, 60ms) * var(--dur-mult)) backwards; }
+.chron-era { --stg: 120ms; }
+
+/* W5-S4-06: the reduced-motion bridge. main.js sets html.rm from the Motion setting (Follow system / Reduced) and
+   html.motion-full for Full; the system rule covers the page before the script runs, unless Motion is Full. Every UI
+   transition and animation stops (the .pad fade, the nameplate fade, presses, toasts, the screen beats): what they
+   show is still there, at once. */
+.rm *, .rm ::before, .rm ::after { transition: none !important; animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not(.motion-full) *, :root:not(.motion-full) ::before, :root:not(.motion-full) ::after { transition: none !important; animation: none !important; }
+}

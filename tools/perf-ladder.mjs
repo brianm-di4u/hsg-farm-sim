@@ -36,7 +36,7 @@ const RUNGS = {
   frames: [4, 8, 16, 32].map((f) => ({ label: `60 sprites 32x48, ${f} frames`, bench: { sprites: 60, size: [32, 48], frames: f } })),
   lights: [0, 16, 64, 256].map((n) => ({ label: `${n} extra lights at night`, time: 1290, bench: { lights: n } })),
   particles: [0, 250, 500, 1000, 2000].map((n) => ({ label: `${n} particles`, bench: { particles: n } })),
-  tile: [16, 24, 32].map((t) => ({ label: `tile ${t}`, tile: t, bench: null })),
+  tile: [32].map((t) => ({ label: `tile ${t}`, tile: t, bench: null })), // 16/24 tiers retired (CD-WF3-04): T=32 only
 };
 const url = (tile) => pathToFileURL(path.join(GAME, 'index.html')).href + `?style=pixel&tile=${tile}`;
 const rows = [];

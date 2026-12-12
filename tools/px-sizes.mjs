@@ -28,6 +28,8 @@ for (let era = 1; era <= 6; era++) {
 const log = await page.evaluate(() => window.__game.act('sizeLog'));
 await browser.close();
 const out = {};
-for (const [name, ws] of Object.entries(log).sort()) out[name] = Object.keys(ws).map(Number).sort((a, b) => a - b);
+// icon-* sprites are UI icons packed into a bounded 32 px box (tools/pack-px.py ICON_MAX, W3-P-N02): their world-drop
+// and overlay draws must not shrink them, so they are left out of the survey.
+for (const [name, ws] of Object.entries(log).sort()) if (!name.startsWith('icon-')) out[name] = Object.keys(ws).map(Number).sort((a, b) => a - b);
 fs.writeFileSync(path.resolve(HERE, '..', 'art-src', 'px-sizes.json'), JSON.stringify(out, null, 1) + '\n');
 console.log(`\n${Object.keys(out).length} images surveyed → art-src/px-sizes.json`);

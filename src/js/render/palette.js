@@ -60,21 +60,210 @@ export function palette(ch, sea) {
 
 // UI theme per chapter: panel background, text, accent (accent text), muted text, border.
 export const UI_THEME = {
-  1: { bg: '#1F3324', fg: '#EDEAE2', accent: '#C99A92', accentFg: '#1F3324', muted: '#BFC7B0', border: '#5C7A3A', font: 'var(--font-body-serif)', display: 'var(--disp-frontier)' },
-  2: { bg: '#EFE8DA', fg: '#2A2420', accent: '#8E3B2B', accentFg: '#FFFFFF', muted: '#5A4330', border: '#A58A64', font: 'var(--font-body-serif)', display: 'var(--disp-frontier)' },
-  3: { bg: '#F2EFE8', fg: '#1F2A24', accent: '#A9432C', accentFg: '#FFFFFF', muted: '#5A4C38', border: '#D9A23A', font: 'var(--font-body-serif)', display: 'var(--disp-victorian)' },
-  4: { bg: '#1F1C2E', fg: '#D8CFBD', accent: '#D4AF37', accentFg: '#14121F', muted: '#A8A3AE', border: '#D4AF37', font: 'var(--font-body-sans)', display: 'var(--disp-deco)' },
-  5: { bg: '#FFF6E0', fg: '#222222', accent: '#1F7F78', accentFg: '#FFFFFF', muted: '#34424A', border: '#3FBFB5', font: 'var(--font-body-sans)', display: 'var(--disp-mid)' },
-  6: { bg: '#183F63', fg: '#F6F3EC', accent: '#F2A541', accentFg: '#183F63', muted: '#C3D3DF', border: '#4C8FA8', font: 'var(--font-body-sans)', display: 'var(--disp-modern)' },
+  1: { bg: '#1F3324', fg: '#EDEAE2', accent: '#C99A92', accentFg: '#1F3324', muted: '#BFC7B0', border: '#5C7A3A', font: 'var(--font-body-serif)', display: 'var(--disp-frontier)', displayWeight: 700 },
+  2: { bg: '#EFE8DA', fg: '#2A2420', accent: '#8E3B2B', accentFg: '#FFFFFF', muted: '#5A4330', border: '#A58A64', font: 'var(--font-body-serif)', display: 'var(--disp-frontier)', displayWeight: 700 },
+  3: { bg: '#F2EFE8', fg: '#1F2A24', accent: '#A9432C', accentFg: '#FFFFFF', muted: '#5A4C38', border: '#D9A23A', font: 'var(--font-body-serif)', display: 'var(--disp-victorian)', displayWeight: 700 },
+  4: { bg: '#1F1C2E', fg: '#D8CFBD', accent: '#D4AF37', accentFg: '#14121F', muted: '#A8A3AE', border: '#D4AF37', font: 'var(--font-body-sans)', display: 'var(--disp-deco)', displayWeight: 700 },
+  5: { bg: '#FFF6E0', fg: '#222222', accent: '#1F7F78', accentFg: '#FFFFFF', muted: '#34424A', border: '#3FBFB5', font: 'var(--font-body-sans)', display: 'var(--disp-mid)', displayWeight: 400 },
+  6: { bg: '#183F63', fg: '#F6F3EC', accent: '#F2A541', accentFg: '#183F63', muted: '#C3D3DF', border: '#4C8FA8', font: 'var(--font-body-sans)', display: 'var(--disp-modern)', displayWeight: 700 },
 };
+// W5-S5-03: High-contrast HUD tokens (every pair >= 7:1, AAA) that keep each chapter's polarity: dark on Ch 1/4/6,
+// light on Ch 2/3/5. The era's fonts and frame material stay.
+const HC_DARK = { bg: '#0A0C0F', fg: '#FFFFFF', accent: '#FFD43B', accentFg: '#0A0C0F', muted: '#D7DCE3', border: '#FFFFFF' };
+const HC_LIGHT = { bg: '#FFFFFF', fg: '#0A0C0F', accent: '#0B3D91', accentFg: '#FFFFFF', muted: '#30353D', border: '#0A0C0F' };
+export const hcTheme = (ch) => ({ ...(UI_THEME[ch] || UI_THEME[3]), ...(darkPanel(ch) ? HC_DARK : HC_LIGHT), hc: 1 });
+// W5-S2-04: the UI's dual-encoded semantic tokens (--sem-*), synced to the WF-2 ledger above (SEMANTIC_ACCENTS): one
+// colour for the dark-panel chapters (1, 4, 6) and one for the light ones (2, 3, 5), each >= 3:1 on its panel and
+// always paired with a glyph or pattern (the toast icons, the low-energy '!' and stripes, the bite '!').
+export const SEM_TOKENS = Object.freeze({
+  opportunity: Object.freeze({ dark: '#F4C542', light: '#8A5A00', glyph: '★ !' }),
+  positive: Object.freeze({ dark: '#7EE88A', light: '#1E6B2E', glyph: '+ ✓' }),
+  thermal: Object.freeze({ dark: '#58E0FF', light: '#0F5D7A', glyph: 'droplet' }),
+  warning: Object.freeze({ dark: '#F2A541', light: '#9A4D00', glyph: '▲ !' }),
+  danger: Object.freeze({ dark: '#FF6B5A', light: '#B42318', glyph: '! ×' }),
+});
+export const darkPanel = (ch) => [1, 4, 6].includes(ch);
 
 // Night tint and light color per chapter's light source.
-// Canvas sign faces per chapter (loaded from assets/fonts.css).
-export const SIGN_FONT = { 1: '"IM Fell English", Georgia, serif', 2: '"IM Fell English", Georgia, serif', 3: '"Playfair Display", Georgia, serif', 4: '"Josefin Sans", "Century Gothic", sans-serif', 5: 'Righteous, "Arial Black", sans-serif', 6: 'Outfit, system-ui, sans-serif' };
-export const FONT_FAMILIES = ['IM Fell English', 'Playfair Display', 'Josefin Sans', 'Righteous', 'Outfit', 'Alegreya', 'Nunito Sans', 'DotGothic16'];
+// Canvas sign faces per chapter (Simple mode): system font stacks only. The bundled Simple-mode serif/sans faces were
+// dropped by Owner Decision 95 (OQ-WF6-02, W3-S4-02); Pixel mode draws signs with the bitmap font instead.
+export const SIGN_FONT = { 1: 'Georgia, "Times New Roman", serif', 2: 'Georgia, "Times New Roman", serif', 3: 'Georgia, "Times New Roman", serif', 4: '"Century Gothic", "Trebuchet MS", system-ui, sans-serif', 5: '"Arial Black", "Trebuchet MS", system-ui, sans-serif', 6: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' };
+// The bundled pixel faces preloaded at start, each at the weight assets/fonts.css declares (Simple mode's own stacks are
+// system fonts and need no load).
+export const PIXEL_FONT_LOADS = [
+  ['400', 'Vapors Pixel'], ['400', 'DotGothic16'],
+  ['400', 'Pixelify Sans'], ['700', 'Pixelify Sans'],
+  ['400', 'Silkscreen'], ['700', 'Silkscreen'],
+  ['400', 'Jersey 10'],
+];
 
 export const LIGHT = {
   fire: { col: '#ffb060', r: 3.2 }, lantern: { col: '#ffc070', r: 2.6 }, gas: { col: '#ffe0a0', r: 2.6 },
   neon: { col: '#ff6070', r: 2.6, alt: '#4fc3ff' }, sodium: { col: '#ffb040', r: 3.0 }, led: { col: '#d6e4ff', r: 3.4 },
 };
 export const NIGHT = { 1: '#0a1020', 2: '#0d1224', 3: '#101428', 4: '#14121f', 5: '#0e1630', 6: '#0a1a30' };
+
+// WF-2 Locked 5-Layer Visual Contrast Budget (L1-L5) & 5-Semantic Dual-Encoding Ledger (W2-S1-06, hsar-web #6).
+// Governs Wave 2 renderer updates (scene.js, terrain.js, palette.js) and WF-3 Wave 3 art generation.
+export const CONTRAST_LAYERS = Object.freeze({
+  L1: Object.freeze({
+    name: 'Focal Actors & States',
+    valueRange: Object.freeze([0.12, 0.96]),
+    actorMidtoneMin: 0.42,
+    satMax: 0.85,
+    outlineMaxL: 0.18,
+    chibiMinCss: Object.freeze([30, 45]),
+  }),
+  L2: Object.freeze({
+    name: 'Interactive Props & Active Doors',
+    valueRange: Object.freeze([0.18, 0.86]),
+    satMax: 0.62,
+    outlineMaxL: 0.18,
+    closedStoreCol: '#484E56',
+  }),
+  L3: Object.freeze({
+    name: 'Backdrop Facades & Townsfolk',
+    valueRange: Object.freeze([0.24, 0.78]),
+    satMax: 0.42,
+    hydrantMaxS: 0.45,
+    townsfolkOutlineL: Object.freeze([0.20, 0.25]),
+  }),
+  L4: Object.freeze({
+    name: 'Ground & Areas of Rest',
+    valueRange: Object.freeze([0.30, 0.66]),
+    satMax: 0.36,
+    fieldHeadlandAlpha: 0.24,
+    fieldStripeAlpha: 0.13,
+    waterSparkleMaxAlpha: 0.35,
+  }),
+  L5: Object.freeze({
+    name: 'Atmosphere & UI Framing',
+    nightMaxAlpha: 0.75,
+    fogPocketTiles: 1.8,
+    washMaxAlpha: 0.28,
+    wcagMin: 4.5,
+  }),
+});
+
+// W3-S2-06: the atmosphere and surface-lighting presets, one artist-facing table read by scene.js and terrain.js.
+// `a` is Pixel mode's alpha, `aSmooth` Simple mode's (?art=0). Nothing else holds a copy.
+export const MAT_LIGHT = Object.freeze({
+  // [colour, alpha] over the day, fading with darkness and fog
+  eraTint: Object.freeze({ 1: ['#2f5a48', 0.07], 2: ['#a07850', 0.09], 3: ['#c89040', 0.05], 4: ['#e8b878', 0.07], 5: ['#ff9060', 0.04], 6: ['#3a6a98', 0.04] }),
+  // minutes: dawn fades over `span` to `end`, golden hour ramps `from`..`to`, dusk splits at `split`; Pixel alpha in 1/steps
+  todCurve: Object.freeze({
+    dawn: Object.freeze({ end: 450, span: 90, col: '#ff9a7a', a: 0.2 }),
+    golden: Object.freeze({ from: 960, to: 1110, col: '#ffa848', a: 0.24, aSmooth: 0.38 }),
+    dusk: Object.freeze({ to: 1220, split: 1160, cols: Object.freeze(['#e8806a', '#9a5a9a']), a: 0.28, aSmooth: 0.17 }),
+    steps: 10,
+  }),
+  // fog lifts by `until` over `fade` minutes: drifting layers [speed, alpha], a veil, a clear pocket (tiles) round the player
+  weatherWash: Object.freeze({
+    rain: Object.freeze({ col: '#222e46', a: 0.32, colSmooth: '#283448', aSmooth: 0.2 }),
+    snow: Object.freeze({ col: '#d6e2f0', a: 0.12 }),
+    fog: Object.freeze({ until: 720, fade: 200, layers: Object.freeze([[0.006, 0.3], [0.011, 0.2]]), layersSmooth: Object.freeze([[0.006, 0.55], [0.011, 0.4]]), veil: '#e8eef0', a: 0.1, aSmooth: 0.22, pocket: Object.freeze([1.8, 1.5]) }),
+  }),
+  // per-era colour, Pixel ceiling (L5), darkness steps, pre-dawn (before 08:00) share
+  night: Object.freeze({ col: NIGHT, maxAlpha: CONTRAST_LAYERS.L5.nightMaxAlpha, steps: 5, preDawn: 0.55 }),
+  // lamps (colour, radius in tiles), lit windows, stall lanterns, sign floods, neon by era
+  lamp: LIGHT,
+  window: Object.freeze({ col: '#ffcf7a', a: 0.52, r: Object.freeze([0.36, 0.28]) }),
+  underEave: Object.freeze({ col: '#ffd278', a: 0.48, r: Object.freeze([0.48, 0.36]) }),
+  sign: Object.freeze({ flood: '#ffe2b0', a: Object.freeze({ neon: 0.8, A: 0.42, B: 0.16 }) }),
+  neon: Object.freeze({ 4: Object.freeze({ club: '#ff4a6a', court: '#4fd8ff', radio: '#ffb040' }), 5: Object.freeze({ motel: '#ff5a7a', drivein: '#4fe0ff', zoo: '#ff8a3a' }) }),
+  // creek flow lines, sparkles (<= L4's 0.35: fishing ripples read first), terrain depth [alpha, shade], foam [colour, width, alpha]
+  water: Object.freeze({
+    flowCol: '#e8f6f2', flowAlpha: 0.2, sparkleCol: '#ffffff', sparkleMaxAlpha: Math.min(0.32, CONTRAST_LAYERS.L4.waterSparkleMaxAlpha),
+    deep: Object.freeze([0.38, -0.35]), deeper: Object.freeze([0.28, -0.5]), foam: Object.freeze([Object.freeze(['#cfe8e0', 0.22, 0.22]), Object.freeze(['#ffffff', 0.035, 0.55])]),
+  }),
+  // sun shadows swing west to east (`swing` tiles), fall `south` (+ `southSwing`), fade under weather
+  shadow: Object.freeze({ a: 0.26, swing: 1.8, south: 0.34, southSwing: 0.12, weather: Object.freeze({ rain: 0.3, snow: 0.3, fog: 0.45 }) }),
+  // panorama edge vignette: two-circle radial (radii x short/long side, centres x height), in `steps` bands (Bayer-blended if `dither`)
+  vista: Object.freeze({ vignette: Object.freeze({ col: '#0a0806', a: 0.45, inner: 0.3, outer: 0.75, cy0: 0.45, cy1: 0.5, steps: 9, dither: false }) }),
+});
+
+export const SEMANTIC_ACCENTS = Object.freeze({
+  opportunity: Object.freeze({
+    col: '#F4C542', ink: '#1A1612',
+    shapes: Object.freeze(['!', '…', 'ring+star', 'door-beacon']),
+    role: 'Unseen quest !, fishing bite !, 7-9 art-px ripe ring+star badge, 5/5 farmhouse door beacon',
+  }),
+  ready: Object.freeze({
+    col: '#7EE88A', ink: '#142618',
+    shapes: Object.freeze(['✓', '♥', 'bracket']),
+    role: 'Time-gated deliverable quest ✓, open hearts-goal ♥ cue, valid target bracket',
+  }),
+  thermal: Object.freeze({
+    col: '#58E0FF', ink: '#1C4A5C',
+    shapes: Object.freeze(['concentric-2-ring', 'droplet+rim']),
+    role: 'Concentric fishing-ripple hotspots, watered-soil droplet + south rim, thermal soak basin',
+  }),
+  warning: Object.freeze({
+    col: '#E85A3A', ink: '#C8AE74',
+    shapes: Object.freeze(['slumped-stalk+x', 'amber-x-bracket', 'wilt-tag']),
+    role: 'Slumped dry-stalk wilted crop + x, invalid non-field hoe bracket, low-energy & 7-day wilt warnings',
+  }),
+  commerce: Object.freeze({
+    col: '#FFF2C2', accent: '#E8B84A', closed: '#484E56', heritage: '#7B7468',
+    shapes: Object.freeze(['trade-bracket+mat+lantern', 'bronze-wall-plaque']),
+    role: 'Class A active storefront fascia + open/closed lantern vs Class B recessed Bathhouse Row plaque',
+  }),
+});
+
+export const PROTECTED_SPIKES = Object.freeze({
+  decoNeon1931: Object.freeze({ club: '#FF4A6A', clubHours: '19:00-01:00', court: '#4FD8FF', radio: '#FFB040' }),
+  kodachrome1955: Object.freeze({ turquoise: '#3FBFB5', coral: '#F26B5B', scope: 'Drive-In & Motor Hotel only (off passive Bathhouse Row)' }),
+  vistas: Object.freeze(['vista-1', 'vista-2', 'vista-3', 'vista-4', 'vista-5', 'vista-6']),
+  eraFrames: Object.freeze(['stitch', 'grain', 'bead', 'double', 'chrome', 'led']),
+  hcHandoff: 'WF-5 W6-S5-06 (Pixel body.hc high-contrast CSS enforcement)',
+});
+
+// WF-2 Locked Pre-Pen Thematic Constraints & Six Two-Tone Silhouette Gate (W2-S2-01, G02-P01/G02-P03).
+export const SILHOUETTE_GATE = Object.freeze({
+  thematicBriefs: Object.freeze({
+    settlerHut1807: Object.freeze({ asset: 'prop-hut / bld-hut', maxPlacedTiles: 2, owner: 'WF-3 W3-S3-01', rule: 'Rectangular notched-log / split-shake 1807 Arkansas settler cabin (zero circular stone yurts or Southwestern curtains)' }),
+    mauricePodium: Object.freeze({ asset: 'prop-fund', coord: Object.freeze([36, 12]), ch: 6, owner: 'WF-3 W3-S3-02', rule: 'Grounded civic Maurice Restoration Kiosk podium (44x46) replacing floating-coin crate' }),
+    coldSpringBasin: Object.freeze({ asset: 'prop-coldspring', coord: Object.freeze([8, 3]), chMin: 2, owner: 'WF-3 W3-S3-03', rule: 'Stone-curbed Cold Spring bottling basin from Ch 2+' }),
+    calibratedProps: Object.freeze({ hydrantMaxPx: Object.freeze([16, 22]), hydrantMaxS: 0.45, chibiMinCss: Object.freeze([30, 45]), owner: 'WF-3 W3-S3-02', rule: 'Calibrated street-hydrant & vehicle proportions preserving AC34 chibi scale (CD-WF6-03)' }),
+    gardenTiller: Object.freeze({ asset: 'icon-tiller', chMin: 5, label: 'Garden tiller', owner: 'WF-1 W1-S5-03 / WF-3 W3-S3-12', rule: 'Ch 5-6 distinct Garden tiller icon and name parity' }),
+  }),
+  monochromeChecks: Object.freeze([
+    'settlerHut1807',
+    'townBuildingClasses',
+    'outlinePhysicality',
+    'monochromeCropLifecycle',
+    'wave3CastPortraits',
+    'wayfindingAnchors',
+  ]),
+  wayfindingCoords: Object.freeze({
+    bridgehead: Object.freeze([21, 14]),
+    ridgeTrail: Object.freeze([38, 12]),
+    aveSouth: Object.freeze([36, 26]),
+    coldSpring: Object.freeze([8, 3]),
+    mauriceFund: Object.freeze([36, 12]),
+  }),
+});
+
+// WF-2 Narrow 4-Pillar Mood Board & Single-Dialect T=32 Pixel Style Fence (W2-S2-02, CD-WF2-03, W5-S2-01).
+export const STYLE_FENCE = Object.freeze({
+  gridTilePx: 32,
+  moodPillars: Object.freeze([
+    'Hard-edged 16-bit postcard pixel craft (T=32, flat hue-shifted clusters, selective 1-px outlines, 4x4 Bayer lighting)',
+    'Six-epoch Hot Springs materiality (1807 pine/log -> 1871 board-and-batten -> 1886 brick/brass -> 1931 stucco/Deco neon -> 1955 Kodachrome -> 2026 lake/restored brick)',
+    'Checkerboard Areas of Rest (calm muted terrain/facades letting foreground gameplay pop)',
+    'Protected vista-1..6 panoramas and six era-material 9-slice UI borders (CD-WF6-04)',
+  ]),
+  retainedPixelFonts: Object.freeze(['Vapors Pixel', 'DotGothic16', 'Pixelify Sans', 'Silkscreen', 'Jersey 10']),
+  retiredDisplayFonts: Object.freeze(['Jacquard 12', 'Jacquarda Bastarda 9', 'Micro 5']),
+  bannedInPixelMode: Object.freeze([
+    'smooth-radial-gradient',
+    'untextured-vector-overlay',
+    'non-pixel-wipe-banner',
+    'blackletter-micro5-headings',
+    'vapors-pixel-faux-bold',
+  ]),
+  handoffs: Object.freeze({
+    wf3Kits: 'WF-3 W6-S4-03 / W3-S2-04 (T=32 Ch 1-2 thermal pools, bridges, docks, rails)',
+    wf3FontDrop: 'WF-3 W3-S4-02 / WF-5 W5-S2-01 (drop 9 Simple-only + 3 retired WOFF2 fonts & update check-file-url.mjs)',
+  }),
+});

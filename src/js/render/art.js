@@ -5,7 +5,26 @@ import { noise } from '../sim/rng.js';
 import { mix, shade, rgba } from './palette.js';
 import { SKINS, ITEMS, CROPS } from '../sim/data.js';
 
-const cache = new Map();
+// A Map with a size ceiling that forgets the least recently used entry (W3-S4-05): a hit moves its key to the end of
+// the Map's insertion order, and a set past the cap drops the first (oldest) key. Render caches use it so a long
+// multi-chapter session can't pile up composed canvases.
+export function lruCache(cap) {
+  const m = new Map();
+  return {
+    cap,
+    get(k) { const v = m.get(k); if (v !== undefined) { m.delete(k); m.set(k, v); } return v; },
+    set(k, v) { m.delete(k); m.set(k, v); if (m.size > cap) m.delete(m.keys().next().value); return v; },
+    has: (k) => m.has(k),
+    keys: () => [...m.keys()],
+    clear() { m.clear(); },
+    get size() { return m.size; },
+  };
+}
+// Composed sprites, labels, icons and dust puffs. A frame draws well under the cap (tests/w4-b09.test.mjs measures it),
+// and the game also clears it at each start and era turn (main.js startGame/doTurn).
+export const ART_CACHE_CAP = 512;
+const cache = lruCache(ART_CACHE_CAP);
+export const artCache = cache;
 export function clearArt() { cache.clear(); }
 export function cached(k, w, h, draw) {
   let c = cache.get(k);
@@ -251,6 +270,16 @@ export function drawPerson(ctx, look, face, frame, u) {
   for (const [lx, off] of [[-0.14, step], [0.04, -step]]) { ctx.fillStyle = look.pants; ctx.fillRect(cx + lx * u, by - u * 0.42 + Math.max(0, off), u * 0.12, u * 0.36 - Math.abs(off)); ctx.strokeRect(cx + lx * u, by - u * 0.42 + Math.max(0, off), u * 0.12, u * 0.36 - Math.abs(off)); }
   // body
   ctx.fillStyle = look.shirt; rr(ctx, cx - u * 0.24, by - u * 0.86, u * 0.48, u * 0.5, u * 0.1); ctx.fill(); ctx.stroke();
+  if (look.neckerchief && face !== 'up') {
+    R(ctx, cx - u * 0.12, by - u * 0.86, u * 0.24, u * 0.1, look.neckerchief);
+    R(ctx, cx - u * 0.04, by - u * 0.76, u * 0.08, u * 0.08, look.neckerchief);
+  }
+  if (face === 'up' && look.rearAnchor) {
+    ctx.fillStyle = look.rearAnchor;
+    R(ctx, cx - u * 0.2, by - u * 0.82, u * 0.4, u * 0.14, look.rearAnchor);
+    R(ctx, cx - u * 0.18, by - u * 0.52, u * 0.36, u * 0.08, look.rearAnchor);
+    R(ctx, cx - u * 0.09, by - u * 0.55, u * 0.18, u * 0.14, look.rearAnchor);
+  }
   // arms
   ctx.fillStyle = look.shirt;
   const sw = frame ? u * 0.05 : 0;
@@ -273,14 +302,23 @@ export function drawPerson(ctx, look, face, frame, u) {
     else ell(ctx, cx + ex * u * 1.3, hy + u * 0.02, u * 0.03, u * 0.035, OUT);
     if (look.glasses) { ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = Math.max(1, u * 0.025); if (face === 'down') { ctx.strokeRect(cx - u * 0.14, hy - u * 0.02, u * 0.11, u * 0.08); ctx.strokeRect(cx + u * 0.03, hy - u * 0.02, u * 0.11, u * 0.08); } else ctx.strokeRect(cx + ex * u * 1.3 - u * 0.06, hy - u * 0.02, u * 0.11, u * 0.08); }
   }
+  if (look.ponytail && face === 'down') {
+    R(ctx, cx + u * 0.14, hy + u * 0.08, u * 0.1, u * 0.28, look.hair);
+    if (look.ribbonColor) R(ctx, cx + u * 0.08, hy - u * 0.24, u * 0.14, u * 0.08, look.ribbonColor);
+  }
   hat(ctx, look.hat, cx, hy, u, look);
 }
-function hat(ctx, kind, cx, hy, u) {
+function hat(ctx, kind, cx, hy, u, look = null) {
   ctx.strokeStyle = OUT; ctx.lineWidth = Math.max(1, u * 0.04);
   const C = { brim: '#5a4430', cap: '#2b4c9b', fedora: '#3a3434', bonnet: '#e8dcc8', toque: '#ffffff', scarf: '#a9432c', 'cap-fur': '#6a5038', helmet: '#f2a541' };
   if (kind === 'none' || !kind) return;
-  ctx.fillStyle = C[kind];
-  if (kind === 'brim' || kind === 'fedora') { ell(ctx, cx, hy - u * 0.12, u * 0.33, u * 0.08, C[kind]); ctx.fillStyle = C[kind]; rr(ctx, cx - u * 0.17, hy - u * 0.36, u * 0.34, u * 0.24, u * 0.06); ctx.fill(); ctx.stroke(); if (kind === 'fedora') R(ctx, cx - u * 0.17, hy - u * 0.2, u * 0.34, u * 0.05, '#8a2a2a'); }
+  const col = (look && look.hatColor) || C[kind];
+  ctx.fillStyle = col;
+  if (kind === 'brim' && look && look.hatStyle === 'coachman') {
+    ell(ctx, cx, hy - u * 0.12, u * 0.30, u * 0.07, col); ctx.fillStyle = col;
+    rr(ctx, cx - u * 0.16, hy - u * 0.46, u * 0.32, u * 0.34, u * 0.04); ctx.fill(); ctx.stroke();
+    R(ctx, cx - u * 0.16, hy - u * 0.2, u * 0.32, u * 0.05, '#241a14');
+  } else if (kind === 'brim' || kind === 'fedora') { ell(ctx, cx, hy - u * 0.12, u * 0.33, u * 0.08, col); ctx.fillStyle = col; rr(ctx, cx - u * 0.17, hy - u * 0.36, u * 0.34, u * 0.24, u * 0.06); ctx.fill(); ctx.stroke(); if (kind === 'fedora') R(ctx, cx - u * 0.17, hy - u * 0.2, u * 0.34, u * 0.05, '#8a2a2a'); }
   else if (kind === 'cap' || kind === 'helmet') { ctx.beginPath(); ctx.arc(cx, hy - u * 0.06, u * 0.23, Math.PI, 0); ctx.fill(); ctx.stroke(); ell(ctx, cx + u * 0.12, hy - u * 0.06, u * 0.16, u * 0.05, shade(C[kind], -0.2)); }
   else if (kind === 'bonnet' || kind === 'scarf') { ctx.beginPath(); ctx.arc(cx, hy - u * 0.02, u * 0.26, Math.PI * 0.95, Math.PI * 2.05); ctx.fill(); ctx.stroke(); }
   else if (kind === 'toque') { rr(ctx, cx - u * 0.17, hy - u * 0.5, u * 0.34, u * 0.36, u * 0.12); ctx.fill(); ctx.stroke(); }
@@ -372,7 +410,20 @@ export function cropSprite(id, stage, u) {
     const by = u * 1.3, cx = u / 2;
     const [shape, c1, c2] = CROPS[id].ic;
     ctx.lineWidth = Math.max(1, u * 0.035); ctx.strokeStyle = OUT;
-    if (stage === -1) { ctx.strokeStyle = '#6a5030'; ctx.lineWidth = u * 0.06; ctx.beginPath(); ctx.moveTo(cx, by - u * 0.1); ctx.lineTo(cx - u * 0.1, by - u * 0.55); ctx.moveTo(cx, by - u * 0.3); ctx.lineTo(cx + u * 0.15, by - u * 0.45); ctx.stroke(); return; }
+    if (stage === -1) {
+      // Slumped pale dry-stalk silhouette + dark-outlined 'x' cue (grayscale-readable on wet soil).
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = OUT; ctx.lineWidth = u * 0.12;
+      ctx.beginPath(); ctx.moveTo(cx - u * 0.06, by - u * 0.1); ctx.quadraticCurveTo(cx + u * 0.04, by - u * 0.52, cx + u * 0.24, by - u * 0.28); ctx.stroke();
+      ctx.strokeStyle = '#e8dca8'; ctx.lineWidth = u * 0.06;
+      ctx.beginPath(); ctx.moveTo(cx - u * 0.06, by - u * 0.1); ctx.quadraticCurveTo(cx + u * 0.04, by - u * 0.52, cx + u * 0.24, by - u * 0.28); ctx.stroke();
+      const xx = cx + u * 0.24, xy = by - u * 0.62, xr = u * 0.1;
+      ctx.strokeStyle = OUT; ctx.lineWidth = Math.max(3, u * 0.09);
+      ctx.beginPath(); ctx.moveTo(xx - xr, xy - xr); ctx.lineTo(xx + xr, xy + xr); ctx.moveTo(xx + xr, xy - xr); ctx.lineTo(xx - xr, xy + xr); ctx.stroke();
+      ctx.strokeStyle = '#f06e48'; ctx.lineWidth = Math.max(1.5, u * 0.045);
+      ctx.beginPath(); ctx.moveTo(xx - xr, xy - xr); ctx.lineTo(xx + xr, xy + xr); ctx.moveTo(xx + xr, xy - xr); ctx.lineTo(xx - xr, xy + xr); ctx.stroke();
+      return;
+    }
     if (stage === 0) { for (const ox of [-0.12, 0.1]) ell(ctx, cx + ox * u, by - u * 0.18, u * 0.05, u * 0.04, '#e8d8a8'); return; }
     const leaf = c2;
     const hgt = [0, 0.3, 0.55, 0.8, 0.95][stage];
@@ -422,7 +473,7 @@ export function soilSprite(state, u) {
 // ---------- item icons (DOM and canvas) ----------
 export function iconCanvas(id, px) {
   const it = ITEMS[id];
-  const ic = it ? it.ic : ['bag', '#888', '#555'];
+  const ic = id === 'tiller' ? ['tiller'] : it ? it.ic : ['bag', '#888', '#555'];
   return cached(`i|${id}|${px}`, px, px, (ctx) => drawIcon(ctx, ic, px, id));
 }
 const urlCache = new Map();
@@ -438,6 +489,17 @@ export function drawIcon(ctx, ic, s, id) {
   const handle = (x1, y1, x2, y2) => { ctx.strokeStyle = OUT; ctx.lineWidth = u * 0.13; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.strokeStyle = '#a8783a'; ctx.lineWidth = u * 0.08; ctx.stroke(); ctx.lineWidth = Math.max(1, u * 0.05); ctx.strokeStyle = OUT; };
   switch (shape) {
     case 'hoe': handle(u * 0.25, u * 0.85, u * 0.7, u * 0.2); poly(ctx, [[u * 0.6, u * 0.15], [u * 0.88, u * 0.25], [u * 0.85, u * 0.38], [u * 0.65, u * 0.3]], '#9aa0a8', OUT, u * 0.04); break;
+    case 'tiller': {
+      // 1955 red-and-steel rotary garden tiller: twin chrome handlebars, red motor body, rotating steel tines, rear wheel.
+      ctx.strokeStyle = OUT; ctx.lineWidth = u * 0.11;
+      ctx.beginPath(); ctx.moveTo(u * 0.56, u * 0.45); ctx.lineTo(u * 0.78, u * 0.18); ctx.lineTo(u * 0.9, u * 0.18); ctx.moveTo(u * 0.5, u * 0.4); ctx.lineTo(u * 0.62, u * 0.13); ctx.lineTo(u * 0.73, u * 0.13); ctx.stroke();
+      ctx.strokeStyle = '#c8d0d8'; ctx.lineWidth = u * 0.055; ctx.stroke();
+      rr(ctx, u * 0.24, u * 0.34, u * 0.36, u * 0.24, u * 0.06); ctx.fillStyle = '#c83424'; ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = u * 0.045; ctx.stroke();
+      R(ctx, u * 0.18, u * 0.54, u * 0.44, u * 0.08, '#a42218'); ctx.strokeRect(u * 0.18, u * 0.54, u * 0.44, u * 0.08);
+      for (const tx of [0.24, 0.38, 0.5]) { ell(ctx, u * tx, u * 0.74, u * 0.11, u * 0.11, '#9aa4ae'); ctx.stroke(); }
+      ell(ctx, u * 0.68, u * 0.75, u * 0.09, u * 0.09, '#3a3a40'); ctx.stroke();
+      break;
+    }
     case 'axe': handle(u * 0.25, u * 0.88, u * 0.62, u * 0.2); poly(ctx, [[u * 0.5, u * 0.12], [u * 0.85, u * 0.22], [u * 0.82, u * 0.5], [u * 0.6, u * 0.35]], '#9aa0a8', OUT, u * 0.04); break;
     case 'pick': handle(u * 0.3, u * 0.88, u * 0.6, u * 0.25); ctx.strokeStyle = OUT; ctx.lineWidth = u * 0.12; ctx.beginPath(); ctx.moveTo(u * 0.25, u * 0.28); ctx.quadraticCurveTo(u * 0.6, u * 0.05, u * 0.9, u * 0.35); ctx.stroke(); ctx.strokeStyle = '#9aa0a8'; ctx.lineWidth = u * 0.07; ctx.stroke(); break;
     case 'scythe': handle(u * 0.25, u * 0.9, u * 0.55, u * 0.15); ctx.strokeStyle = OUT; ctx.lineWidth = u * 0.1; ctx.beginPath(); ctx.moveTo(u * 0.55, u * 0.15); ctx.quadraticCurveTo(u * 0.95, u * 0.2, u * 0.9, u * 0.55); ctx.stroke(); ctx.strokeStyle = '#c8ccd2'; ctx.lineWidth = u * 0.05; ctx.stroke(); break;

@@ -186,33 +186,6 @@
   1.4,
   1.5
  ],
- "icon-acorn": [
-  0.7
- ],
- "icon-blackberry": [
-  0.7
- ],
- "icon-coin": [
-  0.42
- ],
- "icon-crate": [
-  0.85
- ],
- "icon-greens": [
-  0.7
- ],
- "icon-hickory": [
-  0.7
- ],
- "icon-mushroom": [
-  0.7
- ],
- "icon-oakleaf": [
-  0.7
- ],
- "icon-pineknot": [
-  0.7
- ],
  "lamp-deco": [
   0.95
  ],
@@ -224,6 +197,9 @@
  ],
  "lamp-led": [
   0.5
+ ],
+ "lamp-post-oil": [
+  0.4
  ],
  "lamp-sodium": [
   0.62
@@ -251,31 +227,31 @@
   2
  ],
  "street-car26a": [
-  2
+  2.5
  ],
  "street-car55a": [
-  2.05
+  2.5
  ],
  "street-car55b": [
-  2.05
+  2.5
  ],
  "street-carriage": [
   2
  ],
  "street-coupe31": [
-  2
+  2.5
  ],
  "street-hitch": [
   1.2
  ],
  "street-hydrant": [
-  0.7
+  0.45
  ],
  "street-planter": [
   1
  ],
  "street-sedan31": [
-  2
+  2.5
  ],
  "street-umbrella": [
   1.3

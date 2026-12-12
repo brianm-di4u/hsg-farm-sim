@@ -201,12 +201,16 @@ MainLoop.js's phases closely, add the attribution comments given in sections 2 a
 - MDN states that its CC0 code-sample rule cannot be confirmed per sample since 2020 (Yari). That doesn't
   matter here because the Tilemaps material is reference only.
 
-## Visual pass (2026-10-29): vendored fonts
+## Visual pass (2026-10-29): vendored fonts (removed in wave 2)
+
+**Removed 2026-11-28 (W3-S4-02, Owner Decision 95 / OQ-WF6-02):** these nine Simple-mode files and their licence
+texts no longer ship. Simple mode uses the system font stacks in `src/styles/main.css` and `src/js/render/palette.js`.
+The table below is kept as history.
 
 Seven font families, latin subsets only, from npm `@fontsource/*` **5.2.5** (`npm pack`), each under the
 SIL Open Font License 1.1 (license text copied beside each file as `vendor/fonts/LICENSE-<family>.txt`).
-`tools/build-fonts.mjs` inlines them as base64 into `assets/fonts.css`, which the build inlines into
-`index.html` (Chrome blocks `@font-face url()` from file://).
+`tools/build-fonts.mjs` inlines them as base64 into `assets/fonts.css`, which `index.html` links (since W4-B26;
+it was inlined before). Chrome blocks `@font-face url()` from file://, but not data URIs inside a linked sheet.
 
 | Family | Weight(s) | npm package | Used for |
 |---|---|---|---|
@@ -219,24 +223,34 @@ SIL Open Font License 1.1 (license text copied beside each file as `vendor/fonts
 | Nunito Sans | 400, 700 | @fontsource/nunito-sans@5.2.5 | body text, chapters 4–6 |
 
 No other third-party code or art is used: painted images are generated for this game (see VISUAL-REPORT.md),
-characters are rendered from `art-src/blender/characters.py`.
+characters are rendered from `art-src/blender/characters.py`. Since wave 3 (W3-B18, Owner Decision 94) the Chapter 1-3
+stewards and named people are pixel sprite sheets generated for this game with AI image tools (OpenAI image
+generation; prompts in `art-src/px-prompts/batch-12.md`, packed by `tools/pack-chars-px.py --native`). Since W4-B27
+(Owner Decision 164) the Chapter 4-6 people are made the same way, with the stewards' tool poses and tired walk (prompts
+in `art-src/px-prompts/batch-15.md`), and since W4-B28 the dialogue and journal portraits of all 24 people (prompts in
+`art-src/px-prompts/batch-16.md`) and the passing townsfolk, one sheet with rows per era (same prompts file). Since wave 4 (W4-B11, W3-S1-05) the cow, goat and hen are 2-frame idle/step
+strips, and the Chapter 5-6 Garden tiller has its own icon (W3-S3-07), generated the same way (prompts in `art-src/px-prompts/batch-14.md`, packed by `tools/pack-px.py`).
 
 ## Pixel-art campaign (2026-11-01): pixel fonts
 
 Seven families under the SIL Open Font License 1.1, downloaded from `github.com/google/fonts` (`main` branch,
 `ofl/<family>/`) on 2026-11-01 and subset with fontTools 4.68 to Latin-1 plus a few symbols (dashes, quotes,
 bullet, ellipsis, arrows, ×, ✓) as WOFF2 (`vendor/fonts/*.woff2`; licence texts as `vendor/fonts/LICENSE-<family>.txt`).
-`tools/build-fonts.mjs` inlines them into `assets/fonts.css` with the earlier faces. They are used only by the pixel style.
+`tools/build-fonts.mjs` inlines them into `assets/fonts.css` (since wave 2 they are its only faces). They are used only by the pixel style.
+
+**Removed 2026-11-29 (W5-S2-01, CD-WF3-04 / CD-WF5-03):** Jacquard 12, Jacquarda Bastarda 9 and Micro 5, with their licence
+texts, no longer ship. The era display headings use Pixelify Sans, Silkscreen and Jersey 10 (since W2-S2-02). Their rows
+below are kept as history.
 
 | Family | File | Used for |
 |---|---|---|
 | DotGothic16 | `dotgothic16.woff2` | body text (added after loop 1: Pixelify Sans's small-size 2/8, 5/S and C/O were ambiguous) |
-| Pixelify Sans (variable 400–700) | `pixelify-sans.woff2` | fallback |
-| Jacquard 12 | `jacquard-12.woff2` | 1807 and 1871 display |
-| Jacquarda Bastarda 9 | `jacquarda-bastarda-9.woff2` | 1886 display |
-| Silkscreen 400, 700 | `silkscreen-400.woff2`, `silkscreen-700.woff2` | 1931 display |
+| Pixelify Sans (variable 400–700) | `pixelify-sans.woff2` | bold emphasis; 1807, 1871, 1886 and 2026 display |
+| Jacquard 12 | `jacquard-12.woff2` | removed (was 1807 and 1871 display) |
+| Jacquarda Bastarda 9 | `jacquarda-bastarda-9.woff2` | removed (was 1886 display) |
+| Silkscreen 400, 700 | `silkscreen-400.woff2`, `silkscreen-700.woff2` | 1931 display, subheads, badges, the wipe year |
 | Jersey 10 | `jersey-10.woff2` | 1955 display |
-| Micro 5 | `micro-5.woff2` | 2026 display |
+| Micro 5 | `micro-5.woff2` | removed (was 2026 display) |
 
 The 5×7 bitmap font for in-world text (`src/js/render/pxfont.js`) is original to this game. Since loop 4 the same
 glyphs also ship as a webfont, **Vapors Pixel** (`vendor/fonts/vapors-pixel.woff2`, built by `tools/build-pxfont.py`
